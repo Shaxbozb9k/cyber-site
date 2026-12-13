@@ -4,16 +4,14 @@ import {
   allow, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
   passwordProblem, passwordRecord, readJson, sendVerifyMail, now,
 } from "../_lib/core.js";
-import { readPerson } from "../_lib/profile.js";
-
-const RESERVED = new Set(["admin", "administrator", "root", "support", "cyberzen", "cyphern", "moderator", "system", "null", "undefined"]);
+import { readPerson, readUsername } from "../_lib/profile.js";
 
 // Проверяет анкету целиком: личные данные, никнейм, согласие. Возвращает { error } или { profile }.
 function readProfile(body) {
   const p = readPerson(body);
   if (p.error) return p;
-  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
-  if (!/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(username) || RESERVED.has(username)) return { error: "bad_username" };
+  const username = readUsername(body.username);
+  if (!username) return { error: "bad_username" };
   if (body.terms !== true) return { error: "no_terms" };
   return { profile: { ...p.person, username } };
 }

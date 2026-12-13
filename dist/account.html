@@ -52,9 +52,15 @@
           <p class="tool-note" id="acc-role"></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
-          <h2>Профиль</h2>
+          <h2 id="p-title">Профиль</h2>
+          <p class="tool-note" id="p-admin-note" hidden>Вы администратор. Никнейм закреплён, личные данные необязательны. <a href="/admin">Открыть админ-панель</a></p>
           <form id="profile-form" class="form" novalidate>
-            <p class="tool-note">Никнейм: <strong id="p-username">…</strong>. Почту и никнейм здесь изменить нельзя.</p>
+            <label for="p-email">Почта</label>
+            <input id="p-email" name="email" type="email" disabled aria-describedby="p-email-hint">
+            <p class="tool-note" id="p-email-hint">Почту изменить нельзя: она нужна для входа и писем.</p>
+            <label for="p-user">Никнейм</label>
+            <input id="p-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" aria-describedby="p-user-hint">
+            <p class="tool-note" id="p-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис, подчёркивание. Менять можно не чаще трёх раз в сутки.</p>
             <label for="p-last">Фамилия</label>
             <input id="p-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
             <label for="p-first">Имя</label>

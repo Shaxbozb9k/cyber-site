@@ -326,7 +326,15 @@
     const r = await api("profile");
     const p = r.data && r.data.profile;
     if (p) {
-      $("p-username").textContent = p.username || "не задан";
+      form.elements.email.value = p.email || me.email;
+      form.elements.username.value = p.username || "";
+      if (p.admin) {
+        form.elements.username.readOnly = true;
+        $("p-user-hint").textContent = "Никнейм администратора закреплён.";
+        $("p-title").textContent = "Профиль администратора";
+        $("p-admin-note").hidden = false;
+        for (const n of ["last_name", "first_name", "birth_date", "country", "city"]) form.elements[n].required = false;
+      }
       form.elements.last_name.value = p.last_name || "";
       form.elements.first_name.value = p.first_name || "";
       form.elements.middle_name.value = p.middle_name || "";
@@ -339,15 +347,19 @@
       const cSel = form.elements.country, ySel = form.elements.city;
       const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
       const city = ySel.value === OTHER ? v("city_other") : ySel.value;
-      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
-      if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
-      if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
-      if (!country) return setStatus("au.e.bad_country", "bad");
-      if (!city) return setStatus("au.e.bad_city", "bad");
+      const isAdmin = !!(p && p.admin);
+      if (!isAdmin) {
+        if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
+        if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
+        if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
+        if (!country) return setStatus("au.e.bad_country", "bad");
+        if (!city) return setStatus("au.e.bad_city", "bad");
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
+      }
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true;
       setStatus("au.s.wait", "warn");
-      const res = await api("profile", { first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"), birth_date: v("birth_date"), country, city });
+      const res = await api("profile", { username: v("username"), first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"), birth_date: v("birth_date"), country, city });
       btn.disabled = false;
       if (res.data && res.data.ok) return setStatus("au.p.ok", "ok");
       setStatus(errKey(res), "bad");
