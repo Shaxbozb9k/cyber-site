@@ -9,9 +9,11 @@
 """
 import html
 import json
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"  # только это отдаётся в интернет: docs, scripts, migrations и прочее сюда не попадает
 SITE_URL = "https://shaxbozb9k.github.io/cyber-site/"  # поменять на свой домен при запуске
 SITE_NAME = "CyberZen"
 
@@ -315,10 +317,18 @@ def main():
         "admin.html": build_admin(),
         "functions/_lib/shell.js": build_shell(),
     }
+    DIST.mkdir(exist_ok=True)
     for name, content in out.items():
-        (ROOT / name).write_text(content, encoding="utf-8", newline="\n")
+        # shell.js нужен только функциям, в dist ему не место
+        target = ROOT / name if name.startswith("functions/") else DIST / name
+        target.write_text(content, encoding="utf-8", newline="\n")
+    # статичные ресурсы: копия assets/ и _headers (старая копия заменяется целиком)
+    if (DIST / "assets").exists():
+        shutil.rmtree(DIST / "assets")
+    shutil.copytree(ROOT / "assets", DIST / "assets")
+    shutil.copyfile(ROOT / "_headers", DIST / "_headers")
     # sitemap.xml отдаёт сервер (functions/sitemap.xml.js): он знает про статьи и страницы из базы
-    (ROOT / "robots.txt").write_text(
+    (DIST / "robots.txt").write_text(
         "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\n"
         f"Disallow: /mfa\nDisallow: /verify\nDisallow: /api/\n\nSitemap: {SITE_URL}sitemap.xml\n",
         encoding="utf-8", newline="\n")

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "python -I scripts/build.py",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "dev": "wrangler pages dev . --port 8788"
+    "dev": "wrangler pages dev dist --port 8788"
   },
   "devDependencies": {
     "wrangler": "^4"

@@ -11,9 +11,8 @@
 ## Структура
 
 ```
-tools.html, 404.html, login.html,
-signup.html, verify.html, account.html,
-mfa.html, admin.html                  статичные страницы (собираются scripts/build.py)
+dist/                                 всё, что отдаётся в интернет: статичные страницы, assets/, _headers, robots.txt
+                                      (собирается scripts/build.py, коммитится в репозиторий)
 functions/_lib/shell.js               шапка и подвал (генерируется из build.py)
 functions/_lib/pages.js, render.js    страницы из базы, очистка HTML, заголовки безопасности
 functions/index.js, blog/, news.js,
@@ -24,8 +23,7 @@ migrations/                           схема D1 (0003 контент, 0004 �
 content/blog/                         исходники 4 стартовых статей (только для начального наполнения)
 scripts/build.py                      сборка статичных страниц и shell.js
 scripts/make_seed.py                  генерирует migrations/0004_seed_content.sql
-assets/                               стили и скрипты (admin.js: интерфейс админ-панели)
-_headers                              заголовки для статичных файлов
+assets/, _headers                     исходники: копируются в dist при сборке (admin.js: интерфейс админ-панели)
 docs/                                 структура, отчёт о защите, запуск, презентация
 ```
 
@@ -33,7 +31,7 @@ docs/                                 структура, отчёт о защи
 
 Через админ-панель `/admin` (нужен вход и второй шаг 2FA): вкладки «Статьи», «Советы», «Страницы» (новые разделы с пунктом в меню), «Портфолио», «Сообщения» (из формы связи), «Пользователи», «Журнал». Публикация просит подтверждения. Данные лежат в D1; тексты админ-панели только на русском, у советов и пунктов меню есть необязательные узбекские поля.
 
-После изменения `scripts/build.py` или шапки выполни `python -I scripts/build.py`. Не правь вручную `tools.html`, `404.html`, `login.html` и другие сгенерированные страницы, а также `functions/_lib/shell.js`.
+После любой правки `assets/`, `_headers`, `scripts/build.py` выполни `python -I scripts/build.py` и закоммить папку `dist/`: Cloudflare Pages отдаёт её без сборки. Не правь вручную `dist/` и `functions/_lib/shell.js`: сборка их перезапишет. Наружу попадает только `dist/`, поэтому `docs/`, `scripts/`, `migrations/` и `wrangler.toml` в интернете не видны.
 
 ## Перевод
 

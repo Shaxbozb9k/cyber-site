@@ -1,0 +1,296 @@
+// Вход и регистрация: кнопки в шапке, формы логина и регистрации, подтверждение почты, страница аккаунта.
+// Сервер входа — Cloudflare Pages Functions (папка functions/api). Пароль уходит только на свой сайт по HTTPS.
+// Весь вывод через textContent, никакого innerHTML.
+(() => {
+  const t = (k, v) => window.CZ.t(k, v);
+  const lang = () => (document.documentElement.lang === "uz" ? "uz" : "ru");
+  const $ = (id) => document.getElementById(id);
+  let csrf = null;
+
+  // Запрос к API. Если сервера входа нет (файл на диске, GitHub Pages), вернётся {net: true}.
+  async function api(path, body) {
+    const opt = { credentials: "same-origin" };
+    if (body !== undefined) {
+      opt.method = "POST";
+      opt.headers = { "Content-Type": "application/json" };
+      if (csrf) opt.headers["X-CSRF"] = csrf;
+      opt.body = JSON.stringify(body);
+    }
+    try {
+      const res = await fetch("/api/" + path, opt);
+      const data = await res.json();
+      return { status: res.status, data };
+    } catch (_) {
+      return { net: true };
+    }
+  }
+
+  // Статус хранит ключ перевода, поэтому при смене языка текст переводится заново.
+  function setStatus(key, level, vars) {
+    const el = $("a-status");
+    if (!el) return;
+    el.removeAttribute("data-i18n");
+    el.dataset.key = key || "";
+    el.dataset.vars = JSON.stringify(vars || {});
+    el.dataset.level = level || "";
+    el.textContent = key ? t(key, vars) : "";
+  }
+  document.addEventListener("langchange", () => {
+    const el = $("a-status");
+    if (el && el.dataset.key) el.textContent = t(el.dataset.key, JSON.parse(el.dataset.vars || "{}"));
+    showRole();
+  });
+
+  // Ищет перевод ошибки сначала с префиксом страницы (например "au.e.mfa."), затем общий "au.e.".
+  const errKey = (r, prefix = "au.e.") => {
+    if (r.net) return "au.e.net";
+    const e = r.data && r.data.error;
+    for (const k of [prefix + e, "au.e." + e]) if (window.CZ.has(k)) return k;
+    return "au.e.generic";
+  };
+
+  const validEmail = (v) => v.length >= 5 && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+
+  // ---------- шапка ----------
+  let me = null;
+  async function loadMe() {
+    const r = await api("me");
+    me = r.data && r.data.user ? r.data.user : null;
+    csrf = me ? r.data.csrf : null;
+    document.querySelectorAll('[data-auth="out"]').forEach((e) => { e.hidden = !!me; });
+    document.querySelectorAll('[data-auth="in"]').forEach((e) => { e.hidden = !me; });
+    showAdminLink();
+    return r;
+  }
+
+  // Ссылка на админ-панель видна только админу, прошедшему второй шаг. Это лишь удобство:
+  // доступ к панели и её данным всё равно проверяет сервер.
+  function showAdminLink() {
+    const old = document.getElementById("admin-link");
+    if (old) old.remove();
+    if (!me || !me.admin || me.mfa !== "ok") return;
+    const account = document.querySelector('.auth-li[data-auth="in"]');
+    if (!account || !account.parentNode) return;
+    const li = document.createElement("li");
+    li.className = "auth-li";
+    li.id = "admin-link";
+    const a = document.createElement("a");
+    a.href = "/admin";
+    a.textContent = "Админ-панель";
+    a.dataset.uz = "Admin-panel";
+    li.appendChild(a);
+    account.parentNode.insertBefore(li, account);
+    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(li);
+  }
+
+  // Страницы-разделы из админ-панели с галочкой «в меню». Всё собирается через DOM, без innerHTML.
+  async function loadMenu() {
+    let items = [];
+    try {
+      const res = await fetch("/api/public/menu", { credentials: "same-origin" });
+      if (res.ok) items = (await res.json()).items || [];
+    } catch { return; }
+    const first = document.querySelector("#nav .auth-li");
+    if (!first || !first.parentNode) return;
+    for (const it of items) {
+      if (typeof it.href !== "string" || !/^\/p\/[a-z0-9-]{1,60}$/.test(it.href)) continue;
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = it.href;
+      a.textContent = String(it.title);
+      if (it.title_uz) a.dataset.uz = String(it.title_uz);
+      if (location.pathname === it.href) a.setAttribute("aria-current", "page");
+      li.appendChild(a);
+      first.parentNode.insertBefore(li, first);
+    }
+    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(document.getElementById("nav"));
+  }
+
+  function initLogout() {
+    const btn = $("logout-btn");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      await api("logout", {});
+      location.reload();
+    });
+  }
+
+  // ---------- вход ----------
+  function initLogin() {
+    const form = $("login-form");
+    if (!form) return;
+    const resend = $("resend-btn");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      resend.hidden = true;
+      const email = form.elements.email.value.trim();
+      const password = form.elements.password.value;
+      if (!validEmail(email) || !password) return setStatus("au.e.invalid", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("login", { email, password });
+      btn.disabled = false;
+      if (r.data && r.data.ok) {
+        form.elements.password.value = "";
+        // Админу после пароля нужен второй шаг (настройка или ввод кода), остальным — сразу аккаунт.
+        const m = r.data.user && r.data.user.mfa;
+        location.href = m === "enroll" || m === "required" ? "mfa.html" : "account.html";
+        return;
+      }
+      setStatus(errKey(r), "bad");
+      if (r.data && r.data.error === "unverified") resend.hidden = false;
+    });
+    resend.addEventListener("click", async () => {
+      const email = form.elements.email.value.trim();
+      if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
+      resend.disabled = true;
+      const r = await api("resend", { email, lang: lang() });
+      resend.disabled = false;
+      if (r.status === 202) setStatus("au.s.resent", "ok");
+      else setStatus(errKey(r), "bad");
+    });
+  }
+
+  // ---------- регистрация ----------
+  function initSignup() {
+    const form = $("signup-form");
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = form.elements.email.value.trim();
+      const password = form.elements.password.value;
+      if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
+      if (password.length < 12) return setStatus("au.e.pw_short", "bad");
+      if (password.length > 128) return setStatus("au.e.pw_long", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("signup", { email, password, lang: lang() });
+      if (r.status === 202) {
+        form.elements.password.value = "";
+        form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+        setStatus("au.s.sent", "ok", { email });
+        return;
+      }
+      btn.disabled = false;
+      setStatus(errKey(r), "bad");
+    });
+  }
+
+  // ---------- подтверждение почты ----------
+  async function initVerify() {
+    if (!$("v-go")) return;
+    const params = new URLSearchParams(location.search);
+    const token = params.get("token");
+    history.replaceState(null, "", location.pathname); // токен не остаётся в адресной строке и истории
+    if (!token) return setStatus("au.v.bad", "bad");
+    const r = await api("verify", { token });
+    if (r.data && r.data.ok) {
+      setStatus("au.v.ok", "ok");
+      $("v-go").hidden = false;
+    } else {
+      setStatus(r.net ? "au.e.net" : "au.v.bad", "bad");
+    }
+  }
+
+  // ---------- аккаунт ----------
+  function showRole() {
+    const el = $("acc-role");
+    if (!el || !me) return;
+    el.textContent = t(me.admin ? "au.a.admin" : "au.a.user");
+    if (me.admin && $("acc-mfa")) {
+      const k = me.mfa === "ok" ? "au.a.mfa.ok" : me.mfa === "required" ? "au.a.mfa.need" : "au.a.mfa.enroll";
+      $("acc-mfa").textContent = t(k);
+      $("acc-mfa-link").hidden = me.mfa === "ok";
+    }
+  }
+
+  // ---------- второй шаг для администратора ----------
+  function initMfa() {
+    if (!$("mfa-enroll")) return;
+    if (!me) return location.replace("login.html");
+    if (!me.admin || me.mfa === "ok" || me.mfa === "none") return location.replace("account.html");
+
+    if (me.mfa === "required") {
+      const form = $("mfa-verify-form");
+      form.hidden = false;
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = form.elements.code.value.trim();
+        if (!code) return setStatus("au.e.mfa.invalid", "bad");
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        setStatus("au.s.wait", "warn");
+        const r = await api("mfa/verify", { code });
+        btn.disabled = false;
+        if (r.data && r.data.ok) { location.href = "account.html"; return; }
+        form.elements.code.value = "";
+        setStatus(errKey(r, "au.e.mfa."), "bad");
+      });
+      return;
+    }
+
+    // me.mfa === "enroll": настройка
+    $("mfa-enroll").hidden = false;
+    $("mfa-start").addEventListener("click", async () => {
+      $("mfa-start").disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("mfa/setup", {});
+      if (!(r.data && r.data.ok)) {
+        $("mfa-start").disabled = false;
+        return setStatus(errKey(r, "au.e.mfa."), "bad");
+      }
+      setStatus("", "");
+      $("mfa-secret").textContent = r.data.secret;
+      // Ссылка только вида otpauth://, чтобы ответ сервера не мог подставить другую схему.
+      if (String(r.data.uri).startsWith("otpauth://")) $("mfa-uri").href = r.data.uri;
+      else $("mfa-uri").hidden = true;
+      $("mfa-start").hidden = true;
+      $("mfa-setup").hidden = false;
+    });
+    const form = $("mfa-enable-form");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = form.elements.code.value.trim();
+      if (!/^\d{6}$/.test(code)) return setStatus("au.e.mfa.invalid", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("mfa/enable", { code });
+      btn.disabled = false;
+      if (r.data && r.data.ok) {
+        setStatus("", "");
+        $("mfa-setup").hidden = true;
+        $("mfa-codes").textContent = r.data.recovery.join("\n");
+        $("mfa-codes-box").hidden = false;
+        return;
+      }
+      form.elements.code.value = "";
+      setStatus(errKey(r, "au.e.mfa."), "bad");
+    });
+  }
+  function initAccount() {
+    if (!$("acc")) return;
+    if (!me) {
+      location.replace("login.html");
+      return;
+    }
+    $("acc-email").textContent = me.email;
+    showRole();
+    $("acc").hidden = false;
+    setStatus("", "");
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    initLogout();
+    initLogin();
+    initSignup();
+    initVerify();
+    loadMenu();
+    const r = await loadMe();
+    if (($("acc") || $("mfa-enroll")) && r.net) setStatus("au.e.net", "bad");
+    else { initAccount(); initMfa(); }
+  });
+})();

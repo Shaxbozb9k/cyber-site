@@ -3,7 +3,7 @@
 # Их задают в панели Cloudflare (Settings -> Variables and Secrets) или в файле .dev.vars на своём компьютере.
 name = "cyberzen"
 compatibility_date = "2026-12-01"
-pages_build_output_dir = "."
+pages_build_output_dir = "dist"
 
 [[d1_databases]]
 binding = "DB"

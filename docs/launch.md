@@ -16,7 +16,7 @@
 
 1. Зарегистрируйся на cloudflare.com (бесплатно).
 2. Workers & Pages → Create → Pages → Connect to Git → выбери репозиторий `cyber-site`.
-3. Build command: пусто. Build output directory: `/` (корень).
+3. Build command: пусто. Build output directory: `dist`.
 4. Сайт откроется по адресу вида `cyber-site.pages.dev` и сразу по HTTPS.
 
 ### Вариант Б. GitHub Pages (проще, но без заголовков)
@@ -49,7 +49,7 @@
 
 Вход работает только на Cloudflare Pages: на GitHub Pages серверной части нет, там кнопки покажут сообщение «нет связи с сервером входа».
 
-1. Cloudflare Pages: подключи репозиторий, Build command пустой, Build output directory `/`.
+1. Cloudflare Pages: подключи репозиторий, Build command пустой, Build output directory `dist`.
 2. Создай базу: `npx wrangler d1 create cyberzen`. Скопируй выданный `database_id` в `wrangler.toml`.
 3. Примени схему: `npx wrangler d1 migrations apply cyberzen --remote`.
 4. В проекте Pages: Settings → Bindings → D1 → переменная `DB` → база `cyberzen`.
