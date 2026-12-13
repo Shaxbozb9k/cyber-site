@@ -1,8 +1,7 @@
-// Лаборатория: фильтр категорий и три инструмента (кодировщик, шифр Цезаря, декодер JWT).
+// Лаборатория: фильтр категорий, шифр Цезаря и декодер JWT.
 // Всё считается в браузере. Тексты результатов выводятся через textContent.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const utf8 = new TextEncoder();
   const utf8Strict = new TextDecoder("utf-8", { fatal: true });
 
   function setStatus(el, text, level) {
@@ -24,10 +23,8 @@
     if (target) requestAnimationFrame(() => target.scrollIntoView());
   }
 
-  /* ---------- Кодировщик ---------- */
-  const bytesToBinaryString = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return s; };
-  const toB64 = (bytes) => btoa(bytesToBinaryString(bytes));
-  const fromB64 = (str) => {
+  /* ---------- Вспомогательное для JWT ---------- */
+  const bytesFromB64 = (str) => {
     const bin = atob(str);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -38,96 +35,6 @@
     while (t.length % 4) t += "=";
     return t;
   };
-  const hexByte = (b) => b.toString(16).padStart(2, "0");
-
-  const FORMATS = {
-    base64: {
-      enc: (s) => toB64(utf8.encode(s)),
-      dec: (s) => utf8Strict.decode(fromB64(s.replace(/\s+/g, ""))),
-    },
-    base64url: {
-      enc: (s) => toB64(utf8.encode(s)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
-      dec: (s) => utf8Strict.decode(fromB64(b64urlFix(s))),
-    },
-    url: {
-      enc: (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()),
-      dec: (s) => decodeURIComponent(s),
-    },
-    hex: {
-      enc: (s) => [...utf8.encode(s)].map(hexByte).join(" "),
-      dec: (s) => {
-        const h = s.replace(/0x/gi, "").replace(/[\s,:;-]+/g, "");
-        if (h.length % 2 || /[^0-9a-f]/i.test(h)) throw new Error("hex");
-        const out = new Uint8Array(h.length / 2);
-        for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
-        return utf8Strict.decode(out);
-      },
-    },
-    binary: {
-      enc: (s) => [...utf8.encode(s)].map((b) => b.toString(2).padStart(8, "0")).join(" "),
-      dec: (s) => {
-        const b = s.replace(/\s+/g, "");
-        if (b.length % 8 || /[^01]/.test(b)) throw new Error("bin");
-        const out = new Uint8Array(b.length / 8);
-        for (let i = 0; i < out.length; i++) out[i] = parseInt(b.slice(i * 8, i * 8 + 8), 2);
-        return utf8Strict.decode(out);
-      },
-    },
-    html: {
-      enc: (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
-      dec: (s) => {
-        // textarea разбирает только сущности и не выполняет разметку
-        const ta = document.createElement("textarea");
-        ta.innerHTML = s;
-        return ta.value;
-      },
-    },
-    unicode: {
-      enc: (s) => [...s].map((ch) => {
-        const cp = ch.codePointAt(0);
-        if (cp < 128) return ch;
-        const units = ch.length === 2 ? [ch.charCodeAt(0), ch.charCodeAt(1)] : [cp];
-        return units.map((u) => "\\u" + u.toString(16).toUpperCase().padStart(4, "0")).join("");
-      }).join(""),
-      dec: (s) => s.replace(/\\u\{([0-9a-f]{1,6})\}|\\u([0-9a-f]{4})/gi, (m, a, b) => {
-        const cp = parseInt(a || b, 16);
-        if (cp > 0x10FFFF) throw new Error("uni");
-        return String.fromCodePoint(cp);
-      }),
-    },
-  };
-
-  const eIn = $("e-in"), eOut = $("e-out"), eFmt = $("e-fmt"), eStatus = $("e-status");
-  const eDir = () => document.querySelector('input[name="e-dir"]:checked').value;
-  function runEncode() {
-    if (!eIn.value) { eOut.value = ""; setStatus(eStatus, "", ""); return; }
-    try {
-      eOut.value = FORMATS[eFmt.value][eDir()](eIn.value);
-      setStatus(eStatus, "", "");
-    } catch (_) {
-      eOut.value = "";
-      setStatus(eStatus, "Не получилось декодировать: текст не похож на выбранный формат.", "bad");
-    }
-  }
-  eIn.addEventListener("input", runEncode);
-  eFmt.addEventListener("change", runEncode);
-  document.querySelectorAll('input[name="e-dir"]').forEach((r) => r.addEventListener("change", runEncode));
-  $("e-swap").addEventListener("click", () => {
-    eIn.value = eOut.value;
-    const next = eDir() === "enc" ? "dec" : "enc";
-    document.querySelector(`input[name="e-dir"][value="${next}"]`).checked = true;
-    runEncode();
-  });
-  $("e-copy").addEventListener("click", async () => {
-    if (!eOut.value) return;
-    try {
-      await navigator.clipboard.writeText(eOut.value);
-      setStatus(eStatus, "Скопировано.", "ok");
-    } catch (_) {
-      eOut.select();
-      setStatus(eStatus, "Не удалось скопировать автоматически: выдели текст и нажми Ctrl+C.", "warn");
-    }
-  });
 
   /* ---------- Шифр Цезаря ---------- */
   const ALPHABETS = {
@@ -168,7 +75,7 @@
   const jIn = $("j-in"), jStatus = $("j-status"), jChecks = $("j-checks"), jParts = $("j-parts");
 
   function parseJwtPart(part) {
-    const obj = JSON.parse(utf8Strict.decode(fromB64(b64urlFix(part))));
+    const obj = JSON.parse(utf8Strict.decode(bytesFromB64(b64urlFix(part))));
     if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new Error("jwt");
     return obj;
   }
@@ -216,5 +123,5 @@
   $("j-sample").addEventListener("click", () => { jIn.value = SAMPLE_JWT; runJwt(); });
 
   // Открыто для проверки алгоритмов из консоли браузера.
-  window.CZLab = { FORMATS, caesar, ALPHABETS, parseJwtPart };
+  window.CZLab = { caesar, ALPHABETS, parseJwtPart };
 })();

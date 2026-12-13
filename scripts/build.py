@@ -28,6 +28,7 @@ CSP = (
 NAV = [
     ("/blog", "blog", "блог"),
     ("/lab", "lab", "лаборатория"),
+    ("/decode", "decode", "декодер"),
     ("/portfolio", "portfolio", "портфолио"),
 ]
 
@@ -129,7 +130,6 @@ def head_block(key, h1, lead, cmd=""):
 LAB_CATS = [
     ("pass", "Пароли", "Проверка стойкости и создание надёжных паролей."),
     ("crypto", "Хеши и шифры", "Хеш-суммы и простые шифры для учебных задач."),
-    ("enc", "Кодировки", "Перевод текста между Base64, URL, Hex и другими форматами."),
     ("analyze", "Анализ", "Разбор подозрительных ссылок и токенов."),
 ]
 
@@ -218,34 +218,6 @@ TOOL_CAESAR = """              <label for="c-in">Текст</label>
                 <pre id="c-brute" class="map"></pre>
               </details>"""
 
-TOOL_ENCODE = """              <div class="grid2">
-                <div>
-                  <label for="e-fmt">Формат</label>
-                  <select id="e-fmt">
-                    <option value="base64">Base64</option>
-                    <option value="base64url">Base64 URL-safe</option>
-                    <option value="url">URL (проценты)</option>
-                    <option value="hex">Hex</option>
-                    <option value="binary">Двоичный</option>
-                    <option value="html">HTML-сущности</option>
-                    <option value="unicode">Unicode \\uXXXX</option>
-                  </select>
-                </div>
-                <div class="checks">
-                  <label class="check"><input type="radio" name="e-dir" value="enc" checked> <span>кодировать</span></label>
-                  <label class="check"><input type="radio" name="e-dir" value="dec"> <span>декодировать</span></label>
-                </div>
-              </div>
-              <label for="e-in">Исходный текст</label>
-              <textarea id="e-in" rows="4" spellcheck="false"></textarea>
-              <label for="e-out">Результат</label>
-              <textarea id="e-out" rows="4" readonly></textarea>
-              <div class="row">
-                <button class="btn" type="button" id="e-swap">Поменять местами</button>
-                <button class="btn" type="button" id="e-copy">Копировать</button>
-              </div>
-              <p class="result" id="e-status" aria-live="polite"></p>"""
-
 TOOL_PHISHING = """              <p class="tool-note">Ссылка не открывается и никуда не отправляется: анализируется только её адрес.</p>
               <label for="ph-in">Ссылка</label>
               <input id="ph-in" type="text" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com/login">
@@ -302,15 +274,6 @@ LAB_TOOLS = {
           ("Пример", "<code>Hello</code> со сдвигом 3 превращается в <code>Khoor</code>. Расшифруй со сдвигом 3 и вернёшь <code>Hello</code>.")],
          TOOL_CAESAR),
     ],
-    "enc": [
-        ("encode", "Кодировщик: Base64, URL, Hex и другие",
-         "Переводит текст в разные кодировки и обратно.",
-         [("Что делает", "Кодирует и декодирует текст в семи форматах: Base64, Base64 URL-safe, URL (проценты), Hex, двоичный, HTML-сущности и Unicode-экранирование."),
-          ("Как работает", "Текст сначала переводится в байты UTF-8, затем байты записываются выбранным способом. Русские буквы и эмодзи поддерживаются. Результат обновляется сразу, как только ты печатаешь."),
-          ("Когда нужен", "Чтобы прочитать закодированную строку из ссылки, письма или CTF-задачи, и чтобы подготовить данные для запроса. Кодирование не шифрует: любой может декодировать."),
-          ("Пример", "<code>Привет</code> в Base64 это <code>0J/RgNC40LLQtdGC</code>, а в URL-кодировке <code>%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82</code>.")],
-         TOOL_ENCODE),
-    ],
     "analyze": [
         ("phishing", "Проверка ссылки на фишинг",
          "Ищет в адресе признаки поддельного сайта.",
@@ -343,7 +306,7 @@ def build_lab():
 {tools}
       </div>
     </section>""")
-    body = f"""{head_block('lab', 'Лаборатория', 'Инструменты по кибербезопасности, которые работают прямо в браузере. Данные никуда не отправляются: всё считается на твоём устройстве.')}
+    body = f"""{head_block('lab', 'Лаборатория', 'Инструменты по кибербезопасности, которые работают прямо в браузере. Данные никуда не отправляются: всё считается на твоём устройстве. Кодировки и декодеры вынесены в раздел <a href="/decode">Декодер</a>.')}
 
     <div class="lab-filter">
       <div class="wrap">
@@ -355,8 +318,101 @@ def build_lab():
 
 {chr(10).join(sections)}"""
     return page(title=f"Лаборатория — {SITE_NAME}",
-                desc="Проверка пароля, генератор, хеши, шифр Цезаря, кодировщик Base64 и URL, декодер JWT и проверка ссылки на фишинг: всё в браузере.",
-                body=body, active="lab", scripts=("tools.js", "lab.js"), canonical="lab")
+                desc="Проверка пароля, генератор, хеши, шифр Цезаря, декодер JWT и проверка ссылки на фишинг: всё в браузере.",
+                body=body, active="lab", scripts=("hashlib.js", "tools.js", "lab.js"), canonical="lab")
+
+
+# ---------- декодер ----------
+DC_CATS = [("all", "все"), ("str", "кодировки"), ("text", "текст"), ("num", "числа"), ("date", "дата"), ("color", "цвет"), ("cipher", "шифры"), ("hash", "хеши")]
+DC_SAMPLES = [
+    ("SGVsbG8h", "Base64"),
+    ("%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82", "URL"),
+    ("xn--80ak6aa92e.com", "Punycode"),
+    ("... --- ...", "Морзе"),
+    ("РџСЂРёРІРµС‚", "кракозябры"),
+    ("1700000000", "время"),
+    ("#D7150B", "цвет"),
+    ("Uryyb", "ROT13"),
+]
+DC_SIGNS = [
+    ("Base64", "Буквы, цифры, знаки + и /. В конце часто стоят один или два знака =."),
+    ("Base64 URL-safe", "Как Base64, но вместо + и / стоят - и _, а знаков = нет. Так записаны части JWT."),
+    ("Base32", "Только заглавные A–Z и цифры 2–7, в конце часто много знаков =."),
+    ("Base45", "Заглавные буквы, цифры, пробел и знаки $%*+-./:. Так записывают данные в QR-кодах."),
+    ("Hex", "Пары знаков 0–9 и a–f, например 48 65 6c 6c 6f."),
+    ("URL-кодирование", "Знак процента и две шестнадцатеричные цифры: %D0%9F."),
+    ("HTML-сущности", "Знак &, имя или число и точка с запятой: &amp; &lt; &#39;."),
+    ("Unicode-экранирование", "Обратная косая черта, буква u и четыре цифры: \\u041F."),
+    ("Двоичная строка", "Группы по восемь нулей и единиц."),
+    ("Морзе", "Только точки и тире, слова разделены косой чертой."),
+    ("Punycode", "Домен начинается с xn--. Так записывают адреса с русскими буквами, и на этом строят фишинговые подделки."),
+    ("Кракозябры", "Текст вроде «РџСЂРёРІРµС‚»: это UTF-8, прочитанный как Windows-1251. Схема «Кракозябры» подбирает правильный вариант."),
+    ("Хеш", "Строка из hex-знаков фиксированной длины: 32 знака у MD5, 40 у SHA-1, 64 у SHA-256, 128 у SHA-512. Хеш нельзя расшифровать, здесь он только считается."),
+]
+
+
+def build_decode():
+    chips = "\n".join(
+        f'          <button type="button" class="chip" data-dc-cat="{k}" aria-pressed="{"true" if k == "all" else "false"}">{esc(n)}</button>'
+        for k, n in DC_CATS)
+    samples = "\n".join(f'              <button type="button" class="chip" data-dc-sample="{esc(v)}">{esc(n)}</button>' for v, n in DC_SAMPLES)
+    signs = "\n".join(f"          <div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in DC_SIGNS)
+    body = f"""{head_block('decode', 'Декодер', 'Вставь строку, число, дату или цвет. Сайт сразу покажет результат во всех кодировках и шифрах: так находят, чем закодирован текст. Всё считается в твоём браузере.')}
+
+    <section class="section dc-section">
+      <div class="wrap">
+        <div class="term" role="group" aria-label="Декодер">
+          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ decode</span></div>
+          <div class="term-body">
+            <label for="d-in">Что раскодировать или закодировать</label>
+            <textarea id="d-in" rows="4" maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
+            <div class="dc-samples">
+              <span class="tool-note">Примеры:</span>
+{samples}
+            </div>
+            <div class="grid2">
+              <div>
+                <label for="d-cs">Кодировка символов</label>
+                <select id="d-cs">
+                  <option value="utf-8">UTF-8</option>
+                  <option value="windows-1251">Windows-1251</option>
+                  <option value="koi8-r">KOI8-R</option>
+                  <option value="ibm866">CP866 (DOS)</option>
+                  <option value="iso-8859-5">ISO-8859-5</option>
+                  <option value="windows-1252">Windows-1252 (Latin-1)</option>
+                  <option value="utf-16le">UTF-16LE</option>
+                </select>
+              </div>
+              <div>
+                <label for="d-shift">Сдвиг для шифра Цезаря</label>
+                <input id="d-shift" type="number" min="1" max="32" value="3">
+              </div>
+            </div>
+            <div class="row"><button class="btn" type="button" id="d-clear">Очистить</button></div>
+          </div>
+        </div>
+
+        <div class="filters dc-filters" role="group" aria-label="Группы схем">
+{chips}
+        </div>
+        <p class="result" id="d-info" aria-live="polite">Введи строку, число, дату или цвет, и результаты появятся ниже.</p>
+        <div class="dc-results" id="d-results"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2>Как понять, что перед тобой</h2>
+        <p class="cat-desc">Кодирование не прячет данные: любой может его обратить. Это просто другая запись тех же байтов. Вот признаки самых частых форматов.</p>
+        <dl class="facts signs">
+{signs}
+        </dl>
+        <p class="tool-note">Кодировка символов влияет на схемы, которые работают с байтами: Base64, Base32, hex, URL и хеши. Если после раскодирования выходят странные символы, попробуй Windows-1251 или KOI8-R.</p>
+      </div>
+    </section>"""
+    return page(title=f"Декодер — {SITE_NAME}",
+                desc="Вставь строку, число, дату или цвет и сразу увидишь результат в Base64, Base32, URL, Hex, Punycode, Морзе, шифрах и хешах.",
+                body=body, active="decode", scripts=("hashlib.js", "decode.js"), canonical="decode")
 
 
 # ---------- вход и регистрация ----------
@@ -504,6 +560,7 @@ def build_404():
 def main():
     out = {
         "lab.html": build_lab(),
+        "decode.html": build_decode(),
         "404.html": build_404(),
         "login.html": build_login(),
         "signup.html": build_signup(),

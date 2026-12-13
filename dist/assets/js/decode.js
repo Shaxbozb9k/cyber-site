@@ -1,0 +1,699 @@
+// Декодер: вводишь строку, число, дату или цвет, а страница сразу показывает результат во всех схемах.
+// Всё считается в браузере, на сервер ничего не уходит. Результаты выводятся через textContent.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const input = $("d-in"), box = $("d-results"), info = $("d-info");
+  if (!input || !box) return;
+  const H = window.CZHash;
+  const U8 = new TextEncoder();
+  const MAX = 20000;
+  const R = (label, value, extra) => ({ label, value, ...extra });
+  const safe = (fn) => { try { return fn(); } catch (_) { return null; } };
+
+  /* ---------- Кодировки символов ---------- */
+  const revCache = {};
+  function reverseMap(cs) {
+    if (revCache[cs]) return revCache[cs];
+    const m = new Map();
+    const d = new TextDecoder(cs);
+    for (let i = 0; i < 256; i++) {
+      const s = d.decode(Uint8Array.of(i));
+      if (s !== "\uFFFD" && !m.has(s)) m.set(s, i);
+    }
+    return (revCache[cs] = m);
+  }
+  function toBytes(s, cs) {
+    if (cs === "utf-8") return U8.encode(s);
+    if (cs === "utf-16le") {
+      const b = new Uint8Array(s.length * 2);
+      for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b[i * 2] = c & 255; b[i * 2 + 1] = c >> 8; }
+      return b;
+    }
+    const m = reverseMap(cs);
+    const out = [];
+    for (const ch of s) { const v = m.get(ch); if (v === undefined) return null; out.push(v); }
+    return Uint8Array.from(out);
+  }
+  const fromBytes = (b, cs) => safe(() => new TextDecoder(cs, { fatal: true }).decode(b));
+  // Похоже ли на нормальный текст: без управляющих символов и знака замены.
+  const sane = (s) => s !== null && s !== undefined && s.length > 0 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/.test(s);
+
+  // Схема по байтам: кодирует байты текста и пробует раскодировать ввод обратно в текст.
+  function byteScheme(id, name, encodeBytes, decodeToBytes) {
+    return {
+      id, name, cat: "str",
+      run(text, c) {
+        const rows = [];
+        const b = c.bytes(text);
+        if (b && b.length) { const e = safe(() => encodeBytes(b)); if (e) rows.push(R("Кодировать", e)); }
+        const db = safe(() => decodeToBytes(text));
+        if (db && db.length) {
+          const s = fromBytes(db, c.cs);
+          if (sane(s) && s !== text) rows.push(R("Декодировать", s));
+        }
+        return rows;
+      },
+    };
+  }
+
+  const hexOf = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join(" ");
+  const binStr = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return s; };
+  const b64 = (bytes) => btoa(binStr(bytes));
+  const unb64 = (s) => { const bin = atob(s); const o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
+
+  /* ---------- Base32 ---------- */
+  const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  function base32enc(b) {
+    let bits = 0, val = 0, out = "";
+    for (const x of b) {
+      val = (val << 8) | x; bits += 8;
+      while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+      val &= (1 << bits) - 1;
+    }
+    if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+    while (out.length % 8) out += "=";
+    return out;
+  }
+  function base32dec(t) {
+    const s = t.replace(/\s+/g, "").toUpperCase().replace(/=+$/, "");
+    if (!s || /[^A-Z2-7]/.test(s)) return null;
+    let bits = 0, val = 0; const out = [];
+    for (const ch of s) {
+      val = (val << 5) | B32.indexOf(ch); bits += 5;
+      if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; val &= (1 << bits) - 1; }
+    }
+    return Uint8Array.from(out);
+  }
+
+  /* ---------- Base45 (RFC 9285) ---------- */
+  const B45 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+  function base45enc(b) {
+    let out = "";
+    for (let i = 0; i < b.length; i += 2) {
+      if (i + 1 < b.length) {
+        const n = b[i] * 256 + b[i + 1];
+        out += B45[n % 45] + B45[Math.floor(n / 45) % 45] + B45[Math.floor(n / 2025)];
+      } else {
+        out += B45[b[i] % 45] + B45[Math.floor(b[i] / 45)];
+      }
+    }
+    return out;
+  }
+  function base45dec(s) {
+    if (!s || [...s].some((c) => !B45.includes(c))) return null;
+    const out = [];
+    for (let i = 0; i < s.length; i += 3) {
+      const left = s.length - i;
+      if (left === 1) return null;
+      const c = B45.indexOf(s[i]), d = B45.indexOf(s[i + 1]);
+      if (left >= 3) {
+        const n = c + d * 45 + B45.indexOf(s[i + 2]) * 2025;
+        if (n > 65535) return null;
+        out.push(n >> 8, n & 255);
+      } else {
+        const n = c + d * 45;
+        if (n > 255) return null;
+        out.push(n);
+      }
+    }
+    return Uint8Array.from(out);
+  }
+
+  /* ---------- Ascii85 ---------- */
+  function ascii85enc(b) {
+    let out = "";
+    for (let i = 0; i < b.length; i += 4) {
+      const n = Math.min(4, b.length - i);
+      let v = 0;
+      for (let j = 0; j < 4; j++) v = v * 256 + (j < n ? b[i + j] : 0);
+      if (v === 0 && n === 4) { out += "z"; continue; }
+      let s = "";
+      for (let k = 0; k < 5; k++) { s = String.fromCharCode(33 + (v % 85)) + s; v = Math.floor(v / 85); }
+      out += n === 4 ? s : s.slice(0, n + 1);
+    }
+    return out;
+  }
+  function ascii85dec(t) {
+    let s = t.trim();
+    if (s.startsWith("<~")) s = s.slice(2);
+    if (s.endsWith("~>")) s = s.slice(0, -2);
+    s = s.replace(/\s+/g, "");
+    if (!s) return null;
+    const out = [];
+    let grp = [];
+    const push4 = (v, n) => { out.push(...[v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255].slice(0, n)); };
+    for (const ch of s) {
+      if (ch === "z") { if (grp.length) return null; out.push(0, 0, 0, 0); continue; }
+      const c = ch.charCodeAt(0);
+      if (c < 33 || c > 117) return null;
+      grp.push(c - 33);
+      if (grp.length === 5) {
+        let v = 0; for (const g of grp) v = v * 85 + g;
+        if (v > 0xFFFFFFFF) return null;
+        push4(v, 4); grp = [];
+      }
+    }
+    if (grp.length) {
+      if (grp.length === 1) return null;
+      const n = grp.length;
+      while (grp.length < 5) grp.push(84);
+      let v = 0; for (const g of grp) v = v * 85 + g;
+      if (v > 0xFFFFFFFF) return null;
+      push4(v, n - 1);
+    }
+    return Uint8Array.from(out);
+  }
+
+  /* ---------- Quoted-printable ---------- */
+  function qpEnc(b) {
+    let out = "";
+    for (const x of b) {
+      if (x === 10 || x === 13 || x === 9 || x === 32 || (x >= 33 && x <= 126 && x !== 61)) out += String.fromCharCode(x);
+      else out += "=" + x.toString(16).toUpperCase().padStart(2, "0");
+    }
+    return out;
+  }
+  function qpDec(t) {
+    if (!/=[0-9A-Fa-f]{2}|=\r?\n/.test(t)) return null;
+    const s = t.replace(/=\r?\n/g, "");
+    const out = [];
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "=") {
+        const h = s.slice(i + 1, i + 3);
+        if (!/^[0-9A-Fa-f]{2}$/.test(h)) return null;
+        out.push(parseInt(h, 16)); i += 2;
+      } else {
+        const c = s.charCodeAt(i);
+        if (c > 127) return null;
+        out.push(c);
+      }
+    }
+    return Uint8Array.from(out);
+  }
+
+  /* ---------- Punycode (RFC 3492) ---------- */
+  const PB = 36, TMIN = 1, TMAX = 26, SKEW = 38, DAMP = 700;
+  const pAdapt = (delta, num, first) => {
+    delta = first ? Math.floor(delta / DAMP) : delta >> 1;
+    delta += Math.floor(delta / num);
+    let k = 0;
+    while (delta > (((PB - TMIN) * TMAX) >> 1)) { delta = Math.floor(delta / (PB - TMIN)); k += PB; }
+    return k + Math.floor(((PB - TMIN + 1) * delta) / (delta + SKEW));
+  };
+  const pDigit = (d) => String.fromCharCode(d < 26 ? d + 97 : d + 22);
+  function punyEncode(str) {
+    const cps = [...str].map((c) => c.codePointAt(0));
+    let n = 128, delta = 0, bias = 72;
+    let out = cps.filter((c) => c < 128).map((c) => String.fromCharCode(c)).join("");
+    const b = out.length;
+    let h = b;
+    if (b) out += "-";
+    while (h < cps.length) {
+      let m = Infinity;
+      for (const c of cps) if (c >= n && c < m) m = c;
+      delta += (m - n) * (h + 1); n = m;
+      for (const c of cps) {
+        if (c < n) delta++;
+        if (c === n) {
+          let q = delta;
+          for (let k = PB; ; k += PB) {
+            const t = k <= bias ? TMIN : k >= bias + TMAX ? TMAX : k - bias;
+            if (q < t) break;
+            out += pDigit(t + ((q - t) % (PB - t)));
+            q = Math.floor((q - t) / (PB - t));
+          }
+          out += pDigit(q);
+          bias = pAdapt(delta, h + 1, h === b);
+          delta = 0; h++;
+        }
+      }
+      delta++; n++;
+    }
+    return out;
+  }
+  function punyDecode(input) {
+    const out = [];
+    let basic = input.lastIndexOf("-");
+    if (basic < 0) basic = 0;
+    for (let j = 0; j < basic; j++) { if (input.charCodeAt(j) >= 128) throw new Error("p"); out.push(input.charCodeAt(j)); }
+    let n = 128, i = 0, bias = 72;
+    for (let idx = basic > 0 ? basic + 1 : 0; idx < input.length;) {
+      const oldi = i;
+      for (let w = 1, k = PB; ; k += PB) {
+        if (idx >= input.length) throw new Error("p");
+        const cc = input.charCodeAt(idx++);
+        let dg;
+        if (cc >= 48 && cc <= 57) dg = cc - 22;
+        else if (cc >= 65 && cc <= 90) dg = cc - 65;
+        else if (cc >= 97 && cc <= 122) dg = cc - 97;
+        else throw new Error("p");
+        i += dg * w;
+        const t = k <= bias ? TMIN : k >= bias + TMAX ? TMAX : k - bias;
+        if (dg < t) break;
+        w *= PB - t;
+      }
+      const len = out.length + 1;
+      bias = pAdapt(i - oldi, len, oldi === 0);
+      n += Math.floor(i / len); i %= len;
+      out.splice(i++, 0, n);
+    }
+    return String.fromCodePoint(...out);
+  }
+  const labels = (s, fn) => { let changed = false; const r = s.split(".").map((l) => { const x = fn(l); if (x !== l) changed = true; return x; }).join("."); return changed ? r : null; };
+
+  /* ---------- Морзе ---------- */
+  const MORSE_LAT = {
+    A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--",
+    N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..",
+  };
+  const MORSE_CYR = {
+    "А": ".-", "Б": "-...", "В": ".--", "Г": "--.", "Д": "-..", "Е": ".", "Ж": "...-", "З": "--..", "И": "..", "Й": ".---", "К": "-.-",
+    "Л": ".-..", "М": "--", "Н": "-.", "О": "---", "П": ".--.", "Р": ".-.", "С": "...", "Т": "-", "У": "..-", "Ф": "..-.", "Х": "....",
+    "Ц": "-.-.", "Ч": "---.", "Ш": "----", "Щ": "--.-", "Ъ": "--.--", "Ы": "-.--", "Ь": "-..-", "Э": "..-..", "Ю": "..--", "Я": ".-.-",
+  };
+  const MORSE_COMMON = {
+    "0": "-----", "1": ".----", "2": "..---", "3": "...--", "4": "....-", "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----.",
+    ".": ".-.-.-", ",": "--..--", "?": "..--..", "!": "-.-.--", "/": "-..-.", ":": "---...", ";": "-.-.-.", "=": "-...-", "+": ".-.-.", "-": "-....-", "@": ".--.-.",
+  };
+  function morseScheme(id, name, letters) {
+    const table = { ...letters, ...MORSE_COMMON };
+    const rev = new Map(Object.entries(table).map(([k, v]) => [v, k]));
+    return {
+      id, name, cat: "str",
+      run(text) {
+        const rows = [];
+        const norm = text.replace(/[–—]/g, "-").replace(/[·•]/g, ".");
+        if (/^[.\-/|\s]+$/.test(norm) && /[.-]/.test(norm)) {
+          const words = norm.trim().split(/\s*[/|]\s*|\s{3,}/);
+          const dec = words.map((w) => w.split(/\s+/).filter(Boolean).map((t) => rev.get(t)));
+          if (dec.every((w) => w.every((c) => c !== undefined))) return [R("Декодировать", dec.map((w) => w.join("")).join(" "))];
+        }
+        const up = text.toUpperCase().replace(/Ё/g, "Е");
+        if (/\S/.test(up) && [...up].every((c) => /\s/.test(c) || table[c])) {
+          rows.push(R("Кодировать", up.trim().split(/\s+/).map((w) => [...w].map((c) => table[c]).join(" ")).join(" / ")));
+        }
+        return rows;
+      },
+    };
+  }
+
+  /* ---------- Шифры ---------- */
+  const LAT = "abcdefghijklmnopqrstuvwxyz";
+  const CYR = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+  function mapLetters(text, fn) {
+    return [...text].map((ch) => {
+      const low = ch.toLowerCase();
+      if (low.length !== 1) return ch;
+      for (const alpha of [LAT, CYR]) {
+        const i = alpha.indexOf(low);
+        if (i >= 0) { const o = alpha[fn(i, alpha.length)]; return ch === low ? o : o.toUpperCase(); }
+      }
+      return ch;
+    }).join("");
+  }
+  const caesar = (text, n) => mapLetters(text, (i, L) => (((i + n) % L) + L) % L);
+  const hasLetters = (t) => /[A-Za-zА-Яа-яЁё]/.test(t);
+
+  /* ---------- Числа, даты, цвета ---------- */
+  const ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  const toRoman = (n) => { let r = ""; for (const [v, s] of ROMAN) while (n >= v) { r += s; n -= v; } return r; };
+  const fromRoman = (s) => { let n = 0, i = 0; for (const [v, r] of ROMAN) while (s.startsWith(r, i)) { n += v; i += r.length; } return i === s.length ? n : null; };
+
+  function parseInteger(t) {
+    const s = t.trim().replace(/[_\s]/g, "");
+    if (!s || s.length > 60) return null;
+    try {
+      if (/^-?\d+$/.test(s)) return BigInt(s);
+      if (/^0x[0-9a-f]+$/i.test(s) || /^0b[01]+$/i.test(s) || /^0o[0-7]+$/i.test(s)) return BigInt(s);
+    } catch (_) { /* не число */ }
+    return null;
+  }
+
+  const p2 = (n) => String(n).padStart(2, "0");
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dateRows(d) {
+    const off = -d.getTimezoneOffset();
+    const sign = off >= 0 ? "+" : "-";
+    const oh = p2(Math.floor(Math.abs(off) / 60)), om = p2(Math.abs(off) % 60);
+    const local = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${sign}${oh}:${om}`;
+    const u = d;
+    const tz = safe(() => Intl.DateTimeFormat().resolvedOptions().timeZone) || "местное";
+    return [
+      R("UNIX-время, секунды", String(Math.floor(d.getTime() / 1000))),
+      R("UNIX-время, миллисекунды", String(d.getTime())),
+      R("ISO 8601 (UTC)", d.toISOString()),
+      R(`W3C-DTF (${tz})`, local),
+      R("RFC 2822 (UTC)", `${DOW[u.getUTCDay()]}, ${p2(u.getUTCDate())} ${MON[u.getUTCMonth()]} ${u.getUTCFullYear()} ${p2(u.getUTCHours())}:${p2(u.getUTCMinutes())}:${p2(u.getUTCSeconds())} +0000`),
+      R("ctime (UTC)", `${DOW[u.getUTCDay()]} ${MON[u.getUTCMonth()]} ${String(u.getUTCDate()).padStart(2, " ")} ${p2(u.getUTCHours())}:${p2(u.getUTCMinutes())}:${p2(u.getUTCSeconds())} ${u.getUTCFullYear()}`),
+      R(`Местное время (${tz})`, d.toLocaleString("ru-RU", { dateStyle: "full", timeStyle: "medium" })),
+    ];
+  }
+
+  let colorCtx = null;
+  function parseColor(t) {
+    let s = t.trim();
+    if (!s || s.length > 40) return null;
+    if (/^[0-9a-f]{6}$/i.test(s)) s = "#" + s;
+    colorCtx = colorCtx || document.createElement("canvas").getContext("2d");
+    colorCtx.fillStyle = "#000000"; colorCtx.fillStyle = s; const a = colorCtx.fillStyle;
+    colorCtx.fillStyle = "#ffffff"; colorCtx.fillStyle = s; const b = colorCtx.fillStyle;
+    if (a !== b) return null;
+    const m = a.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i) || a.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+    if (!m) return null;
+    const hexForm = a.startsWith("#");
+    return hexForm ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16), a: 1 }
+      : { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+  }
+  function colorRows({ r, g, b, a }) {
+    const rr = r / 255, gg = g / 255, bb = b / 255;
+    const mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb), d = mx - mn;
+    let h = 0;
+    if (d) h = mx === rr ? ((gg - bb) / d) % 6 : mx === gg ? (bb - rr) / d + 2 : (rr - gg) / d + 4;
+    h = Math.round(((h * 60) + 360) % 360) % 360;
+    const l = (mx + mn) / 2;
+    const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    const k = 1 - mx;
+    const cmyk = k === 1 ? [0, 0, 0, 100] : [(1 - rr - k) / (1 - k), (1 - gg - k) / (1 - k), (1 - bb - k) / (1 - k), k].map((v) => Math.round(v * 100));
+    const pc = (v) => Math.round(v * 100);
+    const hex = "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+    const rows = [
+      R("HEX", hex, { swatch: hex }),
+      R("RGB", `rgb(${r}, ${g}, ${b})`),
+      R("HSL", `hsl(${h}, ${pc(sat)}%, ${pc(l)}%)`),
+      R("HWB", `hwb(${h} ${pc(mn)}% ${pc(1 - mx)}%)`),
+      R("CMYK", `cmyk(${cmyk[0]}%, ${cmyk[1]}%, ${cmyk[2]}%, ${cmyk[3]}%)`),
+    ];
+    if (a < 1) rows.splice(2, 0, R("RGBA", `rgba(${r}, ${g}, ${b}, ${a})`));
+    return rows;
+  }
+
+  /* ---------- Список схем ---------- */
+  const words = (t) => t.replace(/([a-zа-яё0-9])([A-ZА-ЯЁ])/g, "$1 $2").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.toLowerCase());
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  const rot13 = (text) => text.replace(/[a-z]/gi, (ch) => { const b = ch <= "Z" ? 65 : 97; return String.fromCharCode(((ch.charCodeAt(0) - b + 13) % 26) + b); });
+
+  const SCHEMES = [
+    byteScheme("binary", "Двоичная строка", (b) => [...b].map((x) => x.toString(2).padStart(8, "0")).join(" "), (t) => {
+      const s = t.replace(/\s+/g, "");
+      if (!s || s.length % 8 || /[^01]/.test(s)) return null;
+      return Uint8Array.from(s.match(/.{8}/g).map((x) => parseInt(x, 2)));
+    }),
+    byteScheme("hex", "Шестнадцатеричная строка", hexOf, (t) => {
+      const h = t.replace(/0x|\\x/gi, "").replace(/[\s,:;-]+/g, "");
+      if (!h || h.length % 2 || /[^0-9a-f]/i.test(h)) return null;
+      return Uint8Array.from(h.match(/.{2}/g).map((x) => parseInt(x, 16)));
+    }),
+    {
+      id: "html", name: "HTML-экранирование", cat: "str",
+      run(text) {
+        const rows = [];
+        const e = text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        if (e !== text) rows.push(R("Кодировать", e));
+        if (/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i.test(text)) {
+          const ta = document.createElement("textarea"); // разбирает сущности и не выполняет разметку
+          ta.innerHTML = text;
+          if (ta.value !== text) rows.push(R("Декодировать", ta.value));
+        }
+        return rows;
+      },
+    },
+    {
+      id: "url", name: "URL-кодирование", cat: "str",
+      run(text, c) {
+        const rows = [];
+        const b = c.bytes(text);
+        const encoded = /%[0-9a-f]{2}/i.test(text);
+        if (b && !encoded) {
+          const e = [...b].map((x) => (/[A-Za-z0-9\-_.~]/.test(String.fromCharCode(x)) ? String.fromCharCode(x) : "%" + x.toString(16).toUpperCase().padStart(2, "0"))).join("");
+          if (e !== text) rows.push(R("Кодировать", e));
+        }
+        if (encoded) {
+          const out = [];
+          let ok = true;
+          for (let i = 0; i < text.length && ok; i++) {
+            if (text[i] === "%") {
+              const h = text.slice(i + 1, i + 3);
+              if (/^[0-9a-f]{2}$/i.test(h)) { out.push(parseInt(h, 16)); i += 2; } else ok = false;
+            } else out.push(...U8.encode(text[i]));
+          }
+          if (ok) { const d = fromBytes(Uint8Array.from(out), c.cs); if (sane(d) && d !== text) rows.push(R("Декодировать", d)); }
+        }
+        return rows;
+      },
+    },
+    {
+      id: "punycode", name: "Punycode (IDN-домены)", cat: "str",
+      run(text) {
+        const rows = [];
+        const t = text.trim();
+        if (!t || /\s/.test(t)) return rows;
+        const e = safe(() => labels(t, (l) => (/[^\x00-\x7F]/.test(l) ? "xn--" + punyEncode(l) : l)));
+        if (e) rows.push(R("Кодировать", e));
+        const d = safe(() => labels(t, (l) => (/^xn--/i.test(l) ? punyDecode(l.slice(4)) : l)));
+        if (d) rows.push(R("Декодировать", d));
+        return rows;
+      },
+    },
+    byteScheme("base32", "Base32", base32enc, base32dec),
+    byteScheme("base45", "Base45", base45enc, base45dec),
+    byteScheme("base64", "Base64", b64, (t) => {
+      const s = t.replace(/\s+/g, "").replace(/=+$/, "");
+      if (!s || /[^A-Za-z0-9+/]/.test(s) || s.length % 4 === 1) return null;
+      return unb64(s.padEnd(Math.ceil(s.length / 4) * 4, "="));
+    }),
+    byteScheme("base64url", "Base64 URL-safe", (b) => b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), (t) => {
+      const s = t.replace(/\s+/g, "");
+      if (!s || /[^A-Za-z0-9_-]/.test(s) || s.length % 4 === 1) return null;
+      return unb64(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
+    }),
+    byteScheme("ascii85", "Ascii85", ascii85enc, ascii85dec),
+    byteScheme("qp", "Quoted-printable", qpEnc, qpDec),
+    {
+      id: "unicode", name: "Unicode-экранирование (\\uXXXX)", cat: "str",
+      run(text) {
+        const rows = [];
+        const e = [...text].map((ch) => {
+          const cp = ch.codePointAt(0);
+          if (cp < 128) return ch;
+          const units = ch.length === 2 ? [ch.charCodeAt(0), ch.charCodeAt(1)] : [cp];
+          return units.map((u) => "\\u" + u.toString(16).toUpperCase().padStart(4, "0")).join("");
+        }).join("");
+        if (e !== text) rows.push(R("Кодировать", e));
+        if (/\\u\{?[0-9a-f]/i.test(text)) {
+          const d = safe(() => text.replace(/\\u\{([0-9a-f]{1,6})\}|\\u([0-9a-f]{4})/gi, (m, a, b) => {
+            const cp = parseInt(a || b, 16);
+            if (cp > 0x10FFFF) throw new Error("u");
+            return String.fromCodePoint(cp);
+          }));
+          if (d && d !== text) rows.push(R("Декодировать", d));
+        }
+        return rows;
+      },
+    },
+    {
+      id: "literal", name: "Строковый литерал (\\n, \\t, \\\")", cat: "str",
+      run(text) {
+        const rows = [];
+        const e = text.replace(/[\\"\n\r\t\b\f\v\u0000-\u001F]/g, (c) => ({ "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t", "\b": "\\b", "\f": "\\f", "\v": "\\v" }[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")));
+        if (e !== text) rows.push(R("Кодировать", e));
+        if (/\\[nrtbfv0'"\\xu]/.test(text)) {
+          const d = safe(() => text.replace(/\\(?:u\{([0-9a-f]{1,6})\}|u([0-9a-f]{4})|x([0-9a-f]{2})|([nrtbfv0'"\\]))/gi, (m, a, b, c2, d2) => {
+            if (d2) return { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0", "'": "'", '"': '"', "\\": "\\" }[d2];
+            return String.fromCodePoint(parseInt(a || b || c2, 16));
+          }));
+          if (d && d !== text) rows.push(R("Декодировать", d));
+        }
+        return rows;
+      },
+    },
+    morseScheme("morse-lat", "Морзе, латиница", MORSE_LAT),
+    morseScheme("morse-cyr", "Морзе, кириллица", MORSE_CYR),
+    {
+      id: "mojibake", name: "Кракозябры (исправление кодировки)", cat: "str",
+      run(text) {
+        const rows = [];
+        if (!/[^\x00-\x7F]/.test(text)) return rows;
+        for (const [cs, label] of [["windows-1251", "Windows-1251"], ["koi8-r", "KOI8-R"], ["ibm866", "CP866"], ["windows-1252", "Windows-1252"]]) {
+          const b = toBytes(text, cs);
+          const s = b && fromBytes(b, "utf-8");
+          if (sane(s) && s !== text) rows.push(R(`Это UTF-8, прочитанный как ${label}`, s));
+        }
+        return rows;
+      },
+    },
+
+    {
+      id: "text", name: "Регистр и вид текста", cat: "text",
+      run(text) {
+        const w = words(text);
+        const rows = [
+          R("ЗАГЛАВНЫЕ", text.toUpperCase()),
+          R("строчные", text.toLowerCase()),
+          R("иНВЕРСИЯ РЕГИСТРА", [...text].map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join("")),
+          R("Каждое Слово С Заглавной", text.toLowerCase().replace(/(^|[\s\-_])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())),
+          R("Наоборот", [...text].reverse().join("")),
+        ].filter((r) => r.value !== text);
+        if (w.length) {
+          rows.push(R("camelCase", w[0] + w.slice(1).map(cap).join("")), R("PascalCase", w.map(cap).join("")),
+            R("snake_case", w.join("_")), R("kebab-case", w.join("-")), R("CONSTANT_CASE", w.join("_").toUpperCase()));
+        }
+        for (const f of ["NFC", "NFD", "NFKC", "NFKD"]) { const n = text.normalize(f); if (n !== text) rows.push(R(`Unicode ${f}`, n)); }
+        rows.push(R("Длина", `${[...text].length} символов, ${U8.encode(text).length} байт в UTF-8`));
+        return rows;
+      },
+    },
+
+    {
+      id: "number", name: "Числа", cat: "num",
+      run(text) {
+        const rows = [];
+        const n = parseInteger(text);
+        if (n !== null) {
+          const neg = n < 0n, a = neg ? -n : n, sg = neg ? "-" : "";
+          rows.push(R("Десятичное", n.toString()), R("Двоичное", sg + "0b" + a.toString(2)), R("Восьмеричное", sg + "0o" + a.toString(8)),
+            R("Шестнадцатеричное", sg + "0x" + a.toString(16).toUpperCase()), R("По основанию 36", sg + a.toString(36)));
+          if (n >= 1n && n <= 3999n) rows.push(R("Римское", toRoman(Number(n))));
+          if (n >= 32n && n <= 0x10FFFFn && !(n >= 127n && n < 160n) && !(n >= 0xD800n && n <= 0xDFFFn)) rows.push(R("Символ Unicode с таким кодом", String.fromCodePoint(Number(n))));
+        }
+        const rom = text.trim().toUpperCase();
+        if (/^[IVXLCDM]+$/.test(rom)) {
+          const v = fromRoman(rom);
+          if (v !== null && toRoman(v) === rom) rows.push(R("Римское число в десятичное", String(v)));
+        }
+        if ([...text].length === 1 && n === null) rows.push(R("Код символа", `${text.codePointAt(0)} (U+${text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")})`));
+        return rows;
+      },
+    },
+
+    {
+      id: "date", name: "Дата и время", cat: "date",
+      run(text) {
+        const t = text.trim();
+        let d = null;
+        if (/^-?\d{1,14}$/.test(t)) {
+          const v = Number(t);
+          d = new Date(Math.abs(v) < 1e11 ? v * 1000 : v);
+        } else if (t.length <= 60 && /\d{4}/.test(t) && /[-/:., T]/.test(t) && !/^[\d\s]+$/.test(t)) {
+          d = new Date(t);
+        }
+        if (!d || Number.isNaN(d.getTime())) return [];
+        return dateRows(d);
+      },
+    },
+
+    {
+      id: "color", name: "Цвет", cat: "color",
+      run(text) {
+        const c = parseColor(text);
+        return c ? colorRows(c) : [];
+      },
+    },
+
+    {
+      id: "caesar", name: "Шифр Цезаря (латиница и кириллица)", cat: "cipher",
+      run(text, c) {
+        if (!hasLetters(text)) return [];
+        return [R(`Зашифровать, сдвиг +${c.shift}`, caesar(text, c.shift)), R(`Расшифровать, сдвиг −${c.shift}`, caesar(text, -c.shift))];
+      },
+    },
+    { id: "rot13", name: "ROT13", cat: "cipher", run: (text) => (/[A-Za-z]/.test(text) ? [R("Результат", rot13(text))] : []) },
+    { id: "rot18", name: "ROT18 (буквы и цифры)", cat: "cipher", run: (text) => (/[A-Za-z0-9]/.test(text) ? [R("Результат", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10)))] : []) },
+    { id: "rot47", name: "ROT47", cat: "cipher", run: (text) => (/[!-~]/.test(text) ? [R("Результат", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94))))] : []) },
+    { id: "atbash", name: "Атбаш", cat: "cipher", run: (text) => (hasLetters(text) ? [R("Результат", mapLetters(text, (i, L) => L - 1 - i))] : []) },
+
+    ...[["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["sha384", "SHA-384"], ["sha512", "SHA-512"], ["crc32", "CRC32"]].map(([id, name]) => ({
+      id, name, cat: "hash",
+      async run(text, c) {
+        const b = c.bytes(text);
+        if (!b) return [];
+        if (id === "md5") return [R("Хеш", H.md5(b))];
+        if (id === "crc32") return [R("Контрольная сумма", H.crc32(b))];
+        if (!(window.crypto && crypto.subtle)) return [];
+        return [R("Хеш", H.hex(new Uint8Array(await crypto.subtle.digest(name, b))))];
+      },
+    })),
+  ];
+
+  /* ---------- Интерфейс ---------- */
+  const csSel = $("d-cs"), shiftIn = $("d-shift");
+  let cat = "all", seq = 0, timer = 0;
+  const copyBtn = (value) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn small"; b.textContent = "Копировать";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(value); b.textContent = "Скопировано"; } catch (_) { b.textContent = "Не вышло"; }
+      setTimeout(() => { b.textContent = "Копировать"; }, 1300);
+    });
+    return b;
+  };
+
+  function applyFilter() {
+    let shown = 0;
+    box.querySelectorAll(".dc-card").forEach((c) => {
+      const vis = cat === "all" || c.dataset.cat === cat;
+      c.hidden = !vis;
+      if (vis) shown++;
+    });
+    info.textContent = input.value ? (shown ? `Подошло схем: ${shown}` : "В этой группе ничего не подошло. Попробуй группу «все».") : "Введи строку, число, дату или цвет, и результаты появятся ниже.";
+  }
+
+  // «Найдено»: схема раскодировала ввод или опознала его как число, дату, цвет. Такие карточки идут первыми.
+  const isHit = ({ s, rows }) => rows.some((r) => /^(Декодировать|Это UTF-8|Римское число в)/.test(r.label)) || (["num", "date", "color"].includes(s.cat) && rows.length > 0);
+
+  function render(results) {
+    box.replaceChildren();
+    const shown = results.filter((r) => r.rows.length);
+    shown.sort((a, b) => Number(isHit(b)) - Number(isHit(a)));
+    for (const res of shown) {
+      const { s, rows } = res;
+      const card = document.createElement("article");
+      card.className = "dc-card" + (isHit(res) ? " dc-hit" : ""); card.dataset.cat = s.cat;
+      const h = document.createElement("h3"); h.textContent = s.name;
+      if (isHit(res)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "найдено"; h.append(" ", t); }
+      card.appendChild(h);
+      for (const r of rows) {
+        const row = document.createElement("div"); row.className = "dc-row";
+        const top = document.createElement("div"); top.className = "dc-top";
+        const lab = document.createElement("span"); lab.className = "dc-label"; lab.textContent = r.label; top.appendChild(lab);
+        if (r.swatch) { const sw = document.createElement("span"); sw.className = "dc-swatch"; sw.style.backgroundColor = r.swatch; sw.setAttribute("aria-hidden", "true"); top.appendChild(sw); }
+        top.appendChild(copyBtn(r.value));
+        const val = document.createElement("pre"); val.className = "dc-val";
+        val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
+        row.append(top, val); card.appendChild(row);
+      }
+      box.appendChild(card);
+    }
+    applyFilter();
+  }
+
+  async function update() {
+    const my = ++seq;
+    const text = input.value.slice(0, MAX);
+    if (!text) { box.replaceChildren(); applyFilter(); return; }
+    const cs = csSel.value;
+    const shift = Math.min(32, Math.max(1, Number.parseInt(shiftIn.value, 10) || 3));
+    const ctx = { cs, shift, bytes: (t) => safe(() => toBytes(t, cs)) };
+    const results = await Promise.all(SCHEMES.map(async (s) => {
+      try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
+    }));
+    if (my === seq) render(results);
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
+  input.addEventListener("input", schedule);
+  csSel.addEventListener("change", update);
+  shiftIn.addEventListener("input", schedule);
+  document.querySelectorAll("[data-dc-cat]").forEach((b) => b.addEventListener("click", () => {
+    cat = b.dataset.dcCat;
+    document.querySelectorAll("[data-dc-cat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    applyFilter();
+  }));
+  document.querySelectorAll("[data-dc-sample]").forEach((b) => b.addEventListener("click", () => {
+    input.value = b.dataset.dcSample; update(); input.focus();
+  }));
+  $("d-clear").addEventListener("click", () => { input.value = ""; update(); input.focus(); });
+  update();
+
+  // Открыто для проверки схем из консоли браузера.
+  window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };
+})();

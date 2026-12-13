@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#000000">
+  <title>Декодер — CyberZen</title>
+  <meta name="description" content="Вставь строку, число, дату или цвет и сразу увидишь результат в Base64, Base32, URL, Hex, Punycode, Морзе, шифрах и хешах.">
+  <link rel="canonical" href="https://cyberzen.uz/decode">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script src="/assets/js/main.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
+  <script src="/assets/js/hashlib.js" defer></script>
+  <script src="/assets/js/decode.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo glitch" href="/">CyberZen<span class="caret" aria-hidden="true">_</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
+          <li><a href="/lab" data-i18n="nav.lab">лаборатория</a></li>
+          <li><a href="/decode" aria-current="page" data-i18n="nav.decode">декодер</a></li>
+          <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
+          <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
+          <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="wrap">
+        <h1 data-i18n="decode.title">Декодер</h1>
+        <p data-i18n="decode.lead">Вставь строку, число, дату или цвет. Сайт сразу покажет результат во всех кодировках и шифрах: так находят, чем закодирован текст. Всё считается в твоём браузере.</p>
+      </div>
+    </section>
+
+    <section class="section dc-section">
+      <div class="wrap">
+        <div class="term" role="group" aria-label="Декодер">
+          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ decode</span></div>
+          <div class="term-body">
+            <label for="d-in">Что раскодировать или закодировать</label>
+            <textarea id="d-in" rows="4" maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
+            <div class="dc-samples">
+              <span class="tool-note">Примеры:</span>
+              <button type="button" class="chip" data-dc-sample="SGVsbG8h">Base64</button>
+              <button type="button" class="chip" data-dc-sample="%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82">URL</button>
+              <button type="button" class="chip" data-dc-sample="xn--80ak6aa92e.com">Punycode</button>
+              <button type="button" class="chip" data-dc-sample="... --- ...">Морзе</button>
+              <button type="button" class="chip" data-dc-sample="РџСЂРёРІРµС‚">кракозябры</button>
+              <button type="button" class="chip" data-dc-sample="1700000000">время</button>
+              <button type="button" class="chip" data-dc-sample="#D7150B">цвет</button>
+              <button type="button" class="chip" data-dc-sample="Uryyb">ROT13</button>
+            </div>
+            <div class="grid2">
+              <div>
+                <label for="d-cs">Кодировка символов</label>
+                <select id="d-cs">
+                  <option value="utf-8">UTF-8</option>
+                  <option value="windows-1251">Windows-1251</option>
+                  <option value="koi8-r">KOI8-R</option>
+                  <option value="ibm866">CP866 (DOS)</option>
+                  <option value="iso-8859-5">ISO-8859-5</option>
+                  <option value="windows-1252">Windows-1252 (Latin-1)</option>
+                  <option value="utf-16le">UTF-16LE</option>
+                </select>
+              </div>
+              <div>
+                <label for="d-shift">Сдвиг для шифра Цезаря</label>
+                <input id="d-shift" type="number" min="1" max="32" value="3">
+              </div>
+            </div>
+            <div class="row"><button class="btn" type="button" id="d-clear">Очистить</button></div>
+          </div>
+        </div>
+
+        <div class="filters dc-filters" role="group" aria-label="Группы схем">
+          <button type="button" class="chip" data-dc-cat="all" aria-pressed="true">все</button>
+          <button type="button" class="chip" data-dc-cat="str" aria-pressed="false">кодировки</button>
+          <button type="button" class="chip" data-dc-cat="text" aria-pressed="false">текст</button>
+          <button type="button" class="chip" data-dc-cat="num" aria-pressed="false">числа</button>
+          <button type="button" class="chip" data-dc-cat="date" aria-pressed="false">дата</button>
+          <button type="button" class="chip" data-dc-cat="color" aria-pressed="false">цвет</button>
+          <button type="button" class="chip" data-dc-cat="cipher" aria-pressed="false">шифры</button>
+          <button type="button" class="chip" data-dc-cat="hash" aria-pressed="false">хеши</button>
+        </div>
+        <p class="result" id="d-info" aria-live="polite">Введи строку, число, дату или цвет, и результаты появятся ниже.</p>
+        <div class="dc-results" id="d-results"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2>Как понять, что перед тобой</h2>
+        <p class="cat-desc">Кодирование не прячет данные: любой может его обратить. Это просто другая запись тех же байтов. Вот признаки самых частых форматов.</p>
+        <dl class="facts signs">
+          <div><dt>Base64</dt><dd>Буквы, цифры, знаки + и /. В конце часто стоят один или два знака =.</dd></div>
+          <div><dt>Base64 URL-safe</dt><dd>Как Base64, но вместо + и / стоят - и _, а знаков = нет. Так записаны части JWT.</dd></div>
+          <div><dt>Base32</dt><dd>Только заглавные A–Z и цифры 2–7, в конце часто много знаков =.</dd></div>
+          <div><dt>Base45</dt><dd>Заглавные буквы, цифры, пробел и знаки $%*+-./:. Так записывают данные в QR-кодах.</dd></div>
+          <div><dt>Hex</dt><dd>Пары знаков 0–9 и a–f, например 48 65 6c 6c 6f.</dd></div>
+          <div><dt>URL-кодирование</dt><dd>Знак процента и две шестнадцатеричные цифры: %D0%9F.</dd></div>
+          <div><dt>HTML-сущности</dt><dd>Знак &amp;, имя или число и точка с запятой: &amp;amp; &amp;lt; &amp;#39;.</dd></div>
+          <div><dt>Unicode-экранирование</dt><dd>Обратная косая черта, буква u и четыре цифры: \u041F.</dd></div>
+          <div><dt>Двоичная строка</dt><dd>Группы по восемь нулей и единиц.</dd></div>
+          <div><dt>Морзе</dt><dd>Только точки и тире, слова разделены косой чертой.</dd></div>
+          <div><dt>Punycode</dt><dd>Домен начинается с xn--. Так записывают адреса с русскими буквами, и на этом строят фишинговые подделки.</dd></div>
+          <div><dt>Кракозябры</dt><dd>Текст вроде «РџСЂРёРІРµС‚»: это UTF-8, прочитанный как Windows-1251. Схема «Кракозябры» подбирает правильный вариант.</dd></div>
+          <div><dt>Хеш</dt><dd>Строка из hex-знаков фиксированной длины: 32 знака у MD5, 40 у SHA-1, 64 у SHA-256, 128 у SHA-512. Хеш нельзя расшифровать, здесь он только считается.</dd></div>
+        </dl>
+        <p class="tool-note">Кодировка символов влияет на схемы, которые работают с байтами: Base64, Base32, hex, URL и хеши. Если после раскодирования выходят странные символы, попробуй Windows-1251 или KOI8-R.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span id="year">2026</span> Шалбос</p>
+      <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+      <p class="foot-nav"><a href="/blog#tips">советы</a> <a href="/portfolio#contact">контакты</a></p>
+    </div>
+  </footer>
+</body>
+</html>

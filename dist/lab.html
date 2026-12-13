@@ -7,7 +7,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
   <title>Лаборатория — CyberZen</title>
-  <meta name="description" content="Проверка пароля, генератор, хеши, шифр Цезаря, кодировщик Base64 и URL, декодер JWT и проверка ссылки на фишинг: всё в браузере.">
+  <meta name="description" content="Проверка пароля, генератор, хеши, шифр Цезаря, декодер JWT и проверка ссылки на фишинг: всё в браузере.">
   <link rel="canonical" href="https://cyberzen.uz/lab">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/assets/css/main.css">
   <script src="/assets/js/main.js" defer></script>
   <script src="/assets/js/auth.js" defer></script>
+  <script src="/assets/js/hashlib.js" defer></script>
   <script src="/assets/js/tools.js" defer></script>
   <script src="/assets/js/lab.js" defer></script>
 </head>
@@ -29,6 +30,7 @@
         <ul>
           <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
           <li><a href="/lab" aria-current="page" data-i18n="nav.lab">лаборатория</a></li>
+          <li><a href="/decode" data-i18n="nav.decode">декодер</a></li>
           <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
@@ -43,7 +45,7 @@
     <section class="page-head">
       <div class="wrap">
         <h1 data-i18n="lab.title">Лаборатория</h1>
-        <p data-i18n="lab.lead">Инструменты по кибербезопасности, которые работают прямо в браузере. Данные никуда не отправляются: всё считается на твоём устройстве.</p>
+        <p data-i18n="lab.lead">Инструменты по кибербезопасности, которые работают прямо в браузере. Данные никуда не отправляются: всё считается на твоём устройстве. Кодировки и декодеры вынесены в раздел <a href="/decode">Декодер</a>.</p>
       </div>
     </section>
 
@@ -53,7 +55,6 @@
           <button type="button" class="chip" data-cat-filter="all" aria-pressed="true">все</button>
           <button type="button" class="chip" data-cat-filter="pass" aria-pressed="false">Пароли</button>
           <button type="button" class="chip" data-cat-filter="crypto" aria-pressed="false">Хеши и шифры</button>
-          <button type="button" class="chip" data-cat-filter="enc" aria-pressed="false">Кодировки</button>
           <button type="button" class="chip" data-cat-filter="analyze" aria-pressed="false">Анализ</button>
         </div>
       </div>
@@ -207,60 +208,6 @@
                 <summary>Показать все сдвиги</summary>
                 <pre id="c-brute" class="map"></pre>
               </details>
-            </div>
-          </div>
-        </article>
-      </div>
-    </section>
-    <section class="section lab-cat" id="cat-enc" data-cat="enc">
-      <div class="wrap">
-        <h2>Кодировки</h2>
-        <p class="cat-desc">Перевод текста между Base64, URL, Hex и другими форматами.</p>
-        <article class="lab-tool" id="encode">
-          <div class="lab-info">
-            <h3>Кодировщик: Base64, URL, Hex и другие</h3>
-            <p class="lab-lead">Переводит текст в разные кодировки и обратно.</p>
-            <dl class="facts">
-            <dt>Что делает</dt>
-            <dd>Кодирует и декодирует текст в семи форматах: Base64, Base64 URL-safe, URL (проценты), Hex, двоичный, HTML-сущности и Unicode-экранирование.</dd>
-            <dt>Как работает</dt>
-            <dd>Текст сначала переводится в байты UTF-8, затем байты записываются выбранным способом. Русские буквы и эмодзи поддерживаются. Результат обновляется сразу, как только ты печатаешь.</dd>
-            <dt>Когда нужен</dt>
-            <dd>Чтобы прочитать закодированную строку из ссылки, письма или CTF-задачи, и чтобы подготовить данные для запроса. Кодирование не шифрует: любой может декодировать.</dd>
-            <dt>Пример</dt>
-            <dd><code>Привет</code> в Base64 это <code>0J/RgNC40LLQtdGC</code>, а в URL-кодировке <code>%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82</code>.</dd>
-            </dl>
-          </div>
-          <div class="term" role="group" aria-label="Инструмент: Кодировщик: Base64, URL, Hex и другие">
-            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ encode</span></div>
-            <div class="term-body">
-              <div class="grid2">
-                <div>
-                  <label for="e-fmt">Формат</label>
-                  <select id="e-fmt">
-                    <option value="base64">Base64</option>
-                    <option value="base64url">Base64 URL-safe</option>
-                    <option value="url">URL (проценты)</option>
-                    <option value="hex">Hex</option>
-                    <option value="binary">Двоичный</option>
-                    <option value="html">HTML-сущности</option>
-                    <option value="unicode">Unicode \uXXXX</option>
-                  </select>
-                </div>
-                <div class="checks">
-                  <label class="check"><input type="radio" name="e-dir" value="enc" checked> <span>кодировать</span></label>
-                  <label class="check"><input type="radio" name="e-dir" value="dec"> <span>декодировать</span></label>
-                </div>
-              </div>
-              <label for="e-in">Исходный текст</label>
-              <textarea id="e-in" rows="4" spellcheck="false"></textarea>
-              <label for="e-out">Результат</label>
-              <textarea id="e-out" rows="4" readonly></textarea>
-              <div class="row">
-                <button class="btn" type="button" id="e-swap">Поменять местами</button>
-                <button class="btn" type="button" id="e-copy">Копировать</button>
-              </div>
-              <p class="result" id="e-status" aria-live="polite"></p>
             </div>
           </div>
         </article>

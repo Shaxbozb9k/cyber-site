@@ -35,15 +35,15 @@ export async function notFound(request, env) {
 }
 
 const LAB_TILES = [
-  ["pass", "Пароли", "Проверка стойкости и генератор.", "проверка, генератор"],
-  ["crypto", "Хеши и шифры", "Контрольные суммы и простые шифры.", "MD5, SHA, Цезарь, ROT13"],
-  ["enc", "Кодировки", "Base64, URL, Hex и другие форматы в обе стороны.", "7 форматов"],
-  ["analyze", "Анализ", "Подозрительные ссылки и токены входа.", "фишинг, JWT"],
+  ["/lab#cat-pass", "Пароли", "Проверка стойкости и генератор.", "проверка, генератор"],
+  ["/lab#cat-crypto", "Хеши и шифры", "Контрольные суммы и простые шифры.", "MD5, SHA, Цезарь, ROT13"],
+  ["/lab#cat-analyze", "Анализ", "Подозрительные ссылки и токены входа.", "фишинг, JWT"],
+  ["/decode", "Декодер", "Одна строка сразу во всех кодировках: Base64, URL, Hex, Морзе и другие.", "30 с лишним схем"],
 ];
 
 export async function homePage({ request, env }) {
   const latest = (await listPosts(env, 3)).map(postCard).join("\n");
-  const tiles = LAB_TILES.map(([k, t, d, n]) => `          <a class="area" href="/lab#cat-${k}">
+  const tiles = LAB_TILES.map(([href, t, d, n]) => `          <a class="area" href="${href}">
             <h3>${esc(t)}</h3>
             <p>${esc(d)}</p>
             <span class="area-meta">${esc(n)}</span>
@@ -83,8 +83,8 @@ ${latest}
 
     <section class="section">
       <div class="wrap">
-        <h2>Лаборатория</h2>
-        <p class="cat-desc">Семь инструментов, которые работают в браузере и ничего не отправляют на сервер.</p>
+        <h2>Лаборатория и декодер</h2>
+        <p class="cat-desc">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
         <div class="areas">
 ${tiles}
         </div>
