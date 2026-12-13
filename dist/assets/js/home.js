@@ -129,16 +129,29 @@
     demoLoop();
   })();
 
-  // Демонстрация в строке ввода: команда набирается целиком, держится пару секунд, стирается по букве, потом следующая.
-  // Это только показ: команда не выполняется. Стоит кликнуть в поле, как демо останавливается и поле очищается.
-  const DEMOS = ["help", "ls", "whoami", "hash привет", "b64 CyberZen", "rot13 Hello", "cyphern", "blog"];
-  let demoText = "";                 // что сейчас показывает демо (пусто, если демо молчит)
+  // Демонстрация в строке ввода: команду «набирает живой человек» (неровный ритм, паузы между словами), держит, потом стирает по словам.
+  // Курсор мигает всё время. Это только показ: команда не выполняется. Клик в поле останавливает демо и очищает поле.
+  const DEMOS = ["help", "hash zero trust", "ls", "rot13 Hello world", "whoami", "b64 CyberZen", "cyphern", "hash привет мир", "blog"];
+  const CARET = "\u258D";
+  let demoText = "";                 // что сейчас показывает демо вместе с курсором (пусто, если демо молчит)
   let userTook = false;              // человек взял управление на себя
-  const setDemo = (v) => { demoText = v; input.value = v; };
-  const stopDemo = () => { if (demoText) setDemo(""); userTook = true; };
+  let caretOn = true, shown = "", blink = 0;
+  const render = () => { demoText = shown + (caretOn ? CARET : "\u2002"); input.value = demoText; };
+  // любое «нажатие» делает курсор сплошным и перезапускает мигание, как в настоящем поле
+  const touch = (text) => {
+    shown = text; caretOn = true; render();
+    clearInterval(blink);
+    blink = setInterval(() => { if (userTook) return; caretOn = !caretOn; render(); }, 530);
+  };
+  const clearDemo = () => { clearInterval(blink); shown = ""; demoText = ""; };
+  const stopDemo = () => { if (demoText) { clearDemo(); input.value = ""; } userTook = true; };
   input.addEventListener("focus", stopDemo);
-  input.addEventListener("input", () => { userTook = true; demoText = ""; });
+  input.addEventListener("input", () => { userTook = true; clearDemo(); });
   input.addEventListener("blur", () => { if (input.value === "") userTook = false; });
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // ждёт, но прерывается, если человек взял управление
+  const hold = async (ms) => { for (let t = 0; t < ms && !userTook; t += 50) await sleep(50); };
+
   async function demoLoop() {
     let i = 0;
     input.placeholder = "";
@@ -146,15 +159,31 @@
       if (userTook || document.hidden || busy) { await sleep(500); continue; }
       const cmd = DEMOS[i++ % DEMOS.length];
       if (reduce) {
-        setDemo(cmd);
-        for (let k = 0; k < 8 && !userTook; k++) await sleep(500);
-        if (!userTook) setDemo("");
+        touch(cmd);
+        await hold(4000);
+        clearInterval(blink);
+        if (!userTook) { clearDemo(); input.value = ""; }
         continue;
       }
-      for (let n = 1; n <= cmd.length && !userTook; n++) { setDemo(cmd.slice(0, n)); await sleep(110); }
-      for (let k = 0; k < 14 && !userTook; k++) await sleep(150);          // держим полную команду около 2 секунд
-      for (let n = cmd.length - 1; n >= 0 && !userTook; n--) { setDemo(cmd.slice(0, n)); await sleep(45); }
-      for (let k = 0; k < 4 && !userTook; k++) await sleep(100);
+      touch("");
+      await hold(700);                                             // курсор мигает на пустой строке
+      let text = "";
+      for (const ch of cmd) {
+        if (userTook) break;
+        text += ch;
+        touch(text);
+        // живой ритм: у каждой буквы своя скорость, после пробела пауза подольше, иногда «задумался»
+        await hold(ch === " " ? rnd(220, 420) : rnd(70, 190) + (Math.random() < 0.08 ? rnd(150, 350) : 0));
+      }
+      await hold(rnd(1800, 2400));                                 // команда набрана, курсор мигает
+      // стираем по словам: внутри слова быстрые «бекспейсы», между словами пауза
+      while (text && !userTook) {
+        text = text.slice(0, -1);
+        touch(text);
+        const atWordStart = text === "" || text.endsWith(" ");
+        await hold(atWordStart ? rnd(260, 420) : 42);
+      }
+      await hold(900);                                             // пустая строка, курсор мигает
     }
   }
 })();
