@@ -1,0 +1,16 @@
+// Страховка: служебные файлы проекта никогда не отдаются наружу.
+// Основная защита: Pages отдаёт только папку dist/. Это правило закрывает пути даже тогда, когда по ошибке
+// опубликована старая версия сайта или файл лежит в кэше: запрос получает 404 раньше, чем что-либо выдаётся.
+import { SECURITY_HEADERS } from "./_lib/render.js";
+
+const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
+
+export async function onRequest({ request, next }) {
+  const raw = new URL(request.url).pathname;
+  let decoded = raw;
+  try { decoded = decodeURIComponent(raw); } catch { /* оставляем как есть */ }
+  if (BLOCKED.test(raw) || BLOCKED.test(decoded)) {
+    return new Response("Not found", { status: 404, headers: { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  return next();
+}
