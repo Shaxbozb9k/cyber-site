@@ -144,10 +144,54 @@
     });
   }
 
+  // ---------- страна и город: два связанных списка ----------
+  const OTHER = "__other__";
+  async function loadJson(url) {
+    const r = await fetch(url, { credentials: "same-origin" });
+    if (!r.ok) throw new Error(url);
+    return r.json();
+  }
+  async function initGeo(form) {
+    const cSel = form.elements.country, ySel = form.elements.city, other = form.elements.city_other;
+    const collator = new Intl.Collator("ru");
+    const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
+    const setCity = (placeholder, disabled) => { ySel.replaceChildren(opt("", placeholder)); ySel.disabled = disabled; other.hidden = true; other.value = ""; };
+    try {
+      const list = await loadJson("/assets/data/countries.json");
+      const names = (() => { try { return new Intl.DisplayNames(["ru"], { type: "region" }); } catch (_) { return null; } })();
+      const items = list.map(([code, en]) => {
+        let ru = null;
+        try { ru = names && names.of(code); } catch (_) { ru = null; }
+        return { code, name: ru && ru !== code ? ru : en };
+      }).sort((a, b) => collator.compare(a.name, b.name));
+      for (const it of items) cSel.appendChild(opt(it.code, it.name));
+    } catch (_) {
+      cSel.replaceChildren(opt("", "Не удалось загрузить список стран"));
+      return;
+    }
+    let seq = 0;
+    cSel.addEventListener("change", async () => {
+      const my = ++seq;
+      if (!cSel.value) return setCity("Сначала выберите страну", true);
+      setCity("Загружаем города…", true);
+      let cities = [];
+      try { cities = await loadJson(`/assets/data/cities/${encodeURIComponent(cSel.value)}.json`); } catch (_) { cities = []; }
+      if (my !== seq) return;
+      cities.sort(collator.compare);
+      ySel.replaceChildren(opt("", "Выберите город"), ...cities.map((c) => opt(c, c)), opt(OTHER, "Другой город…"));
+      ySel.disabled = false;
+    });
+    ySel.addEventListener("change", () => {
+      other.hidden = ySel.value !== OTHER;
+      if (!other.hidden) other.focus();
+    });
+  }
+
   // ---------- регистрация ----------
   function initSignup() {
     const form = $("signup-form");
     if (!form) return;
+    initGeo(form);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = (n) => form.elements[n].value.trim();
@@ -156,8 +200,11 @@
       if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
       if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
       if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
-      if (!v("country")) return setStatus("au.e.bad_country", "bad");
-      if (!v("city")) return setStatus("au.e.bad_city", "bad");
+      const cSel = form.elements.country, ySel = form.elements.city;
+      const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
+      const city = ySel.value === OTHER ? form.elements.city_other.value.trim() : ySel.value;
+      if (!country) return setStatus("au.e.bad_country", "bad");
+      if (!city) return setStatus("au.e.bad_city", "bad");
       if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
       if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
       if (password.length < 12) return setStatus("au.e.pw_short", "bad");
@@ -170,7 +217,7 @@
       const r = await api("signup", {
         email, password, password2: form.elements.password2.value, lang: lang(),
         first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"),
-        birth_date: v("birth_date"), country: v("country"), city: v("city"), username: v("username"), terms: true,
+        birth_date: v("birth_date"), country, city, username: v("username"), terms: true,
       });
       if (r.status === 202) {
         form.elements.password.value = "";

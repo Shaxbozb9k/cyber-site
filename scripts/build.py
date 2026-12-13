@@ -237,9 +237,15 @@ def build_signup():
           <label for="s-birth">Дата рождения</label>
           <input id="s-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
           <label for="s-country">Страна</label>
-          <input id="s-country" name="country" type="text" maxlength="60" autocomplete="country-name" required>
+          <select id="s-country" name="country" autocomplete="country-name" required>
+            <option value="">Выберите страну</option>
+          </select>
           <label for="s-city">Город</label>
-          <input id="s-city" name="city" type="text" maxlength="60" autocomplete="address-level2" required>
+          <select id="s-city" name="city" autocomplete="address-level2" required disabled>
+            <option value="">Сначала выберите страну</option>
+          </select>
+          <input id="s-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
+          <p class="tool-note">Нет вашего города в списке? Выберите «Другой город» и впишите название. Список городов: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, лицензия CC BY 4.0.</p>
           </fieldset>
           <fieldset class="fset"><legend>Вход в аккаунт</legend>
           <label for="s-user">Никнейм</label>
