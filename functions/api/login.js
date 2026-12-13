@@ -1,6 +1,6 @@
 // POST /api/login  { email, password }
 import {
-  allow, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
+  allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
 } from "../_lib/core.js";
 
 export async function onRequestPost({ request, env }) {
@@ -15,7 +15,10 @@ export async function onRequestPost({ request, env }) {
   const ip = clientIp(request);
   const okIp = await allow(env, `login:ip:${ip}`, 30, 900);
   const okMail = await allow(env, `login:email:${email}`, 10, 900);
-  if (!okIp || !okMail) return fail("rate", 429, { "Retry-After": "900" });
+  if (!okIp || !okMail) {
+    await audit(env, request, "login.blocked", email);
+    return fail("rate", 429, { "Retry-After": "900" });
+  }
 
   const row = await env.DB.prepare(
     "SELECT id, email, pw_hash, pw_salt, pw_iter, email_verified, totp_enabled FROM users WHERE email = ?1"
@@ -23,13 +26,20 @@ export async function onRequestPost({ request, env }) {
 
   // Для несуществующей почты хеш всё равно считается: время ответа одинаковое.
   const passOk = await checkPassword(body.password, row);
-  if (!row || !passOk) return fail("invalid", 401);
+  if (!row || !passOk) {
+    await audit(env, request, "login.fail", email, row ? "wrong password" : "unknown email");
+    return fail("invalid", 401);
+  }
   // Пароль верный, но почта не подтверждена. Говорим об этом только тому, кто знает пароль.
-  if (row.email_verified !== 1) return fail("unverified", 403);
+  if (row.email_verified !== 1) {
+    await audit(env, request, "login.unverified", email);
+    return fail("unverified", 403);
+  }
 
   await cleanup(env);
   const s = await createSession(env, request, row.id);
   const admin = isAdmin(env, row);
+  await audit(env, request, admin ? "login.ok.admin" : "login.ok", email);
   // Для админа вход по паролю — только первый шаг: до ввода кода из приложения админские запросы закрыты.
   return json(
     { ok: true, csrf: s.csrf, user: { email: row.email, admin, mfa: mfaState(admin, { ...row, mfa_ok: 0 }) } },

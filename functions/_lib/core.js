@@ -306,7 +306,17 @@ export async function cleanup(env) {
     env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(t),
     env.DB.prepare("DELETE FROM email_tokens WHERE expires_at <= ?1").bind(t),
     env.DB.prepare("DELETE FROM rate_limits WHERE reset_at <= ?1").bind(t),
+    env.DB.prepare("DELETE FROM audit_log WHERE ts <= ?1").bind(t - 90 * 24 * 3600), // журнал хранится 90 дней
   ]);
+}
+
+// Запись в журнал безопасности. Сбой журнала никогда не должен ломать основной запрос.
+export async function audit(env, request, event, actor = null, detail = null) {
+  try {
+    await env.DB.prepare("INSERT INTO audit_log (ts, event, actor, ip, detail) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(now(), event, actor, request ? clientIp(request) : null, detail === null ? null : String(detail).slice(0, 300))
+      .run();
+  } catch (_) { /* ignore */ }
 }
 
 export async function passwordRecord(password) {

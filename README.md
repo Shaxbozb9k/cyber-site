@@ -6,42 +6,34 @@
 
 ## Как открыть
 
-Двойной клик по `index.html`. Сервер не нужен: готовые страницы лежат в репозитории.
+Сайт работает на Cloudflare Pages + Functions + база D1, поэтому двойной клик по файлам больше не работает: блог, советы, портфолио и главная собираются сервером из базы. Локально: `npm install`, `npm run db:local`, создать `.dev.vars` (см. `docs/launch.md`), `npm run dev`, открыть `http://localhost:8788`.
 
 ## Структура
 
 ```
-index.html, blog.html, tools.html,
-news.html, portfolio.html, 404.html   страницы (собираются скриптом)
-blog/                                 страницы статей (собираются скриптом)
-content/blog/                         исходники статей: сюда добавлять новые
-scripts/build.py                      сборка страниц, sitemap.xml и robots.txt
-assets/css/main.css                   стили (тёмная тема, адаптив)
-assets/js/main.js                     переводы RU/UZ, меню, фильтр блога
-assets/js/tools.js                    4 инструмента
-assets/js/contact.js                  форма связи
-_headers                              заголовки безопасности (Cloudflare Pages, Netlify)
-functions/api/                        вход и регистрация (Cloudflare Pages Functions)
-migrations/                           схема базы D1
-wrangler.toml, package.json           настройки Cloudflare и локальной проверки
+tools.html, 404.html, login.html,
+signup.html, verify.html, account.html,
+mfa.html, admin.html                  статичные страницы (собираются scripts/build.py)
+functions/_lib/shell.js               шапка и подвал (генерируется из build.py)
+functions/_lib/pages.js, render.js    страницы из базы, очистка HTML, заголовки безопасности
+functions/index.js, blog/, news.js,
+portfolio.js, p/[slug].js             маршруты: главная, блог, советы, портфолио, страницы-разделы
+functions/sitemap.xml.js              карта сайта из базы
+functions/api/                        вход, регистрация, 2FA, форма связи, админ-API
+migrations/                           схема D1 (0003 контент, 0004 начальные данные)
+content/blog/                         исходники 4 стартовых статей (только для начального наполнения)
+scripts/build.py                      сборка статичных страниц и shell.js
+scripts/make_seed.py                  генерирует migrations/0004_seed_content.sql
+assets/                               стили и скрипты (admin.js: интерфейс админ-панели)
+_headers                              заголовки для статичных файлов
 docs/                                 структура, отчёт о защите, запуск, презентация
 ```
 
-## Как добавить статью
+## Как добавить статью, совет или раздел
 
-1. Создай файл `content/blog/имя-статьи.html`. Первые строки:
-   ```
-   title: Заголовок статьи
-   date: 2026-12-20
-   tag: article          (или writeup для разбора)
-   summary: Одно предложение для списка.
-   ---
-   <p>Текст статьи в HTML…</p>
-   ```
-2. Выполни `python -I scripts/build.py`.
-3. Статья появится в блоге и на главной (если она среди трёх последних).
+Через админ-панель `/admin` (нужен вход и второй шаг 2FA): вкладки «Статьи», «Советы», «Страницы» (новые разделы с пунктом в меню), «Портфолио», «Сообщения» (из формы связи), «Пользователи», «Журнал». Публикация просит подтверждения. Данные лежат в D1; тексты админ-панели только на русском, у советов и пунктов меню есть необязательные узбекские поля.
 
-**Не редактируй вручную** `index.html`, `blog.html`, `tools.html`, `news.html`, `portfolio.html`, `404.html` и папку `blog/`: сборка перезапишет изменения. Правь `scripts/build.py` или `content/`.
+После изменения `scripts/build.py` или шапки выполни `python -I scripts/build.py`. Не правь вручную `tools.html`, `404.html`, `login.html` и другие сгенерированные страницы, а также `functions/_lib/shell.js`.
 
 ## Перевод
 

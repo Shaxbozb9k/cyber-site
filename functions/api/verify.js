@@ -1,6 +1,6 @@
 // POST /api/verify  { token } — подтверждение почты по ссылке из письма.
 // Подтверждает именно POST, а не открытие ссылки: почтовые сканеры, которые только открывают ссылки, ничего не подтвердят.
-import { allow, checkPost, clientIp, fail, json, now, readJson, sha256hex } from "../_lib/core.js";
+import { allow, audit, checkPost, clientIp, fail, json, now, readJson, sha256hex } from "../_lib/core.js";
 
 export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
@@ -16,6 +16,7 @@ export async function onRequestPost({ request, env }) {
   ).bind(hash, now()).first();
   if (!row) return fail("invalid");
 
+  await audit(env, request, "email.verified", null, `user ${row.user_id}`);
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1").bind(row.user_id),
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1 AND purpose = 'verify'").bind(row.user_id),

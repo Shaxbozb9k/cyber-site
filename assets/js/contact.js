@@ -2,7 +2,8 @@
 // Защита: проверка длины и формата, удаление управляющих символов, запрет переводов строки
 // в имени и почте (защита от подмены заголовков), скрытое поле-ловушка для ботов, минимальное
 // время заполнения. Ответы выводятся только через textContent, поэтому XSS невозможен.
-// Сообщение уходит через mailto: сервер не нужен и ничего не хранится.
+// Сообщение уходит на POST /api/contact и сохраняется в базе; читает его только админ в панели.
+// Те же проверки повторяются на сервере: клиентским им доверять нельзя.
 (() => {
   const form = document.getElementById("contact-form");
   if (!form) return;
@@ -27,7 +28,8 @@
     field.focus();
   }
 
-  form.addEventListener("submit", (e) => {
+  let sending = false;
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = oneLine(form.elements.name.value);
     const email = oneLine(form.elements.email.value);
@@ -39,14 +41,32 @@
     if (message.length < 10 || message.length > 2000) return invalid(form.elements.message, "cf.bad.msg");
     if (Date.now() - openedAt < MIN_FILL_MS) return show("cf.fast", "warn");
 
-    const to = form.dataset.to || "";
-    if (!EMAIL_RE.test(to) || /@example\.(com|org|net)$/i.test(to)) return show("cf.noto", "warn");
-
+    if (sending) return;
     form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
-    const subject = `Сообщение с сайта CyberZen от ${name}`;
-    const body = `${message}\n\n— ${name} <${email}>`;
-    show("cf.ok", "ok");
-    window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    sending = true;
+    const button = form.querySelector("button[type=submit]");
+    if (button) button.disabled = true;
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name, email, message, website: form.elements.website.value }),
+      });
+      if (res.ok) {
+        show("cf.ok", "ok");
+        form.elements.message.value = "";
+      } else if (res.status === 429) {
+        show("cf.rate", "warn");
+      } else {
+        show("cf.err", "bad");
+      }
+    } catch {
+      show("cf.err", "bad");
+    } finally {
+      sending = false;
+      if (button) button.disabled = false;
+    }
   });
 
   // Сообщение статуса переводится вместе с языком страницы.

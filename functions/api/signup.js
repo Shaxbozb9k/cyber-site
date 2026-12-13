@@ -1,7 +1,7 @@
 // POST /api/signup  { email, password, lang }
 // Всегда отвечает одинаково (202), есть такая почта или нет: по ответу нельзя узнать, кто зарегистрирован.
 import {
-  allow, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
+  allow, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
   passwordProblem, passwordRecord, readJson, sendVerifyMail, now,
 } from "../_lib/core.js";
 
@@ -22,7 +22,10 @@ export async function onRequestPost({ request, env }) {
   const ip = clientIp(request);
   const okIp = await allow(env, `signup:ip:${ip}`, 5, 3600);
   const okMail = await allow(env, `signup:email:${email}`, 3, 3600);
-  if (!okIp || !okMail) return fail("rate", 429, { "Retry-After": "3600" });
+  if (!okIp || !okMail) {
+    await audit(env, request, "signup.blocked", email);
+    return fail("rate", 429, { "Retry-After": "3600" });
+  }
 
   // Хеш считается всегда, чтобы время ответа не выдавало, занята ли почта.
   const rec = await passwordRecord(body.password);
@@ -43,6 +46,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (userId) {
+    await audit(env, request, existing ? "signup.resend" : "signup", email);
     const token = await newVerifyToken(env, userId);
     const sent = await sendVerifyMail(env, request, email, token, lang);
     if (!sent) console.error("verify mail was not sent");

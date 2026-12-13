@@ -9,31 +9,31 @@
   <meta name="robots" content="noindex">
   <title>Двухфакторная защита — CyberZen</title>
   <meta name="description" content="Для администратора пароля мало: нужен ещё код из приложения.">
-  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/mfa.html">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/mfa">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/main.css">
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/auth.js" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script src="/assets/js/main.js" defer></script>
+  <script src="/assets/js/auth.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
 
   <header class="site-header">
     <div class="wrap">
-      <a class="logo" href="index.html">CyberZen<span class="caret" aria-hidden="true">_</span></a>
+      <a class="logo" href="/">CyberZen<span class="caret" aria-hidden="true">_</span></a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
-          <li><a href="index.html" data-i18n="nav.home">главная</a></li>
-          <li><a href="blog.html" data-i18n="nav.blog">блог</a></li>
-          <li><a href="tools.html" data-i18n="nav.tools">инструменты</a></li>
-          <li><a href="news.html" data-i18n="nav.news">советы</a></li>
-          <li><a href="portfolio.html" data-i18n="nav.portfolio">портфолио</a></li>
-          <li class="auth-li" data-auth="out"><a href="login.html" data-i18n="auth.login">Войти</a></li>
-          <li class="auth-li" data-auth="out"><a class="btn primary small" href="signup.html" data-i18n="auth.signup">Регистрация</a></li>
-          <li class="auth-li" data-auth="in" hidden><a href="account.html" data-i18n="auth.account">Аккаунт</a></li>
+          <li><a href="/" data-i18n="nav.home">главная</a></li>
+          <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
+          <li><a href="/tools" data-i18n="nav.tools">инструменты</a></li>
+          <li><a href="/news" data-i18n="nav.news">советы</a></li>
+          <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
+          <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
           <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>
         </ul>
       </nav>
@@ -72,7 +72,7 @@
             <h2 data-i18n="au.mfa.codes.title">Резервные коды</h2>
             <p class="result" data-level="warn" data-i18n="au.mfa.codes.warn">Сохрани эти 8 кодов в надёжном месте (менеджер паролей или бумага). Каждый подходит один раз и заменяет код из приложения, если потеряешь телефон. Больше они показаны не будут.</p>
             <pre class="map" id="mfa-codes"></pre>
-            <p><a class="btn primary" href="account.html" data-i18n="au.mfa.done">Продолжить</a></p>
+            <p><a class="btn primary" href="/account" data-i18n="au.mfa.done">Продолжить</a></p>
           </div>
         </div>
 

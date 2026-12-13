@@ -59,7 +59,51 @@
     csrf = me ? r.data.csrf : null;
     document.querySelectorAll('[data-auth="out"]').forEach((e) => { e.hidden = !!me; });
     document.querySelectorAll('[data-auth="in"]').forEach((e) => { e.hidden = !me; });
+    showAdminLink();
     return r;
+  }
+
+  // Ссылка на админ-панель видна только админу, прошедшему второй шаг. Это лишь удобство:
+  // доступ к панели и её данным всё равно проверяет сервер.
+  function showAdminLink() {
+    const old = document.getElementById("admin-link");
+    if (old) old.remove();
+    if (!me || !me.admin || me.mfa !== "ok") return;
+    const account = document.querySelector('.auth-li[data-auth="in"]');
+    if (!account || !account.parentNode) return;
+    const li = document.createElement("li");
+    li.className = "auth-li";
+    li.id = "admin-link";
+    const a = document.createElement("a");
+    a.href = "/admin";
+    a.textContent = "Админ-панель";
+    a.dataset.uz = "Admin-panel";
+    li.appendChild(a);
+    account.parentNode.insertBefore(li, account);
+    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(li);
+  }
+
+  // Страницы-разделы из админ-панели с галочкой «в меню». Всё собирается через DOM, без innerHTML.
+  async function loadMenu() {
+    let items = [];
+    try {
+      const res = await fetch("/api/public/menu", { credentials: "same-origin" });
+      if (res.ok) items = (await res.json()).items || [];
+    } catch { return; }
+    const first = document.querySelector("#nav .auth-li");
+    if (!first || !first.parentNode) return;
+    for (const it of items) {
+      if (typeof it.href !== "string" || !/^\/p\/[a-z0-9-]{1,60}$/.test(it.href)) continue;
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = it.href;
+      a.textContent = String(it.title);
+      if (it.title_uz) a.dataset.uz = String(it.title_uz);
+      if (location.pathname === it.href) a.setAttribute("aria-current", "page");
+      li.appendChild(a);
+      first.parentNode.insertBefore(li, first);
+    }
+    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(document.getElementById("nav"));
   }
 
   function initLogout() {
@@ -244,6 +288,7 @@
     initLogin();
     initSignup();
     initVerify();
+    loadMenu();
     const r = await loadMe();
     if (($("acc") || $("mfa-enroll")) && r.net) setStatus("au.e.net", "bad");
     else { initAccount(); initMfa(); }

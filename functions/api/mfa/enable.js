@@ -1,7 +1,7 @@
 // POST /api/mfa/enable { code } — админ подтверждает настройку кодом из приложения. Защита включается,
 // сессия получает второй шаг, выдаются 8 резервных кодов (показываются один раз).
 import {
-  allow, checkPost, checkTotp, fail, json, mfaConfigured, newRecoveryCode, openSecret, readJson,
+  allow, audit, checkPost, checkTotp, fail, json, mfaConfigured, newRecoveryCode, openSecret, readJson,
   recoveryHash, requireAdmin,
 } from "../../_lib/core.js";
 
@@ -13,13 +13,19 @@ export async function onRequestPost({ request, env }) {
   if (a.res) return a.res;
   if (a.s.user.mfa !== "enroll") return fail("already_enabled", 409);
 
-  if (!(await allow(env, `mfa:user:${a.s.user.id}`, 5, 900))) return fail("rate", 429, { "Retry-After": "900" });
+  if (!(await allow(env, `mfa:user:${a.s.user.id}`, 5, 900))) {
+    await audit(env, request, "mfa.blocked", a.s.user.email);
+    return fail("rate", 429, { "Retry-After": "900" });
+  }
   const body = await readJson(request);
   const row = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?1").bind(a.s.user.id).first();
   if (!row || !row.totp_secret) return fail("no_setup");
 
   const step = await checkTotp(await openSecret(env, row.totp_secret), body && body.code, 0);
-  if (step === null) return fail("invalid");
+  if (step === null) {
+    await audit(env, request, "mfa.enable.fail", a.s.user.email);
+    return fail("invalid");
+  }
 
   const codes = Array.from({ length: 8 }, newRecoveryCode);
   const stmts = [
@@ -33,5 +39,6 @@ export async function onRequestPost({ request, env }) {
     stmts.push(env.DB.prepare("INSERT INTO recovery_codes (code_hash, user_id) VALUES (?1, ?2)").bind(await recoveryHash(env, c), a.s.user.id));
   }
   await env.DB.batch(stmts);
+  await audit(env, request, "mfa.enabled", a.s.user.email);
   return json({ ok: true, recovery: codes });
 }

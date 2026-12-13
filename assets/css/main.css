@@ -276,3 +276,28 @@ button.btn.primary { background: var(--amber); }
 }
 
 .nav ul { align-items: center; }
+
+/* ===== Админ-панель ===== */
+.form.wide { max-width: 900px; }
+.form .check { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
+.form .row, .msg .row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.form .row button { margin-top: 0; }
+select, input[type="number"], input[type="date"] {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: .6rem .75rem; max-width: 100%;
+}
+select:focus-visible, input[type="number"]:focus-visible, input[type="date"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+#admin-tabs { margin-bottom: 1rem; }
+.scroll { overflow-x: auto; }
+.atable { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.atable th, .atable td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.atable th { color: var(--muted); font: 500 .8rem var(--mono); white-space: nowrap; }
+.atable td.acts { display: flex; gap: .4rem; white-space: nowrap; }
+.atable tr.warn td { color: var(--amber); }
+.proj { border: 1px solid var(--line); border-radius: 4px; padding: 1rem; margin: 0 0 1rem; display: flex; flex-direction: column; gap: .4rem; }
+.msg { border: 1px solid var(--line); border-radius: 4px; padding: 1rem 1.25rem; margin-bottom: 1rem; background: var(--panel); }
+.msg.unread { border-color: var(--amber); }
+.msg header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: baseline; color: var(--muted); }
+.msg header strong { color: var(--text); }
+.msg-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: .75rem 0 0; }
+.fld { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }

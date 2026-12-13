@@ -1,6 +1,6 @@
 // POST /api/mfa/verify { code } — второй шаг входа админа: код из приложения (6 цифр) или резервный код.
 import {
-  allow, checkPost, checkTotp, clientIp, fail, json, mfaConfigured, openSecret, readJson,
+  allow, audit, checkPost, checkTotp, clientIp, fail, json, mfaConfigured, openSecret, readJson,
   recoveryHash, requireAdmin, normalizeRecovery,
 } from "../../_lib/core.js";
 
@@ -16,7 +16,10 @@ export async function onRequestPost({ request, env }) {
   // Шесть цифр легко перебрать, поэтому попыток мало.
   const okUser = await allow(env, `mfa:user:${a.s.user.id}`, 5, 900);
   const okIp = await allow(env, `mfa:ip:${clientIp(request)}`, 20, 900);
-  if (!okUser || !okIp) return fail("rate", 429, { "Retry-After": "900" });
+  if (!okUser || !okIp) {
+    await audit(env, request, "mfa.blocked", a.s.user.email);
+    return fail("rate", 429, { "Retry-After": "900" });
+  }
 
   const body = await readJson(request);
   const code = body && typeof body.code === "string" ? body.code.trim() : "";
@@ -37,7 +40,11 @@ export async function onRequestPost({ request, env }) {
       .bind(await recoveryHash(env, normalizeRecovery(code)), a.s.user.id).run();
     accepted = r.meta.changes === 1;
   }
-  if (!accepted) return fail("invalid");
+  if (!accepted) {
+    await audit(env, request, "mfa.fail", a.s.user.email);
+    return fail("invalid");
+  }
+  await audit(env, request, "mfa.ok", a.s.user.email, /^\d{6}$/.test(code) ? "totp" : "recovery code");
 
   await env.DB.prepare("UPDATE sessions SET mfa_ok = 1 WHERE token_hash = ?1").bind(a.s.tokenHash).run();
   return json({ ok: true });

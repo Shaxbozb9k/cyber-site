@@ -128,13 +128,15 @@ const I18N = {
     "cf.email": "Почта для ответа",
     "cf.msg": "Сообщение",
     "cf.send": "Отправить",
-    "cf.note": "Сообщение откроется в твоей почтовой программе. Ничего не сохраняется на сайте.",
+    "cf.note": "Сообщение сохраняется на сайте, владелец прочитает его в админ-панели.",
     "cf.bad.name": "Укажи имя (до 80 символов).",
     "cf.bad.email": "Проверь адрес почты.",
     "cf.bad.msg": "Напиши сообщение (от 10 до 2000 символов).",
     "cf.fast": "Слишком быстро. Подожди пару секунд и нажми ещё раз.",
     "cf.noto": "Адрес получателя ещё не настроен владельцем сайта.",
-    "cf.ok": "Открываю почтовую программу…",
+    "cf.ok": "Сообщение отправлено. Спасибо!",
+    "cf.rate": "Слишком много сообщений. Попробуй позже.",
+    "cf.err": "Не удалось отправить. Попробуй ещё раз.",
 
     "auth.login": "Войти",
     "auth.signup": "Регистрация",
@@ -202,6 +204,8 @@ const I18N = {
 
     "e404.lead": "Такой страницы нет. Возможно, ссылка устарела.",
     "e404.home": "На главную",
+    "au.admin.title": "Админ-панель",
+    "au.admin.lead": "Контент, сообщения, пользователи и журнал.",
   },
 
   uz: {
@@ -328,13 +332,15 @@ const I18N = {
     "cf.email": "Javob uchun pochta",
     "cf.msg": "Xabar",
     "cf.send": "Yuborish",
-    "cf.note": "Xabar pochta dasturingizda ochiladi. Saytda hech narsa saqlanmaydi.",
+    "cf.note": "Xabar saytda saqlanadi, egasi uni admin-panelda o‘qiydi.",
     "cf.bad.name": "Ismni kiriting (80 belgigacha).",
     "cf.bad.email": "Pochta manzilini tekshiring.",
     "cf.bad.msg": "Xabar yozing (10 dan 2000 belgigacha).",
     "cf.fast": "Juda tez. Bir necha soniya kutib, yana bosing.",
     "cf.noto": "Qabul qiluvchi manzili sayt egasi tomonidan hali sozlanmagan.",
-    "cf.ok": "Pochta dasturi ochilmoqda…",
+    "cf.ok": "Xabar yuborildi. Rahmat!",
+    "cf.rate": "Xabarlar juda ko‘p. Keyinroq urinib ko‘ring.",
+    "cf.err": "Yuborib bo‘lmadi. Yana urinib ko‘ring.",
 
     "auth.login": "Kirish",
     "auth.signup": "Ro‘yxatdan o‘tish",
@@ -402,6 +408,8 @@ const I18N = {
 
     "e404.lead": "Bunday sahifa yo‘q. Havola eskirgan bo‘lishi mumkin.",
     "e404.home": "Bosh sahifaga",
+    "au.admin.title": "Admin-panel",
+    "au.admin.lead": "Kontent, xabarlar, foydalanuvchilar va jurnal.",
   },
 };
 
@@ -416,9 +424,19 @@ function t(key, vars) {
   return s;
 }
 
+// Тексты из базы с узбекским вариантом: <h3 data-uz="...">русский текст</h3>.
+// Русский запоминается при первом проходе, чтобы можно было вернуться.
+function applyUz(root = document) {
+  root.querySelectorAll("[data-uz]").forEach((el) => {
+    if (el.dataset.ru === undefined) el.dataset.ru = el.textContent;
+    el.textContent = currentLang === "uz" && el.dataset.uz ? el.dataset.uz : el.dataset.ru;
+  });
+}
+
 function applyLang(lang) {
   currentLang = I18N[lang] ? lang : "ru";
   document.documentElement.lang = currentLang;
+  applyUz();
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const text = I18N[currentLang][el.dataset.i18n];
     if (text !== undefined) el.textContent = text;
@@ -470,7 +488,7 @@ function initFilter() {
   });
 }
 
-window.CZ = { t, has: (key) => key in I18N.ru };
+window.CZ = { t, has: (key) => key in I18N.ru, applyUz };
 
 document.addEventListener("DOMContentLoaded", () => {
   initLang();

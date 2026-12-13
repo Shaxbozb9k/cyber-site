@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /login
+Disallow: /signup
+Disallow: /mfa
+Disallow: /verify
+Disallow: /api/
 
 Sitemap: https://shaxbozb9k.github.io/cyber-site/sitemap.xml
