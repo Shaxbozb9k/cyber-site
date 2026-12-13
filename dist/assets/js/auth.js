@@ -150,17 +150,31 @@
     if (!form) return;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const email = form.elements.email.value.trim();
+      const v = (n) => form.elements[n].value.trim();
+      const email = v("email");
       const password = form.elements.password.value;
+      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
+      if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
+      if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
+      if (!v("country")) return setStatus("au.e.bad_country", "bad");
+      if (!v("city")) return setStatus("au.e.bad_city", "bad");
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
       if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
       if (password.length < 12) return setStatus("au.e.pw_short", "bad");
       if (password.length > 128) return setStatus("au.e.pw_long", "bad");
+      if (form.elements.password2.value !== password) return setStatus("au.e.pw_mismatch", "bad");
+      if (!form.elements.terms.checked) return setStatus("au.e.no_terms", "bad");
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true;
       setStatus("au.s.wait", "warn");
-      const r = await api("signup", { email, password, lang: lang() });
+      const r = await api("signup", {
+        email, password, password2: form.elements.password2.value, lang: lang(),
+        first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"),
+        birth_date: v("birth_date"), country: v("country"), city: v("city"), username: v("username"), terms: true,
+      });
       if (r.status === 202) {
         form.elements.password.value = "";
+        form.elements.password2.value = "";
         form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
         setStatus("au.s.sent", "ok", { email });
         return;

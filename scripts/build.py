@@ -227,11 +227,33 @@ def build_login():
 
 def build_signup():
     form = """        <form id="signup-form" class="form" novalidate>
+          <fieldset class="fset"><legend>Личные данные</legend>
+          <label for="s-last">Фамилия</label>
+          <input id="s-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
+          <label for="s-first">Имя</label>
+          <input id="s-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
+          <label for="s-middle">Отчество (если есть)</label>
+          <input id="s-middle" name="middle_name" type="text" maxlength="50" autocomplete="additional-name">
+          <label for="s-birth">Дата рождения</label>
+          <input id="s-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
+          <label for="s-country">Страна</label>
+          <input id="s-country" name="country" type="text" maxlength="60" autocomplete="country-name" required>
+          <label for="s-city">Город</label>
+          <input id="s-city" name="city" type="text" maxlength="60" autocomplete="address-level2" required>
+          </fieldset>
+          <fieldset class="fset"><legend>Вход в аккаунт</legend>
+          <label for="s-user">Никнейм</label>
+          <input id="s-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required aria-describedby="s-user-hint">
+          <p class="tool-note" id="s-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
           <label for="a-email" data-i18n="au.email">Почта</label>
           <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
           <label for="a-pw" data-i18n="au.password">Пароль</label>
           <input id="a-pw" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required aria-describedby="a-hint">
           <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
+          <label for="a-pw2">Повторите пароль</label>
+          <input id="a-pw2" name="password2" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="s-terms" name="terms" required> <span>Я согласен, что сайт хранит мои данные для аккаунта: почту, имя, дату рождения, страну и город. Пароль хранится только в зашифрованном виде.</span></label>
           <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
           <p class="result" id="a-status" role="status"></p>
         </form>
