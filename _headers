@@ -1,0 +1,13 @@
+# Заголовки безопасности. Формат читают Cloudflare Pages и Netlify.
+# GitHub Pages этот файл игнорирует: там заголовки задать нельзя, для них нужен Cloudflare перед сайтом
+# (Rules -> Transform Rules -> Modify Response Header). Подробности: docs/security-report.md и docs/launch.md
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin

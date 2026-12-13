@@ -3,13 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0D1117">
   <title>Инструменты — CyberZen</title>
-  <meta name="description" content="Учебные материалы, разборы задач и инструменты по кибербезопасности на русском и узбекском.">
+  <meta name="description" content="Проверка пароля, генератор паролей, хеш SHA-256 и MD5, проверка ссылки на фишинг — всё в браузере.">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/tools.html">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/main.css">
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/tools.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
@@ -44,7 +49,61 @@
 
     <section class="section">
       <div class="wrap">
-        <p class="stub"><span data-i18n="stub.soon">Раздел появится на этапе</span> <strong>3</strong></p>
+        <div class="tools">
+
+          <article class="tool" id="tool-password">
+            <h2 data-i18n="t1.title">Проверка пароля</h2>
+            <p class="tool-note" data-i18n="t1.note">Введи пароль, чтобы оценить его стойкость. Лучше проверять похожий, а не настоящий.</p>
+            <label for="pw-in" data-i18n="t1.label">Пароль</label>
+            <input id="pw-in" type="password" autocomplete="off" spellcheck="false" maxlength="128">
+            <label class="check"><input type="checkbox" id="pw-show"> <span data-i18n="t1.show">показать пароль</span></label>
+            <div class="meter" aria-hidden="true"><div class="meter-bar" id="pw-bar" data-level="0"></div></div>
+            <p class="result" id="pw-out" aria-live="polite"></p>
+            <ul class="advice" id="pw-tips"></ul>
+          </article>
+
+          <article class="tool" id="tool-generator">
+            <h2 data-i18n="t2.title">Генератор паролей</h2>
+            <p class="tool-note" data-i18n="t2.note">Случайные пароли из защищённого генератора браузера.</p>
+            <label for="gen-len"><span data-i18n="t2.len">Длина</span>: <output id="gen-len-out">16</output></label>
+            <input id="gen-len" type="range" min="8" max="64" value="16">
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="gen-lower" checked> <span data-i18n="t2.lower">строчные</span></label>
+              <label class="check"><input type="checkbox" id="gen-upper" checked> <span data-i18n="t2.upper">заглавные</span></label>
+              <label class="check"><input type="checkbox" id="gen-digits" checked> <span data-i18n="t2.digits">цифры</span></label>
+              <label class="check"><input type="checkbox" id="gen-symbols" checked> <span data-i18n="t2.symbols">символы</span></label>
+            </div>
+            <div class="row">
+              <input id="gen-out" type="text" readonly aria-label="Пароль">
+              <button class="btn" type="button" id="gen-copy" data-i18n="t2.copy">Копировать</button>
+            </div>
+            <button class="btn primary" type="button" id="gen-btn" data-i18n="t2.gen">Сгенерировать</button>
+            <p class="result" id="gen-status" aria-live="polite"></p>
+          </article>
+
+          <article class="tool" id="tool-hash">
+            <h2 data-i18n="t3.title">Хеш: SHA-256 и MD5</h2>
+            <p class="tool-note" data-i18n="t3.note">Хеш считается из текста, который ты введёшь. MD5 ненадёжен для защиты, используй его только для сверки файлов.</p>
+            <label for="h-in" data-i18n="t3.label">Текст</label>
+            <textarea id="h-in" rows="3" spellcheck="false"></textarea>
+            <dl class="hashes">
+              <dt>SHA-256</dt><dd><code id="h-sha"></code></dd>
+              <dt>MD5</dt><dd><code id="h-md5"></code></dd>
+            </dl>
+          </article>
+
+          <article class="tool" id="tool-phishing">
+            <h2 data-i18n="t4.title">Проверка ссылки на фишинг</h2>
+            <p class="tool-note" data-i18n="t4.note">Ссылка не открывается и никуда не отправляется: анализируется только её адрес.</p>
+            <label for="ph-in" data-i18n="t4.label">Ссылка</label>
+            <input id="ph-in" type="text" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com/login">
+            <button class="btn primary" type="button" id="ph-btn" data-i18n="t4.btn">Проверить</button>
+            <p class="result" id="ph-out" aria-live="polite"></p>
+            <ul class="advice" id="ph-why"></ul>
+            <p class="tool-note" data-i18n="t4.disclaimer">Это грубая оценка по признакам адреса, а не гарантия. Если сомневаешься, не открывай ссылку.</p>
+          </article>
+
+        </div>
       </div>
     </section>
   </main>

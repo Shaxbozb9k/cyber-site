@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0D1117">
+  <title>Что такое SQL-инъекция и как от неё защититься — CyberZen</title>
+  <meta name="description" content="Как приложение превращает ввод пользователя в команду для базы данных и почему параметризованные запросы решают проблему.">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/blog/sql-injection.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <script src="../assets/js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="../index.html">CyberZen<span class="caret" aria-hidden="true">_</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="../index.html" data-i18n="nav.home">главная</a></li>
+          <li><a href="../blog.html" aria-current="page" data-i18n="nav.blog">блог</a></li>
+          <li><a href="../tools.html" data-i18n="nav.tools">инструменты</a></li>
+          <li><a href="../news.html" data-i18n="nav.news">советы</a></li>
+          <li><a href="../portfolio.html" data-i18n="nav.portfolio">портфолио</a></li>
+        </ul>
+      </nav>
+      <div class="lang" role="group" aria-label="Язык / Til">
+        <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+        <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="wrap">
+        <p class="crumbs"><a href="../blog.html" data-i18n="back.blog">← все статьи</a></p>
+        <h1>Что такое SQL-инъекция и как от неё защититься</h1>
+        <p class="post-meta"><time datetime="2026-12-13">13.12.2026</time> <span class="tag tag-article" data-i18n="tag.article">статья</span></p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <p class="notice only-uz" data-i18n="article.ruonly">Maqola hozircha faqat rus tilida.</p>
+        <article class="prose">
+<p>SQL-инъекция (SQL injection, SQLi) — уязвимость, при которой данные от пользователя попадают в SQL-запрос как часть самой команды. Атакующий меняет смысл запроса: читает чужие данные, обходит вход или изменяет записи. Уязвимость старая, но до сих пор встречается в реальных приложениях.</p>
+
+<h2>Как это работает</h2>
+<p>Представим форму входа. Приложение собирает запрос склейкой строк:</p>
+<pre><code>query = "SELECT * FROM users WHERE name = '" + name + "' AND pass = '" + password + "'"</code></pre>
+<p>Если пользователь введёт имя <code>admin'--</code>, запрос превратится в:</p>
+<pre><code>SELECT * FROM users WHERE name = 'admin'--' AND pass = ''</code></pre>
+<p>Символы <code>--</code> начинают комментарий, поэтому проверка пароля отбрасывается. База не отличает «данные» от «команды»: она получила одну строку и выполнила её целиком.</p>
+
+<h2>Что может случиться</h2>
+<ul>
+  <li><strong>Утечка данных:</strong> чтение таблиц, к которым запрос не должен был обращаться.</li>
+  <li><strong>Обход авторизации:</strong> вход без пароля.</li>
+  <li><strong>Изменение или удаление данных.</strong></li>
+  <li><strong>Дальнейшая атака</strong> на сервер, если у учётной записи базы слишком много прав.</li>
+</ul>
+
+<h2>Как защититься</h2>
+<h3>1. Параметризованные запросы</h3>
+<p>Главная мера. Запрос и данные передаются базе отдельно, поэтому ввод никогда не станет частью команды:</p>
+<pre><code>cursor.execute(
+    "SELECT * FROM users WHERE name = %s AND pass_hash = %s",
+    (name, pass_hash),
+)</code></pre>
+<p>То же самое делают подготовленные выражения (prepared statements) в любом языке и ORM, если не собирать запросы вручную из строк.</p>
+
+<h3>2. Минимальные права</h3>
+<p>Учётная запись, под которой приложение подключается к базе, должна уметь только то, что нужно. Сайту для чтения новостей не нужны права на удаление таблиц.</p>
+
+<h3>3. Проверка ввода</h3>
+<p>Если поле должно быть числом, приводите его к числу. Проверка — дополнительный слой, а не замена параметризации: список «плохих символов» всегда обходится.</p>
+
+<h3>4. Не показывать ошибки базы</h3>
+<p>Подробные сообщения об ошибках SQL подсказывают атакующему структуру запроса. Пользователю показывайте общее сообщение, подробности пишите в журнал.</p>
+
+<h3>5. WAF как дополнительный слой</h3>
+<p>Веб-файрвол (например, правила Cloudflare) отсекает типовые попытки, но не исправляет код. Уязвимость нужно закрывать в самом приложении.</p>
+
+<h2>Где потренироваться безопасно</h2>
+<p>Пробуйте атаки только на своих или специально созданных учебных стендах: DVWA, OWASP Juice Shop, комнаты TryHackMe. Проверка чужих сайтов без разрешения незаконна. Практический пример смотрите в разборе <a href="dvwa-sql-injection.html">SQL-инъекция в DVWA</a>.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span id="year">2026</span> Шалбос</p>
+      <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+    </div>
+  </footer>
+</body>
+</html>

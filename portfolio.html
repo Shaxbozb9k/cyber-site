@@ -3,13 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0D1117">
   <title>Портфолио — CyberZen</title>
-  <meta name="description" content="Учебные материалы, разборы задач и инструменты по кибербезопасности на русском и узбекском.">
+  <meta name="description" content="Шалбос: кибербезопасность и веб-разработка. Проекты и контакты.">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/portfolio.html">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/main.css">
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/contact.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
@@ -44,7 +49,56 @@
 
     <section class="section">
       <div class="wrap">
-        <p class="stub"><span data-i18n="stub.soon">Раздел появится на этапе</span> <strong>2</strong></p>
+        <h2 data-i18n="pf.about">Обо мне</h2>
+        <p class="prose-p">Меня зовут Шалбос. Я занимаюсь кибербезопасностью и веб-разработкой. Этот сайт — мой проект: здесь я собираю статьи, разборы задач и инструменты, которыми пользуюсь сам.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2 data-i18n="pf.skills">Навыки</h2>
+        <ul class="chips">
+          <li>Безопасность веб-приложений</li><li>OWASP Top 10</li><li>HTML</li><li>CSS</li>
+          <li>JavaScript</li><li>Git и GitHub</li><li>Cloudflare</li><li>TryHackMe</li><li>Hack The Box</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2 data-i18n="pf.projects">Проекты</h2>
+        <div class="posts">
+          <a class="post" href="https://github.com/Shaxbozb9k/cyber-site" rel="noopener">
+            <span class="post-meta"><span class="tag tag-article">open source</span></span>
+            <span class="post-title">CyberZen — этот сайт</span>
+            <span class="post-sum">Двуязычный сайт по кибербезопасности: блог, инструменты, защита заголовками и политикой CSP. Код открыт на GitHub.</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="wrap">
+        <h2 data-i18n="pf.contact">Связаться со мной</h2>
+        <form id="contact-form" class="form" novalidate data-to="you@example.com">
+          <label for="c-name" data-i18n="cf.name">Имя</label>
+          <input id="c-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+
+          <label for="c-email" data-i18n="cf.email">Почта для ответа</label>
+          <input id="c-email" name="email" type="email" maxlength="120" autocomplete="email" required>
+
+          <label for="c-msg" data-i18n="cf.msg">Сообщение</label>
+          <textarea id="c-msg" name="message" rows="5" maxlength="2000" required></textarea>
+
+          <div class="hp" aria-hidden="true">
+            <label for="c-hp">Не заполняйте это поле</label>
+            <input id="c-hp" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <button class="btn primary" type="submit" data-i18n="cf.send">Отправить</button>
+          <p class="result" id="c-status" role="status"></p>
+        </form>
+        <p class="tool-note" data-i18n="cf.note">Сообщение откроется в твоей почтовой программе. Ничего не сохраняется на сайте.</p>
       </div>
     </section>
   </main>

@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0D1117">
   <title>Блог — CyberZen</title>
-  <meta name="description" content="Учебные материалы, разборы задач и инструменты по кибербезопасности на русском и узбекском.">
+  <meta name="description" content="Статьи по кибербезопасности и разборы учебных задач.">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/blog.html">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -44,7 +48,33 @@
 
     <section class="section">
       <div class="wrap">
-        <p class="stub"><span data-i18n="stub.soon">Раздел появится на этапе</span> <strong>2</strong></p>
+        <div class="filters" role="group" aria-label="Фильтр">
+          <button type="button" class="chip" data-filter="all" aria-pressed="true" data-i18n="blog.f.all">все</button>
+          <button type="button" class="chip" data-filter="article" aria-pressed="false" data-i18n="blog.f.article">статьи</button>
+          <button type="button" class="chip" data-filter="writeup" aria-pressed="false" data-i18n="blog.f.writeup">разборы</button>
+        </div>
+        <div class="posts" id="posts">
+          <a class="post" href="blog/strong-password.html" data-tag="article">
+            <span class="post-meta"><time datetime="2026-12-13">13.12.2026</time> <span class="tag tag-article" data-i18n="tag.article">статья</span></span>
+            <span class="post-title">Надёжный пароль: почему длина важнее сложности</span>
+            <span class="post-sum">Как считать стойкость пароля в битах, почему «P@ssw0rd!» слабый и что реально защищает аккаунт.</span>
+          </a>
+          <a class="post" href="blog/sql-injection.html" data-tag="article">
+            <span class="post-meta"><time datetime="2026-12-13">13.12.2026</time> <span class="tag tag-article" data-i18n="tag.article">статья</span></span>
+            <span class="post-title">Что такое SQL-инъекция и как от неё защититься</span>
+            <span class="post-sum">Как приложение превращает ввод пользователя в команду для базы данных и почему параметризованные запросы решают проблему.</span>
+          </a>
+          <a class="post" href="blog/phishing-signs.html" data-tag="article">
+            <span class="post-meta"><time datetime="2026-12-13">13.12.2026</time> <span class="tag tag-article" data-i18n="tag.article">статья</span></span>
+            <span class="post-title">Как распознать фишинг: пять признаков</span>
+            <span class="post-sum">Короткая проверка письма или сообщения за минуту: на что смотреть, прежде чем нажимать на ссылку.</span>
+          </a>
+          <a class="post" href="blog/dvwa-sql-injection.html" data-tag="writeup">
+            <span class="post-meta"><time datetime="2026-12-13">13.12.2026</time> <span class="tag tag-writeup" data-i18n="tag.writeup">разбор</span></span>
+            <span class="post-title">Разбор: SQL-инъекция в DVWA (уровень Low)</span>
+            <span class="post-sum">Пошаговый разбор уязвимости в учебном стенде DVWA: от проверки ввода до выгрузки таблицы и исправления.</span>
+          </a>
+        </div>
       </div>
     </section>
   </main>

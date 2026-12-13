@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+  <title>CyberZen — презентация проекта</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="presentation.css">
+  <script src="presentation.js" defer></script>
+</head>
+<body>
+  <main class="deck" aria-label="Слайды">
+
+    <section class="slide" aria-label="Титульный слайд">
+      <p class="kicker">Проект по кибербезопасности</p>
+      <h1>CyberZen</h1>
+      <p class="sub">Двуязычный сайт с учебными материалами, инструментами и защитой по стандартам</p>
+      <p class="meta">Автор: Шалбос</p>
+    </section>
+
+    <section class="slide" aria-label="Идея и цель">
+      <h2>Идея и цель</h2>
+      <p class="big">Создать и запустить защищённый сайт с блогом, интерактивными инструментами и разбором задач по кибербезопасности — на русском и узбекском.</p>
+      <ul>
+        <li>Показать знания в области безопасности</li>
+        <li>Показать навыки веб-разработки</li>
+        <li>Дать людям понятные и бесплатные материалы</li>
+      </ul>
+    </section>
+
+    <section class="slide" aria-label="Технологии">
+      <h2>Технологии и подход</h2>
+      <div class="cols">
+        <div>
+          <h3>Стек</h3>
+          <ul>
+            <li>HTML, CSS, JavaScript</li>
+            <li>Git и GitHub</li>
+            <li>Cloudflare: DNS, HTTPS, защита</li>
+            <li>Python: скрипт сборки страниц</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Принципы</h3>
+          <ul>
+            <li>Без фреймворков: меньше чужого кода, меньше уязвимостей</li>
+            <li>Статический сайт: нет сервера и базы, нечего взламывать</li>
+            <li>Данные пользователя не покидают браузер</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Структура">
+      <h2>Структура сайта</h2>
+      <pre class="map" aria-label="Схема страниц">главная ─┬─ блог ──────── 4 материала (статьи и разборы)
+         ├─ инструменты ── 4 мини-приложения
+         ├─ советы ─────── 6 правил для пользователей
+         └─ портфолио ──── об авторе + форма связи</pre>
+      <p>Общая шапка, переключатель языка RU/UZ, тёмная тема, адаптив для телефона.</p>
+    </section>
+
+    <section class="slide" aria-label="Контент">
+      <h2>Контент</h2>
+      <ul class="rows">
+        <li><strong>Что такое SQL-инъекция</strong> и как от неё защититься</li>
+        <li><strong>Как распознать фишинг:</strong> пять признаков</li>
+        <li><strong>Надёжный пароль:</strong> почему длина важнее сложности</li>
+        <li><strong>Разбор:</strong> SQL-инъекция в учебном стенде DVWA</li>
+      </ul>
+      <p>Статьи пишутся файлами в папке <code>content/blog/</code>, страницы собираются одной командой.</p>
+    </section>
+
+    <section class="slide" aria-label="Инструменты">
+      <h2>Интерактивные инструменты</h2>
+      <div class="cols">
+        <div>
+          <ul>
+            <li>Проверка надёжности пароля</li>
+            <li>Генератор паролей</li>
+            <li>Хеш SHA-256 и MD5</li>
+            <li>Проверка ссылки на фишинг</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Как проверено</h3>
+          <ul>
+            <li>MD5 и SHA-256 сверены с эталонными значениями</li>
+            <li>Генератор использует криптографический источник случайности браузера</li>
+            <li>Ссылки и пароли никуда не отправляются</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Двуязычность">
+      <h2>Два языка</h2>
+      <ul>
+        <li>Переключатель RU / UZ в шапке запоминает выбор</li>
+        <li>Весь интерфейс и все инструменты переведены на узбекский</li>
+        <li>Тексты хранятся в одном словаре: новый язык добавляется без правки страниц</li>
+        <li>Статьи пока на русском, перевод — следующий шаг</li>
+      </ul>
+    </section>
+
+    <section class="slide" aria-label="Защита сайта">
+      <h2>Защита самого сайта</h2>
+      <table>
+        <thead><tr><th>Мера</th><th>Что защищает</th></tr></thead>
+        <tbody>
+          <tr><td>HTTPS и HSTS</td><td>Трафик нельзя прочитать и подменить</td></tr>
+          <tr><td>CSP без инлайн-кода</td><td>Чужой скрипт не запустится (XSS)</td></tr>
+          <tr><td>X-Frame-Options, nosniff</td><td>Clickjacking, подмена типа файла</td></tr>
+          <tr><td>Вывод через textContent</td><td>Ввод пользователя не станет кодом</td></tr>
+          <tr><td>Валидация формы, ловушка для ботов</td><td>Спам и подмена заголовков письма</td></tr>
+          <tr><td>Cloudflare WAF, DNSSEC</td><td>Типовые атаки и подмена DNS</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Подробно: <code>docs/security-report.md</code>. HTTPS, HSTS и Cloudflare включаются при запуске.</p>
+    </section>
+
+    <section class="slide" aria-label="Проверка">
+      <h2>Что проверено</h2>
+      <ul>
+        <li>В форму вставлены <code>&lt;script&gt;</code> и <code>&lt;img onerror&gt;</code>: страница не изменилась, код не выполнился</li>
+        <li>Попытка вставить <code>Bcc:</code> через переводы строки: в имени они вырезаются, в почте письмо отклоняется</li>
+        <li>Бот с заполненной ловушкой проигнорирован</li>
+        <li>Поиском подтверждено: нет <code>innerHTML</code>, <code>eval</code>, инлайн-скриптов</li>
+        <li>Страницы проверены на компьютере и телефоне, ошибок в консоли нет</li>
+      </ul>
+    </section>
+
+    <section class="slide" aria-label="Запуск">
+      <h2>Запуск</h2>
+      <ol>
+        <li>Выложить на Cloudflare Pages или GitHub Pages</li>
+        <li>Подключить домен, включить HTTPS и HSTS</li>
+        <li>Включить WAF, Bot Fight Mode, DNSSEC</li>
+        <li>Подать <code>sitemap.xml</code> в Google Search Console</li>
+        <li>Проверить на securityheaders.com и SSL Labs</li>
+      </ol>
+      <p class="note">Пошаговая инструкция: <code>docs/launch.md</code></p>
+    </section>
+
+    <section class="slide" aria-label="Итоги">
+      <h2>Итоги</h2>
+      <ul>
+        <li>Готов сайт из 5 разделов и 4 статей</li>
+        <li>4 рабочих инструмента, двуязычный интерфейс</li>
+        <li>Строгая защита на уровне кода и заголовков</li>
+        <li>Код хранится на GitHub: Shaxbozb9k/cyber-site</li>
+      </ul>
+      <p class="big">Вопросы?</p>
+    </section>
+
+  </main>
+
+  <footer class="bar">
+    <span id="counter" aria-live="polite">1 / 1</span>
+    <span class="hint">← → листать · F весь экран</span>
+  </footer>
+</body>
+</html>
