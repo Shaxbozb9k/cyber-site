@@ -5,8 +5,8 @@
 Файлы в каталоге: cities5000.zip, countryInfo.txt, alternateNamesV2.zip.
 Результат: assets/data/countries.json и assets/data/cities/<КОД>.json (по файлу на страну).
 Данные GeoNames распространяются под лицензией CC BY 4.0 (https://www.geonames.org/), на странице регистрации указана ссылка.
-Берутся города и посёлки с населением от 5 000 человек. Районы и кварталы внутри городов, исторические и заброшенные места
-отбрасываются. Названия по-русски там, где они есть в GeoNames, иначе английские.
+Берутся только основные города: от 50 000 жителей, а также столицы стран и областей (коды PPLC и PPLA) независимо от размера.
+Районы и кварталы внутри городов, исторические и заброшенные места отбрасываются. Названия по-русски там, где они есть в GeoNames, иначе английские.
 """
 import io, json, pathlib, re, sys, zipfile
 
@@ -28,12 +28,16 @@ countries.sort()
 cities = {}  # geonameid -> (name, cc)
 # коды GeoNames, которые не являются городом или посёлком: PPLX район или квартал внутри города, PPLQ заброшенное,
 # PPLH историческое, PPLW разрушенное, PPLR религиозное поселение, PPLF ферма, PPLL местность
+MIN_POPULATION = 50000
 NOT_A_CITY = {"PPLX", "PPLQ", "PPLH", "PPLW", "PPLR", "PPLF", "PPLL"}
 with zipfile.ZipFile(src / "cities5000.zip") as z:
     with z.open("cities5000.txt") as f:
         for raw in io.TextIOWrapper(f, encoding="utf-8"):
             p = raw.rstrip("\n").split("\t")
             if p[7] in NOT_A_CITY:
+                continue
+            # основные города: от 50 000 жителей, плюс столицы стран (PPLC) и областей (PPLA)
+            if int(p[14] or 0) < MIN_POPULATION and p[7] not in ("PPLC", "PPLA"):
                 continue
             cities[p[0]] = (p[1], p[8])
 
@@ -52,7 +56,7 @@ with zipfile.ZipFile(src / "alternateNamesV2.zip") as z:
                 best[p[1]] = (score, p[3])
 
 # составные названия вроде «Central 14th Street / Spring Road», «Seen (Kreis 3)» и «Батиньоль (квартал)» это части городов, а не города
-PART_OF_CITY = re.compile(r" / |\((?:квартал|район|округ|микрорайон|городской район)\)|\bKreis \d|\bStation/", re.I)
+PART_OF_CITY = re.compile(r" / |ского$|\((?:квартал|район|округ|микрорайон|городской район)\)|\bKreis \d|\bStation/", re.I)
 
 by_cc = {}
 for gid, (name, cc) in cities.items():
