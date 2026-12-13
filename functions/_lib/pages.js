@@ -238,7 +238,7 @@ ${projects}
       </div>
     </section>`;
   return htmlResponse(layout(request, env, {
-    title: "Портфолио — CyberZen", desc: "Шалбос: кибербезопасность и веб-разработка. Проекты и контакты.",
+    title: "Портфолио — CyberZen", desc: "Zenfino: кибербезопасность и веб-разработка. Проекты и контакты.",
     body, active: "portfolio", canonical: "/portfolio", scripts: ["contact.js"],
   }), 200, request);
 }
