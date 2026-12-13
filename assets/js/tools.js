@@ -1,4 +1,4 @@
-// Инструменты страницы tools.html. Всё считается локально в браузере, ничего не отправляется.
+// Инструменты страницы /lab: пароль, генератор, хеши, проверка ссылки. Всё считается локально в браузере, ничего не отправляется.
 // Тексты берутся из словаря в main.js через window.CZ.t().
 (() => {
   const t = (k, v) => window.CZ.t(k, v);
@@ -195,18 +195,21 @@
     return hex(out);
   }
 
-  const hIn = $("h-in"), hSha = $("h-sha"), hMd5 = $("h-md5");
+  const hIn = $("h-in"), hMd5 = $("h-md5");
+  const SUBTLE = [["h-sha1", "SHA-1"], ["h-sha", "SHA-256"], ["h-sha512", "SHA-512"]];
   let hashSeq = 0;
   async function renderHash() {
     const my = ++hashSeq;
-    if (!hIn.value) { hSha.textContent = ""; hMd5.textContent = ""; return; }
+    if (!hIn.value) { hMd5.textContent = ""; SUBTLE.forEach(([id]) => { $(id).textContent = ""; }); return; }
     const bytes = new TextEncoder().encode(hIn.value);
     hMd5.textContent = md5(bytes);
-    if (window.crypto && crypto.subtle) {
-      const d = await crypto.subtle.digest("SHA-256", bytes);
-      if (my === hashSeq) hSha.textContent = hex(new Uint8Array(d));
-    } else {
-      hSha.textContent = t("h.nosub");
+    for (const [id, algo] of SUBTLE) {
+      if (window.crypto && crypto.subtle) {
+        const d = await crypto.subtle.digest(algo, bytes);
+        if (my === hashSeq) $(id).textContent = hex(new Uint8Array(d));
+      } else {
+        $(id).textContent = t("h.nosub");
+      }
     }
   }
   hIn.addEventListener("input", renderHash);

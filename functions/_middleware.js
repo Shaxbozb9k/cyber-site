@@ -5,8 +5,14 @@ import { SECURITY_HEADERS } from "./_lib/render.js";
 
 const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
 
+// Старые адреса ведут на новые: «Инструменты» стали «Лабораторией», «Советы» переехали в блог.
+const MOVED = { "/tools": "/lab", "/tools.html": "/lab", "/news": "/blog#tips" };
+
 export async function onRequest({ request, next }) {
   const raw = new URL(request.url).pathname;
+  if (Object.prototype.hasOwnProperty.call(MOVED, raw)) {
+    return new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: MOVED[raw], "Cache-Control": "public, max-age=3600" } });
+  }
   let decoded = raw;
   try { decoded = decodeURIComponent(raw); } catch { /* оставляем как есть */ }
   if (BLOCKED.test(raw) || BLOCKED.test(decoded)) {

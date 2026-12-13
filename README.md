@@ -15,8 +15,8 @@ dist/                                 всё, что отдаётся в инт�
                                       (собирается scripts/build.py, коммитится в репозиторий)
 functions/_lib/shell.js               шапка и подвал (генерируется из build.py)
 functions/_lib/pages.js, render.js    страницы из базы, очистка HTML, заголовки безопасности
-functions/index.js, blog/, news.js,
-portfolio.js, p/[slug].js             маршруты: главная, блог, советы, портфолио, страницы-разделы
+functions/index.js, blog/,
+portfolio.js, p/[slug].js             маршруты: главная, блог (с советами), портфолио, страницы-разделы
 functions/sitemap.xml.js              карта сайта из базы
 functions/api/                        вход, регистрация, 2FA, форма связи, админ-API
 migrations/                           схема D1 (0003 контент, 0004 начальные данные)

@@ -26,10 +26,8 @@ CSP = (
 )
 
 NAV = [
-    ("/", "home", "главная"),
     ("/blog", "blog", "блог"),
-    ("/tools", "tools", "инструменты"),
-    ("/news", "news", "советы"),
+    ("/lab", "lab", "лаборатория"),
     ("/portfolio", "portfolio", "портфолио"),
 ]
 
@@ -69,13 +67,13 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#0D1117">
+  <meta name="theme-color" content="#000000">
 {robots}  <title>{title if shell else esc(title)}</title>
   <meta name="description" content="{desc if shell else esc(desc)}">
   <link rel="canonical" href="{canon}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/main.css">
 {script_tags}
 </head>
@@ -84,7 +82,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
 
   <header class="site-header">
     <div class="wrap">
-      <a class="logo" href="/">{SITE_NAME}<span class="caret" aria-hidden="true">_</span></a>
+      <a class="logo glitch" href="/">{SITE_NAME}<span class="caret" aria-hidden="true">_</span></a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
@@ -102,6 +100,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     <div class="wrap">
       <p>© <span id="year">2026</span> Шалбос</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+      <p class="foot-nav"><a href="/blog#tips">советы</a> <a href="/portfolio#contact">контакты</a></p>
     </div>
   </footer>
 </body>
@@ -116,80 +115,248 @@ def build_shell():
             f"export const SHELL = {json.dumps(html_, ensure_ascii=False)};\n")
 
 
-def head_block(key, h1, lead, cmd):
+def head_block(key, h1, lead, cmd=""):
+    """Шапка страницы. Параметр cmd оставлен для совместимости со старыми вызовами и не выводится."""
     return f"""    <section class="page-head">
       <div class="wrap">
-        <h1><span class="cmd" aria-hidden="true">{cmd}</span><br><span data-i18n="{key}.title">{h1}</span></h1>
+        <h1 data-i18n="{key}.title">{h1}</h1>
         <p data-i18n="{key}.lead">{lead}</p>
       </div>
     </section>"""
 
 
-def build_tools():
-    body = f"""{head_block('tools', 'Инструменты', 'Мини-приложения на JavaScript. Всё считается в твоём браузере — данные никуда не отправляются.', '$ ls tools/')}
+# ---------- лаборатория ----------
+LAB_CATS = [
+    ("pass", "Пароли", "Проверка стойкости и создание надёжных паролей."),
+    ("crypto", "Хеши и шифры", "Хеш-суммы и простые шифры для учебных задач."),
+    ("enc", "Кодировки", "Перевод текста между Base64, URL, Hex и другими форматами."),
+    ("analyze", "Анализ", "Разбор подозрительных ссылок и токенов."),
+]
 
-    <section class="section">
-      <div class="wrap">
-        <div class="tools">
 
-          <article class="tool" id="tool-password">
-            <h2 data-i18n="t1.title">Проверка пароля</h2>
-            <p class="tool-note" data-i18n="t1.note">Введи пароль, чтобы оценить его стойкость. Лучше проверять похожий, а не настоящий.</p>
-            <label for="pw-in" data-i18n="t1.label">Пароль</label>
-            <input id="pw-in" type="password" autocomplete="off" spellcheck="false" maxlength="128">
-            <label class="check"><input type="checkbox" id="pw-show"> <span data-i18n="t1.show">показать пароль</span></label>
-            <div class="meter" aria-hidden="true"><div class="meter-bar" id="pw-bar" data-level="0"></div></div>
-            <p class="result" id="pw-out" aria-live="polite"></p>
-            <ul class="advice" id="pw-tips"></ul>
-          </article>
-
-          <article class="tool" id="tool-generator">
-            <h2 data-i18n="t2.title">Генератор паролей</h2>
-            <p class="tool-note" data-i18n="t2.note">Случайные пароли из защищённого генератора браузера.</p>
-            <label for="gen-len"><span data-i18n="t2.len">Длина</span>: <output id="gen-len-out">16</output></label>
-            <input id="gen-len" type="range" min="8" max="64" value="16">
-            <div class="checks">
-              <label class="check"><input type="checkbox" id="gen-lower" checked> <span data-i18n="t2.lower">строчные</span></label>
-              <label class="check"><input type="checkbox" id="gen-upper" checked> <span data-i18n="t2.upper">заглавные</span></label>
-              <label class="check"><input type="checkbox" id="gen-digits" checked> <span data-i18n="t2.digits">цифры</span></label>
-              <label class="check"><input type="checkbox" id="gen-symbols" checked> <span data-i18n="t2.symbols">символы</span></label>
+def win(slug, title, inner):
+    return f"""          <div class="term" role="group" aria-label="Инструмент: {esc(title)}">
+            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ {slug}</span></div>
+            <div class="term-body">
+{inner}
             </div>
-            <div class="row">
-              <input id="gen-out" type="text" readonly aria-label="Пароль">
-              <button class="btn" type="button" id="gen-copy" data-i18n="t2.copy">Копировать</button>
-            </div>
-            <button class="btn primary" type="button" id="gen-btn" data-i18n="t2.gen">Сгенерировать</button>
-            <p class="result" id="gen-status" aria-live="polite"></p>
-          </article>
+          </div>"""
 
-          <article class="tool" id="tool-hash">
-            <h2 data-i18n="t3.title">Хеш: SHA-256 и MD5</h2>
-            <p class="tool-note" data-i18n="t3.note">Хеш считается из текста, который ты введёшь. MD5 ненадёжен для защиты, используй его только для сверки файлов.</p>
-            <label for="h-in" data-i18n="t3.label">Текст</label>
-            <textarea id="h-in" rows="3" spellcheck="false"></textarea>
-            <dl class="hashes">
-              <dt>SHA-256</dt><dd><code id="h-sha"></code></dd>
-              <dt>MD5</dt><dd><code id="h-md5"></code></dd>
+
+def lab_tool(slug, title, lead, facts, inner):
+    dl = "\n".join(f"            <dt>{k}</dt>\n            <dd>{v}</dd>" for k, v in facts)
+    return f"""        <article class="lab-tool" id="{slug}">
+          <div class="lab-info">
+            <h3>{title}</h3>
+            <p class="lab-lead">{lead}</p>
+            <dl class="facts">
+{dl}
             </dl>
-          </article>
+          </div>
+{win(slug, title, inner)}
+        </article>"""
 
-          <article class="tool" id="tool-phishing">
-            <h2 data-i18n="t4.title">Проверка ссылки на фишинг</h2>
-            <p class="tool-note" data-i18n="t4.note">Ссылка не открывается и никуда не отправляется: анализируется только её адрес.</p>
-            <label for="ph-in" data-i18n="t4.label">Ссылка</label>
-            <input id="ph-in" type="text" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com/login">
-            <button class="btn primary" type="button" id="ph-btn" data-i18n="t4.btn">Проверить</button>
-            <p class="result" id="ph-out" aria-live="polite"></p>
-            <ul class="advice" id="ph-why"></ul>
-            <p class="tool-note" data-i18n="t4.disclaimer">Это грубая оценка по признакам адреса, а не гарантия. Если сомневаешься, не открывай ссылку.</p>
-          </article>
 
+TOOL_PASSWORD = """              <p class="tool-note">Введи пароль, чтобы оценить его стойкость. Лучше проверять похожий, а не настоящий.</p>
+              <label for="pw-in">Пароль</label>
+              <input id="pw-in" type="password" autocomplete="off" spellcheck="false" maxlength="128">
+              <label class="check"><input type="checkbox" id="pw-show"> <span>показать пароль</span></label>
+              <div class="meter" aria-hidden="true"><div class="meter-bar" id="pw-bar" data-level="0"></div></div>
+              <p class="result" id="pw-out" aria-live="polite"></p>
+              <ul class="advice" id="pw-tips"></ul>"""
+
+TOOL_GENERATOR = """              <p class="tool-note">Случайные пароли из защищённого генератора браузера.</p>
+              <label for="gen-len"><span>Длина</span>: <output id="gen-len-out">16</output></label>
+              <input id="gen-len" type="range" min="8" max="64" value="16">
+              <div class="checks">
+                <label class="check"><input type="checkbox" id="gen-lower" checked> <span>строчные</span></label>
+                <label class="check"><input type="checkbox" id="gen-upper" checked> <span>заглавные</span></label>
+                <label class="check"><input type="checkbox" id="gen-digits" checked> <span>цифры</span></label>
+                <label class="check"><input type="checkbox" id="gen-symbols" checked> <span>символы</span></label>
+              </div>
+              <div class="row">
+                <input id="gen-out" type="text" readonly aria-label="Пароль">
+                <button class="btn" type="button" id="gen-copy">Копировать</button>
+              </div>
+              <button class="btn primary" type="button" id="gen-btn">Сгенерировать</button>
+              <p class="result" id="gen-status" aria-live="polite"></p>"""
+
+TOOL_HASH = """              <p class="tool-note">Хеш считается из текста, который ты введёшь. MD5 и SHA-1 не годятся для защиты, их используют только для сверки.</p>
+              <label for="h-in">Текст</label>
+              <textarea id="h-in" rows="3" spellcheck="false"></textarea>
+              <dl class="hashes">
+                <dt>MD5</dt><dd><code id="h-md5"></code></dd>
+                <dt>SHA-1</dt><dd><code id="h-sha1"></code></dd>
+                <dt>SHA-256</dt><dd><code id="h-sha"></code></dd>
+                <dt>SHA-512</dt><dd><code id="h-sha512"></code></dd>
+              </dl>"""
+
+TOOL_CAESAR = """              <label for="c-in">Текст</label>
+              <textarea id="c-in" rows="3" spellcheck="false"></textarea>
+              <div class="grid2">
+                <div>
+                  <label for="c-alpha">Алфавит</label>
+                  <select id="c-alpha">
+                    <option value="lat">латиница (26 букв)</option>
+                    <option value="cyr">кириллица (33 буквы)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="c-shift">Сдвиг</label>
+                  <input id="c-shift" type="number" min="0" max="32" value="3">
+                </div>
+              </div>
+              <div class="checks">
+                <label class="check"><input type="radio" name="c-dir" value="enc" checked> <span>зашифровать</span></label>
+                <label class="check"><input type="radio" name="c-dir" value="dec"> <span>расшифровать</span></label>
+                <button class="btn small" type="button" id="c-rot13">ROT13</button>
+              </div>
+              <label for="c-out">Результат</label>
+              <textarea id="c-out" rows="3" readonly></textarea>
+              <details class="brute">
+                <summary>Показать все сдвиги</summary>
+                <pre id="c-brute" class="map"></pre>
+              </details>"""
+
+TOOL_ENCODE = """              <div class="grid2">
+                <div>
+                  <label for="e-fmt">Формат</label>
+                  <select id="e-fmt">
+                    <option value="base64">Base64</option>
+                    <option value="base64url">Base64 URL-safe</option>
+                    <option value="url">URL (проценты)</option>
+                    <option value="hex">Hex</option>
+                    <option value="binary">Двоичный</option>
+                    <option value="html">HTML-сущности</option>
+                    <option value="unicode">Unicode \\uXXXX</option>
+                  </select>
+                </div>
+                <div class="checks">
+                  <label class="check"><input type="radio" name="e-dir" value="enc" checked> <span>кодировать</span></label>
+                  <label class="check"><input type="radio" name="e-dir" value="dec"> <span>декодировать</span></label>
+                </div>
+              </div>
+              <label for="e-in">Исходный текст</label>
+              <textarea id="e-in" rows="4" spellcheck="false"></textarea>
+              <label for="e-out">Результат</label>
+              <textarea id="e-out" rows="4" readonly></textarea>
+              <div class="row">
+                <button class="btn" type="button" id="e-swap">Поменять местами</button>
+                <button class="btn" type="button" id="e-copy">Копировать</button>
+              </div>
+              <p class="result" id="e-status" aria-live="polite"></p>"""
+
+TOOL_PHISHING = """              <p class="tool-note">Ссылка не открывается и никуда не отправляется: анализируется только её адрес.</p>
+              <label for="ph-in">Ссылка</label>
+              <input id="ph-in" type="text" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://example.com/login">
+              <button class="btn primary" type="button" id="ph-btn">Проверить</button>
+              <p class="result" id="ph-out" aria-live="polite"></p>
+              <ul class="advice" id="ph-why"></ul>
+              <p class="tool-note">Это грубая оценка по признакам адреса, а не гарантия. Если сомневаешься, не открывай ссылку.</p>"""
+
+TOOL_JWT = """              <p class="tool-note">Не вставляй живые токены чужих сервисов. Подпись не проверяется: для этого нужен ключ.</p>
+              <label for="j-in">Токен JWT</label>
+              <textarea id="j-in" rows="4" spellcheck="false"></textarea>
+              <div class="row">
+                <button class="btn" type="button" id="j-sample">Вставить пример</button>
+              </div>
+              <p class="result" id="j-status" aria-live="polite"></p>
+              <ul class="advice" id="j-checks"></ul>
+              <div id="j-parts" hidden>
+                <p class="tool-note">Заголовок</p>
+                <pre class="map" id="j-head"></pre>
+                <p class="tool-note">Данные (payload)</p>
+                <pre class="map" id="j-body"></pre>
+              </div>"""
+
+LAB_TOOLS = {
+    "pass": [
+        ("password", "Проверка пароля",
+         "Оценивает, как быстро пароль подберут, и подсказывает, что в нём слабое.",
+         [("Что делает", "Считает стойкость пароля в битах и показывает уровень: от «очень слабый» до «надёжный». Рядом выводит конкретные советы."),
+          ("Как работает", "Берёт длину и набор символов, затем вычитает за последовательности вроде abc и qwe, повторы, популярные пароли и шаблон «слово + цифры». Фраза из нескольких слов считается по словам, а не по буквам."),
+          ("Когда нужен", "Перед тем как придумать новый пароль, или чтобы понять, почему привычный вариант считается слабым."),
+          ("Пример", "<code>Tashkent2026!</code> выглядит сложным, но это слово с цифрами в конце. Такие шаблоны подбирают первыми, поэтому оценка низкая.")],
+         TOOL_PASSWORD),
+        ("generator", "Генератор паролей",
+         "Создаёт случайные пароли нужной длины.",
+         [("Что делает", "Выдаёт пароль из выбранных наборов символов: строчные, заглавные, цифры, знаки."),
+          ("Как работает", "Использует защищённый генератор случайных чисел браузера (crypto.getRandomValues) и выбирает символы без перекоса. В пароле гарантированно есть хотя бы один символ каждого выбранного набора."),
+          ("Когда нужен", "Для нового аккаунта, который ты сохранишь в менеджере паролей. Запоминать такой пароль не нужно."),
+          ("Пример", "Длина 20 со всеми наборами даёт строку вроде <code>k#8Qv-2mZp!x7Rw4Lc&amp;J</code>. Каждый раз новую.")],
+         TOOL_GENERATOR),
+    ],
+    "crypto": [
+        ("hash", "Хеши: MD5, SHA-1, SHA-256, SHA-512",
+         "Считает контрольную сумму текста четырьмя алгоритмами.",
+         [("Что делает", "Превращает любой текст в строку фиксированной длины. Результат называют хешем."),
+          ("Как работает", "Функция односторонняя: из текста хеш получить легко, а обратно восстановить нельзя. Один и тот же текст всегда даёт один и тот же хеш, а изменение одной буквы меняет его целиком."),
+          ("Когда нужен", "Чтобы сверить скачанный файл с опубликованной суммой или понять, как сайты хранят пароли. MD5 и SHA-1 устарели для защиты: для них находят коллизии."),
+          ("Пример", "Для слова <code>hello</code> SHA-256 начинается с <code>2cf24dba5fb0a30e</code>, а MD5 равен <code>5d41402abc4b2a76b9719d911017c592</code>.")],
+         TOOL_HASH),
+        ("caesar", "Шифр Цезаря и ROT13",
+         "Сдвигает каждую букву алфавита на заданное число позиций.",
+         [("Что делает", "Шифрует и расшифровывает текст сдвигом букв. Работает с латиницей и кириллицей, регистр сохраняется."),
+          ("Как работает", "Буква заменяется на ту, что стоит через N мест в алфавите. ROT13 это сдвиг на 13 в латинице: применил дважды и получил исходный текст. Кнопка «Показать все сдвиги» перебирает все варианты."),
+          ("Когда нужен", "В учебных задачах и CTF, где встречается простой шифр. Для настоящей защиты он не годится: вариантов всего 25 для латиницы, их перебирают за секунды."),
+          ("Пример", "<code>Hello</code> со сдвигом 3 превращается в <code>Khoor</code>. Расшифруй со сдвигом 3 и вернёшь <code>Hello</code>.")],
+         TOOL_CAESAR),
+    ],
+    "enc": [
+        ("encode", "Кодировщик: Base64, URL, Hex и другие",
+         "Переводит текст в разные кодировки и обратно.",
+         [("Что делает", "Кодирует и декодирует текст в семи форматах: Base64, Base64 URL-safe, URL (проценты), Hex, двоичный, HTML-сущности и Unicode-экранирование."),
+          ("Как работает", "Текст сначала переводится в байты UTF-8, затем байты записываются выбранным способом. Русские буквы и эмодзи поддерживаются. Результат обновляется сразу, как только ты печатаешь."),
+          ("Когда нужен", "Чтобы прочитать закодированную строку из ссылки, письма или CTF-задачи, и чтобы подготовить данные для запроса. Кодирование не шифрует: любой может декодировать."),
+          ("Пример", "<code>Привет</code> в Base64 это <code>0J/RgNC40LLQtdGC</code>, а в URL-кодировке <code>%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82</code>.")],
+         TOOL_ENCODE),
+    ],
+    "analyze": [
+        ("phishing", "Проверка ссылки на фишинг",
+         "Ищет в адресе признаки поддельного сайта.",
+         [("Что делает", "Разбирает адрес и показывает, что в нём подозрительно: подмена бренда, IP вместо имени, символ @, сокращатели ссылок, странные зоны."),
+          ("Как работает", "Ссылка не открывается и никуда не отправляется. Скрипт смотрит только на текст адреса и складывает баллы за каждый найденный признак."),
+          ("Когда нужен", "Когда пришла ссылка в сообщении и не ясно, можно ли ей доверять. Результат это подсказка, а не гарантия."),
+          ("Пример", "<code>https://paypal.com.secure-login.top/verify</code>: настоящий домен здесь <code>secure-login.top</code>, а PayPal в начале нужен для маскировки.")],
+         TOOL_PHISHING),
+        ("jwt", "Декодер JWT",
+         "Показывает, что внутри токена входа, и проверяет срок действия.",
+         [("Что делает", "Разбирает токен JWT на заголовок и данные, переводит даты в понятный вид и сообщает, истёк ли токен."),
+          ("Как работает", "JWT состоит из трёх частей через точку: заголовок, данные и подпись. Первые две закодированы в Base64 URL-safe, поэтому читаются без ключа. Подпись скрипт не проверяет."),
+          ("Когда нужен", "При разборе работы входа на сайте, отладке или CTF. Важно помнить, что содержимое токена видно всем, поэтому секреты в нём хранить нельзя."),
+          ("Пример", "Кнопка «Вставить пример» подставляет учебный токен: в нём поле <code>sub</code> и дата выпуска <code>iat</code>.")],
+         TOOL_JWT),
+    ],
+}
+
+
+def build_lab():
+    chips = ['          <button type="button" class="chip" data-cat-filter="all" aria-pressed="true">все</button>']
+    chips += [f'          <button type="button" class="chip" data-cat-filter="{k}" aria-pressed="false">{esc(n)}</button>' for k, n, _ in LAB_CATS]
+    sections = []
+    for key, name, desc in LAB_CATS:
+        tools = "\n".join(lab_tool(*t) for t in LAB_TOOLS[key])
+        sections.append(f"""    <section class="section lab-cat" id="cat-{key}" data-cat="{key}">
+      <div class="wrap">
+        <h2>{esc(name)}</h2>
+        <p class="cat-desc">{esc(desc)}</p>
+{tools}
+      </div>
+    </section>""")
+    body = f"""{head_block('lab', 'Лаборатория', 'Инструменты по кибербезопасности, которые работают прямо в браузере. Данные никуда не отправляются: всё считается на твоём устройстве.')}
+
+    <div class="lab-filter">
+      <div class="wrap">
+        <div class="filters" role="group" aria-label="Категории">
+{chr(10).join(chips)}
         </div>
       </div>
-    </section>"""
-    return page(title=f"Инструменты — {SITE_NAME}",
-                desc="Проверка пароля, генератор паролей, хеш SHA-256 и MD5, проверка ссылки на фишинг — всё в браузере.",
-                body=body, active="tools", scripts=("tools.js",), canonical="tools")
+    </div>
+
+{chr(10).join(sections)}"""
+    return page(title=f"Лаборатория — {SITE_NAME}",
+                desc="Проверка пароля, генератор, хеши, шифр Цезаря, кодировщик Base64 и URL, декодер JWT и проверка ссылки на фишинг: всё в браузере.",
+                body=body, active="lab", scripts=("tools.js", "lab.js"), canonical="lab")
 
 
 # ---------- вход и регистрация ----------
@@ -326,7 +493,7 @@ def build_admin():
 def build_404():
     body = """    <section class="page-head">
       <div class="wrap">
-        <h1><span class="cmd" aria-hidden="true">$ cat</span><br>404</h1>
+        <h1>404</h1>
         <p data-i18n="e404.lead">Такой страницы нет. Возможно, ссылка устарела.</p>
         <p><a class="btn primary" href="/" data-i18n="e404.home">На главную</a></p>
       </div>
@@ -336,7 +503,7 @@ def build_404():
 
 def main():
     out = {
-        "tools.html": build_tools(),
+        "lab.html": build_lab(),
         "404.html": build_404(),
         "login.html": build_login(),
         "signup.html": build_signup(),

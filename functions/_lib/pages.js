@@ -5,9 +5,9 @@ import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize } from "./render.
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
 
-const headBlock = (key, h1, lead, cmd) => `    <section class="page-head">
+const headBlock = (key, h1, lead) => `    <section class="page-head">
       <div class="wrap">
-        <h1><span class="cmd" aria-hidden="true">${esc(cmd)}</span><br><span data-i18n="${key}.title">${esc(h1)}</span></h1>
+        <h1 data-i18n="${key}.title">${esc(h1)}</h1>
         <p data-i18n="${key}.lead">${esc(lead)}</p>
       </div>
     </section>`;
@@ -26,7 +26,7 @@ const listPosts = (env, limit = 200) =>
 export async function notFound(request, env) {
   const body = `    <section class="page-head">
       <div class="wrap">
-        <h1><span class="cmd" aria-hidden="true">$ cat</span><br>404</h1>
+        <h1>404</h1>
         <p data-i18n="e404.lead">Такой страницы нет. Возможно, ссылка устарела.</p>
         <p><a class="btn primary" href="/" data-i18n="e404.home">На главную</a></p>
       </div>
@@ -34,38 +34,40 @@ export async function notFound(request, env) {
   return htmlResponse(layout(request, env, { title: "404 — CyberZen", desc: "Страница не найдена.", body, noindex: true }), 404, request);
 }
 
+const LAB_TILES = [
+  ["pass", "Пароли", "Проверка стойкости и генератор.", "проверка, генератор"],
+  ["crypto", "Хеши и шифры", "Контрольные суммы и простые шифры.", "MD5, SHA, Цезарь, ROT13"],
+  ["enc", "Кодировки", "Base64, URL, Hex и другие форматы в обе стороны.", "7 форматов"],
+  ["analyze", "Анализ", "Подозрительные ссылки и токены входа.", "фишинг, JWT"],
+];
+
 export async function homePage({ request, env }) {
   const latest = (await listPosts(env, 3)).map(postCard).join("\n");
+  const tiles = LAB_TILES.map(([k, t, d, n]) => `          <a class="area" href="/lab#cat-${k}">
+            <h3>${esc(t)}</h3>
+            <p>${esc(d)}</p>
+            <span class="area-meta">${esc(n)}</span>
+          </a>`).join("\n");
   const body = `    <section class="hero">
-      <div class="wrap">
-        <h1 data-i18n="home.title">Безопасность без лишней магии</h1>
-        <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
-        <div class="btns">
-          <a class="btn primary" href="/tools" data-i18n="home.cta.tools">Открыть инструменты</a>
-          <a class="btn" href="/blog" data-i18n="home.cta.blog">Читать блог</a>
+      <div class="wrap hero-grid">
+        <div class="hero-text">
+          <h1 class="glitch" data-i18n="home.title">Безопасность без лишней магии</h1>
+          <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
+          <div class="btns">
+            <a class="btn primary" href="/lab">Открыть лабораторию</a>
+            <a class="btn" href="/blog">Читать блог</a>
+          </div>
         </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <h2 data-i18n="home.areas">Что здесь есть</h2>
-        <div class="areas">
-          <article class="area">
-            <h3 data-i18n="home.a1.t">Блог и разборы</h3>
-            <p data-i18n="home.a1.d">Статьи об уязвимостях и разборы задач TryHackMe и Hack The Box — шаг за шагом.</p>
-            <a href="/blog" data-i18n="home.go">перейти</a>
-          </article>
-          <article class="area">
-            <h3 data-i18n="home.a2.t">Инструменты</h3>
-            <p data-i18n="home.a2.d">Проверка пароля, генератор паролей, расчёт хеша и проверка ссылки на фишинг — прямо в браузере.</p>
-            <a href="/tools" data-i18n="home.go">перейти</a>
-          </article>
-          <article class="area">
-            <h3 data-i18n="home.a3.t">Советы</h3>
-            <p data-i18n="home.a3.d">Короткие правила безопасности для обычных пользователей: пароли, почта, телефон.</p>
-            <a href="/news" data-i18n="home.go">перейти</a>
-          </article>
+        <div class="term" id="term" role="group" aria-label="Терминал сайта">
+          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ guest</span></div>
+          <div class="term-body">
+            <div class="term-out" id="term-out" role="log" aria-live="polite" aria-label="Вывод терминала"></div>
+            <form class="term-line" id="term-form" autocomplete="off">
+              <label class="sr-only" for="term-in">Команда</label>
+              <span class="ps1" aria-hidden="true">$</span>
+              <input class="term-in" id="term-in" type="text" maxlength="200" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="help">
+            </form>
+          </div>
         </div>
       </div>
     </section>
@@ -77,17 +79,32 @@ export async function homePage({ request, env }) {
 ${latest}
         </div>
       </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2>Лаборатория</h2>
+        <p class="cat-desc">Семь инструментов, которые работают в браузере и ничего не отправляют на сервер.</p>
+        <div class="areas">
+${tiles}
+        </div>
+      </div>
     </section>`;
   return htmlResponse(layout(request, env, {
     title: "CyberZen — кибербезопасность",
     desc: "Учебные материалы, разборы задач и инструменты по кибербезопасности.",
-    body, active: "home", canonical: "/",
+    body, active: "", canonical: "/", scripts: ["home.js"],
   }), 200, request);
 }
 
 export async function blogPage({ request, env }) {
   const cards = (await listPosts(env)).map(postCard).join("\n");
-  const body = `${headBlock("blog", "Блог и разборы", "Статьи об уязвимостях и разборы задач с TryHackMe и Hack The Box.", "$ ls posts/")}
+  const { results: tipRows } = await env.DB.prepare("SELECT title, body FROM tips WHERE published = 1 ORDER BY sort, id").all();
+  const tips = tipRows.map((t) => `          <article class="tip">
+            <h3>${esc(t.title)}</h3>
+            <p>${esc(t.body)}</p>
+          </article>`).join("\n");
+  const body = `${headBlock("blog", "Блог и разборы", "Статьи об уязвимостях и разборы задач с TryHackMe и Hack The Box.")}
 
     <section class="section">
       <div class="wrap">
@@ -98,6 +115,16 @@ export async function blogPage({ request, env }) {
         </div>
         <div class="posts" id="posts">
 ${cards}
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tips">
+      <div class="wrap">
+        <h2>Короткие советы</h2>
+        <p class="cat-desc">Простые правила безопасности для тех, кто не работает в IT.</p>
+        <div class="tips">
+${tips}
         </div>
       </div>
     </section>`;
@@ -134,30 +161,6 @@ ${sanitize(p.body)}
   }), 200, request);
 }
 
-export async function newsPage({ request, env }) {
-  const { results } = await env.DB.prepare(
-    "SELECT title, body FROM tips WHERE published = 1 ORDER BY sort, id"
-  ).all();
-  const cards = results.map((t) => `          <article class="tip">
-            <h3>${esc(t.title)}</h3>
-            <p>${esc(t.body)}</p>
-          </article>`).join("\n");
-  const body = `${headBlock("news", "Новости и советы", "Простые правила безопасности для тех, кто не работает в IT.", "$ man safety")}
-
-    <section class="section">
-      <div class="wrap">
-        <div class="tips">
-${cards}
-        </div>
-        <p class="tool-note" data-i18n="news.later">Новостная лента появится позже: здесь будут разборы свежих утечек и уязвимостей.</p>
-      </div>
-    </section>`;
-  return htmlResponse(layout(request, env, {
-    title: "Советы — CyberZen", desc: "Простые правила цифровой безопасности для обычных пользователей.",
-    body, active: "news", canonical: "/news",
-  }), 200, request);
-}
-
 const DEFAULT_PORTFOLIO = { about: "", skills: [], projects: [] };
 
 export async function loadPortfolio(env) {
@@ -186,7 +189,7 @@ export async function portfolioPage({ request, env }) {
       ? `          <a class="post" href="${esc(url)}" rel="noopener noreferrer">\n${inner}\n          </a>`
       : `          <div class="post">\n${inner}\n          </div>`;
   }).join("\n");
-  const body = `${headBlock("pf", "Портфолио и контакты", "Кто делает этот сайт, над чем работает и как связаться.", "$ whoami")}
+  const body = `${headBlock("pf", "Портфолио и контакты", "Кто делает этот сайт, над чем работает и как связаться.")}
 
     <section class="section">
       <div class="wrap">
