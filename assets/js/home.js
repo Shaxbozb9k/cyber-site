@@ -126,5 +126,43 @@
     }
     COMMANDS.help();
     busy = false;
+    demoLoop();
   })();
+
+  // Подсказка в строке ввода: демо-команды «печатаются» и стираются, примерно по 4 секунды на команду.
+  // Это только подсказка (placeholder): ничего не выполняется. Пока человек кликнул в поле или печатает, анимация молчит.
+  const DEMOS = ["help", "ls", "whoami", "hash привет", "b64 CyberZen", "rot13 Hello", "cyphern", "blog"];
+  const CARET = "\u258D";
+  const userActive = () => document.activeElement === input || input.value !== "";
+  async function demoLoop() {
+    let i = 0;
+    for (;;) {
+      if (userActive() || document.hidden) {
+        input.placeholder = "help";
+        await sleep(600);
+        continue;
+      }
+      const cmd = DEMOS[i++ % DEMOS.length];
+      if (reduce) {
+        input.placeholder = cmd;
+        for (let k = 0; k < 8 && !userActive(); k++) await sleep(500);
+        continue;
+      }
+      let shown = "";
+      for (const ch of cmd) {
+        if (userActive()) break;
+        shown += ch;
+        input.placeholder = shown + CARET;
+        await sleep(90);
+      }
+      if (userActive()) continue;
+      for (let k = 0; k < 6 && !userActive(); k++) { input.placeholder = shown + (k % 2 ? CARET : " "); await sleep(330); }
+      while (shown && !userActive()) {
+        shown = shown.slice(0, -1);
+        input.placeholder = shown + CARET;
+        await sleep(35);
+      }
+      await sleep(250);
+    }
+  }
 })();
