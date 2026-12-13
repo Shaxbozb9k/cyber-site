@@ -523,101 +523,13 @@
       },
     },
 
-    {
-      id: "text", name: "Регистр и вид текста", cat: "text",
-      run(text) {
-        const w = words(text);
-        const rows = [
-          R("ЗАГЛАВНЫЕ", text.toUpperCase()),
-          R("строчные", text.toLowerCase()),
-          R("иНВЕРСИЯ РЕГИСТРА", [...text].map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join("")),
-          R("Каждое Слово С Заглавной", text.toLowerCase().replace(/(^|[\s\-_])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())),
-          R("Наоборот", [...text].reverse().join("")),
-        ].filter((r) => r.value !== text);
-        if (w.length) {
-          rows.push(R("camelCase", w[0] + w.slice(1).map(cap).join("")), R("PascalCase", w.map(cap).join("")),
-            R("snake_case", w.join("_")), R("kebab-case", w.join("-")), R("CONSTANT_CASE", w.join("_").toUpperCase()));
-        }
-        for (const f of ["NFC", "NFD", "NFKC", "NFKD"]) { const n = text.normalize(f); if (n !== text) rows.push(R(`Unicode ${f}`, n)); }
-        rows.push(R("Длина", `${[...text].length} символов, ${U8.encode(text).length} байт в UTF-8`));
-        return rows;
-      },
-    },
-
-    {
-      id: "number", name: "Числа", cat: "num",
-      run(text) {
-        const rows = [];
-        const n = parseInteger(text);
-        if (n !== null) {
-          const neg = n < 0n, a = neg ? -n : n, sg = neg ? "-" : "";
-          rows.push(R("Десятичное", n.toString()), R("Двоичное", sg + "0b" + a.toString(2)), R("Восьмеричное", sg + "0o" + a.toString(8)),
-            R("Шестнадцатеричное", sg + "0x" + a.toString(16).toUpperCase()), R("По основанию 36", sg + a.toString(36)));
-          if (n >= 1n && n <= 3999n) rows.push(R("Римское", toRoman(Number(n))));
-          if (n >= 32n && n <= 0x10FFFFn && !(n >= 127n && n < 160n) && !(n >= 0xD800n && n <= 0xDFFFn)) rows.push(R("Символ Unicode с таким кодом", String.fromCodePoint(Number(n))));
-        }
-        const rom = text.trim().toUpperCase();
-        if (/^[IVXLCDM]+$/.test(rom)) {
-          const v = fromRoman(rom);
-          if (v !== null && toRoman(v) === rom) rows.push(R("Римское число в десятичное", String(v)));
-        }
-        if ([...text].length === 1 && n === null) rows.push(R("Код символа", `${text.codePointAt(0)} (U+${text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")})`));
-        return rows;
-      },
-    },
-
-    {
-      id: "date", name: "Дата и время", cat: "date",
-      run(text) {
-        const t = text.trim();
-        let d = null;
-        if (/^-?\d{1,14}$/.test(t)) {
-          const v = Number(t);
-          d = new Date(Math.abs(v) < 1e11 ? v * 1000 : v);
-        } else if (t.length <= 60 && /\d{4}/.test(t) && /[-/:., T]/.test(t) && !/^[\d\s]+$/.test(t)) {
-          d = new Date(t);
-        }
-        if (!d || Number.isNaN(d.getTime())) return [];
-        return dateRows(d);
-      },
-    },
-
-    {
-      id: "color", name: "Цвет", cat: "color",
-      run(text) {
-        const c = parseColor(text);
-        return c ? colorRows(c) : [];
-      },
-    },
-
-    {
-      id: "caesar", name: "Шифр Цезаря (латиница и кириллица)", cat: "cipher",
-      run(text, c) {
-        if (!hasLetters(text)) return [];
-        return [R(`Зашифровать, сдвиг +${c.shift}`, caesar(text, c.shift)), R(`Расшифровать, сдвиг −${c.shift}`, caesar(text, -c.shift))];
-      },
-    },
-    { id: "rot13", name: "ROT13", cat: "cipher", run: (text) => (/[A-Za-z]/.test(text) ? [R("Результат", rot13(text))] : []) },
-    { id: "rot18", name: "ROT18 (буквы и цифры)", cat: "cipher", run: (text) => (/[A-Za-z0-9]/.test(text) ? [R("Результат", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10)))] : []) },
-    { id: "rot47", name: "ROT47", cat: "cipher", run: (text) => (/[!-~]/.test(text) ? [R("Результат", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94))))] : []) },
-    { id: "atbash", name: "Атбаш", cat: "cipher", run: (text) => (hasLetters(text) ? [R("Результат", mapLetters(text, (i, L) => L - 1 - i))] : []) },
-
-    ...[["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["sha384", "SHA-384"], ["sha512", "SHA-512"], ["crc32", "CRC32"]].map(([id, name]) => ({
-      id, name, cat: "hash",
-      async run(text, c) {
-        const b = c.bytes(text);
-        if (!b) return [];
-        if (id === "md5") return [R("Хеш", H.md5(b))];
-        if (id === "crc32") return [R("Контрольная сумма", H.crc32(b))];
-        if (!(window.crypto && crypto.subtle)) return [];
-        return [R("Хеш", H.hex(new Uint8Array(await crypto.subtle.digest(name, b))))];
-      },
-    })),
+    { id: "rot13", name: "ROT13 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[A-Za-z]/.test(text) ? [R("Результат", rot13(text))] : []) },
+    { id: "rot18", name: "ROT18 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[A-Za-z0-9]/.test(text) ? [R("Результат", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10)))] : []) },
+    { id: "rot47", name: "ROT47 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[!-~]/.test(text) ? [R("Результат", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94))))] : []) },
   ];
 
-  /* ---------- Интерфейс ---------- */
-  const csSel = $("d-cs"), shiftIn = $("d-shift");
-  let cat = "all", seq = 0, timer = 0;
+  /* ---------- Интерфейс: две панели, кодирование и декодирование ---------- */
+  const csSel = $("d-cs");
   const copyBtn = (value) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn small"; b.textContent = "Копировать";
@@ -628,71 +540,56 @@
     return b;
   };
 
-  function applyFilter() {
-    let shown = 0;
-    box.querySelectorAll(".dc-card").forEach((c) => {
-      const vis = cat === "all" || c.dataset.cat === cat;
-      c.hidden = !vis;
-      if (vis) shown++;
-    });
-    info.textContent = input.value ? (shown ? `Подошло схем: ${shown}` : "В этой группе ничего не подошло. Попробуй группу «все».") : "Введи обычный текст, и увидишь его закодированным во всех форматах. Введи закодированную строку, и увидишь расшифровку.";
-  }
+  // Какие строки схемы относятся к панели: кодирование или декодирование.
+  const wanted = {
+    enc: (r) => r.label.startsWith("Закодировать") || r.label === "Результат",
+    dec: (r) => r.label.startsWith("←") || r.label.startsWith("Это UTF-8"),
+  };
 
-  // «Найдено»: схема раскодировала ввод или опознала его как число, дату, цвет. Такие карточки идут первыми.
-  const isHit = ({ s, rows }) => rows.some((r) => /^(Раскодировать|Это UTF-8|Римское число в)/.test(r.label)) || (["num", "date", "color"].includes(s.cat) && rows.length > 0);
-
-  function render(results) {
-    box.replaceChildren();
-    const shown = results.filter((r) => r.rows.length);
-    shown.sort((a, b) => Number(isHit(b)) - Number(isHit(a)));
-    for (const res of shown) {
-      const { s, rows } = res;
-      const card = document.createElement("article");
-      card.className = "dc-card" + (isHit(res) ? " dc-hit" : ""); card.dataset.cat = s.cat;
-      const h = document.createElement("h3"); h.textContent = s.name;
-      if (isHit(res)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "найдено"; h.insertBefore(t, h.firstChild); }
-      card.appendChild(h);
-      for (const r of rows) {
-        const row = document.createElement("div"); row.className = "dc-row";
-        const top = document.createElement("div"); top.className = "dc-top";
-        const lab = document.createElement("span"); lab.className = "dc-label"; lab.textContent = r.label; top.appendChild(lab);
-        if (r.swatch) { const sw = document.createElement("span"); sw.className = "dc-swatch"; sw.style.backgroundColor = r.swatch; sw.setAttribute("aria-hidden", "true"); top.appendChild(sw); }
-        top.appendChild(copyBtn(r.value));
-        const val = document.createElement("pre"); val.className = "dc-val";
-        val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
-        row.append(top, val); card.appendChild(row);
+  function makePanel(mode, inId, outId, infoId, emptyText) {
+    const inp = $(inId), box = $(outId), info = $(infoId);
+    let seq = 0, timer = 0;
+    async function update() {
+      const my = ++seq;
+      const text = inp.value.slice(0, MAX);
+      if (!text) { box.replaceChildren(); info.textContent = emptyText; return; }
+      const cs = csSel.value;
+      const ctx = { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) };
+      const results = await Promise.all(SCHEMES.map(async (s) => {
+        try { return { s, rows: ((await s.run(text, ctx)) || []).filter(wanted[mode]) }; } catch (_) { return { s, rows: [] }; }
+      }));
+      if (my !== seq) return;
+      box.replaceChildren();
+      let n = 0;
+      for (const { s, rows } of results) {
+        for (const r of rows) {
+          n++;
+          const line = document.createElement("div"); line.className = "dc-line";
+          const name = document.createElement("span"); name.className = "dc-name"; name.textContent = s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name;
+          const val = document.createElement("pre"); val.className = "dc-val";
+          val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
+          line.append(name, val, copyBtn(r.value));
+          box.appendChild(line);
+        }
       }
-      box.appendChild(card);
+      info.textContent = n ? `Схем: ${n}` : (mode === "dec" ? "Не похоже ни на один формат. Попробуй другую кодировку символов." : "Для этого текста ничего не получилось.");
     }
-    applyFilter();
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
+    inp.addEventListener("input", schedule);
+    return { update, inp };
   }
 
-  async function update() {
-    const my = ++seq;
-    const text = input.value.slice(0, MAX);
-    if (!text) { box.replaceChildren(); applyFilter(); return; }
-    const cs = csSel.value;
-    const shift = Math.min(32, Math.max(1, Number.parseInt(shiftIn.value, 10) || 3));
-    const ctx = { cs, shift, bytes: (t) => safe(() => toBytes(t, cs)) };
-    const results = await Promise.all(SCHEMES.map(async (s) => {
-      try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
-    }));
-    if (my === seq) render(results);
-  }
-  const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
-  input.addEventListener("input", schedule);
-  csSel.addEventListener("change", update);
-  shiftIn.addEventListener("input", schedule);
-  document.querySelectorAll("[data-dc-cat]").forEach((b) => b.addEventListener("click", () => {
-    cat = b.dataset.dcCat;
-    document.querySelectorAll("[data-dc-cat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    applyFilter();
-  }));
-  document.querySelectorAll("[data-dc-sample]").forEach((b) => b.addEventListener("click", () => {
-    input.value = b.dataset.dcSample; update(); input.focus();
-  }));
-  $("d-clear").addEventListener("click", () => { input.value = ""; update(); input.focus(); });
-  update();
+  const enc = makePanel("enc", "e-in", "e-results", "e-info", "Введи текст, и он сразу появится во всех форматах.");
+  const dec = makePanel("dec", "d-in", "d-results", "d-info", "Вставь закодированную строку, и она сразу раскодируется.");
+  csSel.addEventListener("change", () => { enc.update(); dec.update(); });
+  $("e-clear").addEventListener("click", () => { enc.inp.value = ""; enc.update(); enc.inp.focus(); });
+  $("d-clear").addEventListener("click", () => { dec.inp.value = ""; dec.update(); dec.inp.focus(); });
+  $("e-to-d").addEventListener("click", () => {
+    // Перенести первый результат кодирования во вторую панель: быстрая проверка «туда и обратно».
+    const first = $("e-results").querySelector(".dc-val");
+    if (first) { dec.inp.value = first.textContent; dec.update(); dec.inp.focus(); }
+  });
+  enc.update(); dec.update();
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };

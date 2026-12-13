@@ -28,7 +28,7 @@ CSP = (
 NAV = [
     ("/blog", "blog", "блог"),
     ("/lab", "lab", "лаборатория"),
-    ("/decode", "decode", "декодер"),
+    ("/decode", "decode", "кодирование"),
     ("/portfolio", "portfolio", "портфолио"),
 ]
 
@@ -353,26 +353,10 @@ DC_SIGNS = [
 
 
 def build_decode():
-    chips = "\n".join(
-        f'          <button type="button" class="chip" data-dc-cat="{k}" aria-pressed="{"true" if k == "all" else "false"}">{esc(n)}</button>'
-        for k, n in DC_CATS)
-    samples = "\n".join(f'          <button type="button" class="chip" data-dc-sample="{esc(v)}">{esc(n)}</button>' for v, n in DC_SAMPLES)
-    signs = "\n".join(f"          <div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in DC_SIGNS)
-    body = f"""    <div class="tm">
+    body = """    <div class="tm">
       <div class="wrap">
-        <h1 class="tm-h1"><span class="tm-user">cyberzen@decode:~$</span> Декодер</h1>
-        <p class="tm-lead">Вставь строку, число, дату или цвет. Результат сразу появится во всех кодировках, шифрах и хешах: так находят, чем закодирован текст. Всё считается в твоём браузере.</p>
-
-        <div class="tm-in">
-          <label class="sr-only" for="d-in">Что раскодировать или закодировать</label>
-          <span class="ps1" aria-hidden="true">$</span>
-          <textarea id="d-in" rows="3" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст, число, дату или цвет"></textarea>
-        </div>
-
-        <div class="tm-opts">
-          <span class="tm-k">примеры</span>
-{samples}
-        </div>
+        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> Кодирование и декодирование</h1>
+        <p class="tm-lead">Слева текст превращается в форматы, справа закодированная строка превращается обратно в текст. Всё считается в твоём браузере.</p>
         <div class="tm-opts">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -384,28 +368,29 @@ def build_decode():
             <option value="windows-1252">Windows-1252 (Latin-1)</option>
             <option value="utf-16le">UTF-16LE</option>
           </select>
-          <label class="tm-k" for="d-shift">сдвиг Цезаря</label>
-          <input id="d-shift" type="number" min="1" max="32" value="3">
-          <button class="btn small" type="button" id="d-clear">очистить</button>
-        </div>
-        <div class="tm-opts dc-filters" role="group" aria-label="Группы схем">
-          <span class="tm-k">показать</span>
-{chips}
         </div>
 
-        <p class="result" id="d-info" aria-live="polite">Введи обычный текст, и увидишь его закодированным во всех форматах. Введи закодированную строку, и увидишь расшифровку.</p>
+        <h2 class="tm-h2" id="encode">кодирование</h2>
+        <div class="tm-in">
+          <label class="sr-only" for="e-in">Текст для кодирования</label>
+          <span class="ps1" aria-hidden="true">$</span>
+          <textarea id="e-in" rows="2" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи обычный текст"></textarea>
+        </div>
+        <div class="tm-opts"><button class="btn small" type="button" id="e-clear">очистить</button><button class="btn small" type="button" id="e-to-d">проверить обратно ↓</button><span class="result" id="e-info" aria-live="polite"></span></div>
+        <div class="dc-results" id="e-results"></div>
+
+        <h2 class="tm-h2" id="decode">декодирование</h2>
+        <div class="tm-in">
+          <label class="sr-only" for="d-in">Закодированная строка</label>
+          <span class="ps1" aria-hidden="true">$</span>
+          <textarea id="d-in" rows="2" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="вставь закодированную строку"></textarea>
+        </div>
+        <div class="tm-opts"><button class="btn small" type="button" id="d-clear">очистить</button><span class="result" id="d-info" aria-live="polite"></span></div>
         <div class="dc-results" id="d-results"></div>
-
-        <h2 class="tm-h2">как понять, что перед тобой</h2>
-        <p class="tm-note">Кодирование не прячет данные: любой может его обратить. Это просто другая запись тех же байтов.</p>
-        <dl class="facts signs">
-{signs}
-        </dl>
-        <p class="tm-note">Кодировка символов влияет на схемы, которые работают с байтами: Base64, Base32, hex, URL и хеши. Если после раскодирования выходят странные символы, попробуй Windows-1251 или KOI8-R.</p>
       </div>
     </div>"""
-    return page(title=f"Декодер — {SITE_NAME}",
-                desc="Вставь строку, число, дату или цвет и сразу увидишь результат в Base64, Base32, URL, Hex, Punycode, Морзе, шифрах и хешах.",
+    return page(title=f"Кодирование и декодирование — {SITE_NAME}",
+                desc="Кодирование и декодирование текста: Base64, Base32, Base45, Hex, Binary, URL, Punycode, Морзе, ROT13 и другие форматы. Всё в браузере.",
                 body=body, active="decode", scripts=("hashlib.js", "decode.js"), canonical="decode", body_class="page-term")
 
 
