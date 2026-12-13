@@ -200,11 +200,33 @@
     };
   }
 
+  // Проверка никнейма во время ввода: под полем сразу видно, свободен ли он.
+  function watchNick(input, stateEl) {
+    if (!input || !stateEl) return;
+    let timer = 0, seq = 0;
+    const show = (key, level) => { stateEl.dataset.level = level; stateEl.textContent = key ? t(key) : ""; };
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const v = input.value.trim();
+      if (!v) return show("", "");
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v)) return show("au.nick.invalid", "warn");
+      show("au.nick.check", "warn");
+      const my = ++seq;
+      timer = setTimeout(async () => {
+        const r = await api("username?u=" + encodeURIComponent(v));
+        if (my !== seq || !r.data) return;
+        if (r.data.available) show(r.data.own ? "au.nick.own" : "au.nick.free", "ok");
+        else show(r.data.reason === "taken" ? "au.e.username_taken" : "au.nick.invalid", "bad");
+      }, 400);
+    });
+  }
+
   // ---------- регистрация ----------
   function initSignup() {
     const form = $("signup-form");
     if (!form) return;
     initGeo(form);
+    watchNick(form.elements.username, $("s-user-state"));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = (n) => form.elements[n].value.trim();
@@ -323,6 +345,7 @@
     const form = $("profile-form");
     if (!form) return;
     const geo = await initGeo(form);
+    watchNick(form.elements.username, $("p-user-state"));
     const r = await api("profile");
     const p = r.data && r.data.profile;
     if (p) {

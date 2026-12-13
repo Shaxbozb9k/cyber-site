@@ -309,6 +309,7 @@ def build_signup():
           <label for="s-user">Никнейм</label>
           <input id="s-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required aria-describedby="s-user-hint">
           <p class="tool-note" id="s-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
+          <p class="result" id="s-user-state" role="status" aria-live="polite"></p>
           <label for="a-email" data-i18n="au.email">Почта</label>
           <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
           <label for="a-pw" data-i18n="au.password">Пароль</label>
@@ -369,6 +370,7 @@ def build_account():
             <label for="p-user">Никнейм</label>
             <input id="p-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" aria-describedby="p-user-hint">
             <p class="tool-note" id="p-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис, подчёркивание. Менять можно не чаще трёх раз в сутки.</p>
+            <p class="result" id="p-user-state" role="status" aria-live="polite"></p>
             <label for="p-last">Фамилия</label>
             <input id="p-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
             <label for="p-first">Имя</label>
