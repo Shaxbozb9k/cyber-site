@@ -1,0 +1,13 @@
+{
+  "name": "cyberzen",
+  "private": true,
+  "description": "CyberZen: статический сайт + вход на Cloudflare Pages Functions",
+  "scripts": {
+    "build": "python -I scripts/build.py",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "dev": "wrangler pages dev . --port 8788"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

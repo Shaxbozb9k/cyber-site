@@ -40,13 +40,20 @@ def fmt_date(iso):
     return f"{d}.{m}.{y}"
 
 
-def page(*, root, title, desc, body, active, scripts=(), canonical):
+def page(*, root, title, desc, body, active, scripts=(), canonical, noindex=False):
     items = []
     for href, key, label in NAV:
         cur = ' aria-current="page"' if key == active else ""
         items.append(f'          <li><a href="{root}{href}"{cur} data-i18n="nav.{key}">{label}</a></li>')
     nav = "\n".join(items)
-    script_tags = "\n".join(f'  <script src="{root}assets/js/{s}" defer></script>' for s in ("main.js", *scripts))
+    # блок входа в меню: до проверки сессии видны «Войти» и «Регистрация», после — «Аккаунт» и «Выйти»
+    nav += f"""
+          <li class="auth-li" data-auth="out"><a href="{root}login.html" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="{root}signup.html" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="{root}account.html" data-i18n="auth.account">Аккаунт</a></li>
+          <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>"""
+    robots = '  <meta name="robots" content="noindex">\n' if noindex else ""
+    script_tags = "\n".join(f'  <script src="{root}assets/js/{s}" defer></script>' for s in ("main.js", "auth.js", *scripts))
     return f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -55,7 +62,7 @@ def page(*, root, title, desc, body, active, scripts=(), canonical):
   <meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#0D1117">
-  <title>{esc(title)}</title>
+{robots}  <title>{esc(title)}</title>
   <meta name="description" content="{esc(desc)}">
   <link rel="canonical" href="{SITE_URL}{canonical}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -383,6 +390,60 @@ def build_portfolio():
                 body=body, active="portfolio", scripts=("contact.js",), canonical="portfolio.html")
 
 
+# ---------- вход и регистрация ----------
+def form_page(key, h1, lead, cmd, form_html, canonical, title):
+    body = head_block(key, h1, lead, cmd) + f"""
+    <section class="section">
+      <div class="wrap">
+{form_html}
+      </div>
+    </section>"""
+    return page(root="", title=f"{title} — {SITE_NAME}", desc=lead, body=body, active="", canonical=canonical, noindex=True)
+
+
+def build_login():
+    form = """        <form id="login-form" class="form" novalidate>
+          <label for="a-email" data-i18n="au.email">Почта</label>
+          <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
+          <label for="a-pw" data-i18n="au.password">Пароль</label>
+          <input id="a-pw" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="btn primary" type="submit" data-i18n="au.btn.login">Войти</button>
+          <p class="result" id="a-status" role="status"></p>
+          <button class="btn" type="button" id="resend-btn" hidden data-i18n="au.resend">Отправить письмо ещё раз</button>
+        </form>
+        <p class="tool-note"><span data-i18n="au.noacc">Нет аккаунта?</span> <a href="signup.html" data-i18n="auth.signup">Регистрация</a></p>"""
+    return form_page("au.login", "Вход", "Войди в свой аккаунт.", "$ ssh", form, "login.html", "Вход")
+
+
+def build_signup():
+    form = """        <form id="signup-form" class="form" novalidate>
+          <label for="a-email" data-i18n="au.email">Почта</label>
+          <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
+          <label for="a-pw" data-i18n="au.password">Пароль</label>
+          <input id="a-pw" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required aria-describedby="a-hint">
+          <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
+          <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
+          <p class="result" id="a-status" role="status"></p>
+        </form>
+        <p class="tool-note"><span data-i18n="au.has">Уже есть аккаунт?</span> <a href="login.html" data-i18n="auth.login">Войти</a></p>"""
+    return form_page("au.signup", "Регистрация", "Мы отправим на почту ссылку для подтверждения.", "$ useradd", form, "signup.html", "Регистрация")
+
+
+def build_verify():
+    form = """        <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
+        <p><a class="btn primary" id="v-go" href="login.html" hidden data-i18n="au.v.go">Перейти ко входу</a></p>"""
+    return form_page("au.verify", "Подтверждение почты", "Одну секунду.", "$ verify", form, "verify.html", "Подтверждение почты")
+
+
+def build_account():
+    form = """        <div id="acc" hidden>
+          <p><span data-i18n="au.a.as">Вы вошли как</span> <strong id="acc-email"></strong></p>
+          <p class="tool-note" id="acc-role"></p>
+        </div>
+        <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
+    return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account.html", "Аккаунт")
+
+
 def build_404():
     body = """    <section class="page-head">
       <div class="wrap">
@@ -403,6 +464,10 @@ def main():
         "news.html": build_news(),
         "portfolio.html": build_portfolio(),
         "404.html": build_404(),
+        "login.html": build_login(),
+        "signup.html": build_signup(),
+        "verify.html": build_verify(),
+        "account.html": build_account(),
     }
     (ROOT / "blog").mkdir(exist_ok=True)
     for p in posts:
@@ -413,7 +478,7 @@ def main():
     today = date.today().isoformat()
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for n in out:
-        if n == "404.html":
+        if n in ("404.html", "login.html", "signup.html", "verify.html", "account.html"):
             continue
         loc = SITE_URL + ("" if n == "index.html" else n)
         sm.append(f"  <url><loc>{loc}</loc><lastmod>{today}</lastmod></url>")

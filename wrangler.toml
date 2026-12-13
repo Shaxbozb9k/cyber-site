@@ -1,0 +1,13 @@
+# Настройки Cloudflare Pages: вход, регистрация и база D1.
+# Секреты (ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, SITE_ORIGIN) здесь НЕ хранятся.
+# Их задают в панели Cloudflare (Settings -> Variables and Secrets) или в файле .dev.vars на своём компьютере.
+name = "cyberzen"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cyberzen"
+# При создании базы (wrangler d1 create cyberzen) сюда подставляется настоящий id. Для проверки на своём компьютере хватает этого.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

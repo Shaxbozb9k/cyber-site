@@ -261,3 +261,18 @@ button.btn.primary { background: var(--amber); }
   html { scroll-behavior: auto; }
   .logo .caret { animation: none; }
 }
+
+/* ---- вход и регистрация в шапке ---- */
+.auth-li { display: flex; align-items: center; }
+.auth-li[hidden] { display: none; }
+.btn.small { padding: .3rem .8rem; font-size: .85rem; }
+.nav .btn.primary { color: var(--ink); border-bottom: 0; }
+.nav .btn.primary:hover { color: var(--ink); }
+.nav button.btn { color: var(--text); }
+@media (min-width: 821px) { .auth-li:first-of-type { margin-left: .5rem; } }
+@media (max-width: 820px) {
+  .auth-li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .nav .auth-li a:not(.btn) { border-bottom: 0; padding: 0; }
+}
+
+.nav ul { align-items: center; }

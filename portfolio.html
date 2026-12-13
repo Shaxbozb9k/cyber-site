@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/main.css">
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/auth.js" defer></script>
   <script src="assets/js/contact.js" defer></script>
 </head>
 <body>
@@ -30,6 +31,10 @@
           <li><a href="tools.html" data-i18n="nav.tools">инструменты</a></li>
           <li><a href="news.html" data-i18n="nav.news">советы</a></li>
           <li><a href="portfolio.html" aria-current="page" data-i18n="nav.portfolio">портфолио</a></li>
+          <li class="auth-li" data-auth="out"><a href="login.html" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="signup.html" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="account.html" data-i18n="auth.account">Аккаунт</a></li>
+          <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>
         </ul>
       </nav>
       <div class="lang" role="group" aria-label="Язык / Til">

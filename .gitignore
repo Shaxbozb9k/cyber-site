@@ -12,3 +12,9 @@ tmp/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# Cloudflare / npm
+node_modules/
+.wrangler/
+.dev.vars
+__pycache__/

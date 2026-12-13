@@ -21,6 +21,9 @@ assets/js/main.js                     переводы RU/UZ, меню, филь
 assets/js/tools.js                    4 инструмента
 assets/js/contact.js                  форма связи
 _headers                              заголовки безопасности (Cloudflare Pages, Netlify)
+functions/api/                        вход и регистрация (Cloudflare Pages Functions)
+migrations/                           схема базы D1
+wrangler.toml, package.json           настройки Cloudflare и локальной проверки
 docs/                                 структура, отчёт о защите, запуск, презентация
 ```
 
@@ -67,4 +70,6 @@ docs/                                 структура, отчёт о защи
   - [x] Отчёт о защите, презентация, инструкция по запуску
   - [ ] Хостинг, домен и DNS через Cloudflare, включение HTTPS
   - [ ] Google Search Console
+- [x] Вход, регистрация, подтверждение почты (проверено локально; боевой запуск требует домена для писем)
+- [ ] Админ-панель (`/admin`) для статей, советов, разделов и портфолио
 - [ ] Проверка в Firefox и Safari

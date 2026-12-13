@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0D1117">
+  <meta name="robots" content="noindex">
+  <title>Аккаунт — CyberZen</title>
+  <meta name="description" content="Твой профиль на сайте.">
+  <link rel="canonical" href="https://shaxbozb9k.github.io/cyber-site/account.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/auth.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="index.html">CyberZen<span class="caret" aria-hidden="true">_</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="index.html" data-i18n="nav.home">главная</a></li>
+          <li><a href="blog.html" data-i18n="nav.blog">блог</a></li>
+          <li><a href="tools.html" data-i18n="nav.tools">инструменты</a></li>
+          <li><a href="news.html" data-i18n="nav.news">советы</a></li>
+          <li><a href="portfolio.html" data-i18n="nav.portfolio">портфолио</a></li>
+          <li class="auth-li" data-auth="out"><a href="login.html" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="signup.html" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="account.html" data-i18n="auth.account">Аккаунт</a></li>
+          <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>
+        </ul>
+      </nav>
+      <div class="lang" role="group" aria-label="Язык / Til">
+        <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+        <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="wrap">
+        <h1><span class="cmd" aria-hidden="true">$ whoami</span><br><span data-i18n="au.account.title">Аккаунт</span></h1>
+        <p data-i18n="au.account.lead">Твой профиль на сайте.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <div id="acc" hidden>
+          <p><span data-i18n="au.a.as">Вы вошли как</span> <strong id="acc-email"></strong></p>
+          <p class="tool-note" id="acc-role"></p>
+        </div>
+        <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span id="year">2026</span> Шалбос</p>
+      <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+    </div>
+  </footer>
+</body>
+</html>

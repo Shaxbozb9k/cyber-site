@@ -45,6 +45,24 @@
 - [ ] Security → Bots → **Bot Fight Mode**: вкл.
 - [ ] Rate limiting: правило на 100 запросов в минуту
 
+## Вход и регистрация (Cloudflare Pages + D1 + почта)
+
+Вход работает только на Cloudflare Pages: на GitHub Pages серверной части нет, там кнопки покажут сообщение «нет связи с сервером входа».
+
+1. Cloudflare Pages: подключи репозиторий, Build command пустой, Build output directory `/`.
+2. Создай базу: `npx wrangler d1 create cyberzen`. Скопируй выданный `database_id` в `wrangler.toml`.
+3. Примени схему: `npx wrangler d1 migrations apply cyberzen --remote`.
+4. В проекте Pages: Settings → Bindings → D1 → переменная `DB` → база `cyberzen`.
+5. Settings → Variables and Secrets (как **Secret**, не как обычную переменную):
+   - `ADMIN_EMAIL` — твоя почта, она станет администратором после подтверждения;
+   - `RESEND_API_KEY` и `MAIL_FROM` (например `CyberZen <noreply@твой-домен>`) — для писем;
+   - `SITE_ORIGIN` — адрес сайта, например `https://cyberzen.uz`, чтобы ссылки в письмах не зависели от заголовков запроса.
+   - **Не задавай `DEV_MODE`.** Эта переменная нужна только для проверки на своём компьютере и выводит ссылки из писем в лог.
+6. Письма: сервис Resend (или аналог) отправляет только с подтверждённого домена. Нужен свой домен, а он платный. Пока домена нет, регистрация посетителей будет отвечать «временно закрыта»: это намеренно, потому что без подтверждения почты аккаунты не создаются.
+7. Первый запуск: зарегистрируйся с почтой из `ADMIN_EMAIL`, открой письмо, подтверди. Аккаунт получит роль администратора.
+
+**Проверка на своём компьютере:** `npm install`, `npm run db:local`, создать файл `.dev.vars` (`DEV_MODE=1` и `ADMIN_EMAIL=твоя@почта`), затем `npm run dev` и открыть `http://localhost:8788`. Ссылки подтверждения будут выводиться в окно терминала.
+
 ## 4. Поиск: Google Search Console
 
 1. search.google.com/search-console → Add property → выбери **Domain**.
