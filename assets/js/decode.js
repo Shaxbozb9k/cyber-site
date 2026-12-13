@@ -546,50 +546,68 @@
     dec: (r) => r.label.startsWith("←") || r.label.startsWith("Это UTF-8"),
   };
 
-  function makePanel(mode, inId, outId, infoId, emptyText) {
-    const inp = $(inId), box = $(outId), info = $(infoId);
-    let seq = 0, timer = 0;
-    async function update() {
-      const my = ++seq;
-      const text = inp.value.slice(0, MAX);
-      if (!text) { box.replaceChildren(); info.textContent = emptyText; return; }
-      const cs = csSel.value;
-      const ctx = { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) };
-      const results = await Promise.all(SCHEMES.map(async (s) => {
-        try { return { s, rows: ((await s.run(text, ctx)) || []).filter(wanted[mode]) }; } catch (_) { return { s, rows: [] }; }
-      }));
-      if (my !== seq) return;
-      box.replaceChildren();
-      let n = 0;
-      for (const { s, rows } of results) {
-        for (const r of rows) {
-          n++;
-          const line = document.createElement("div"); line.className = "dc-line";
-          const name = document.createElement("span"); name.className = "dc-name"; name.textContent = s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name;
-          const val = document.createElement("pre"); val.className = "dc-val";
-          val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
-          line.append(name, val, copyBtn(r.value));
-          box.appendChild(line);
-        }
-      }
-      info.textContent = n ? `Схем: ${n}` : (mode === "dec" ? "Не похоже ни на один формат. Попробуй другую кодировку символов." : "Для этого текста ничего не получилось.");
-    }
-    const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
-    inp.addEventListener("input", schedule);
-    return { update, inp };
+  const inp = input;
+  const EMPTY = "Введи текст или закодированную строку, и результаты появятся ниже.";
+  let seq = 0, timer = 0, last = [];
+
+  const ctxFor = () => { const cs = csSel.value; return { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) }; };
+  const heading = (text) => { const h = document.createElement("h2"); h.className = "tm-h2 dc-sep"; h.textContent = text; return h; };
+
+  function line(s, r) {
+    const el = document.createElement("div"); el.className = "dc-line";
+    const name = document.createElement("span"); name.className = "dc-name";
+    name.textContent = s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name;
+    const val = document.createElement("pre"); val.className = "dc-val";
+    val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
+    el.append(name, val, copyBtn(r.value));
+    return el;
   }
 
-  const enc = makePanel("enc", "e-in", "e-results", "e-info", "Введи текст, и он сразу появится во всех форматах.");
-  const dec = makePanel("dec", "d-in", "d-results", "d-info", "Вставь закодированную строку, и она сразу раскодируется.");
-  csSel.addEventListener("change", () => { enc.update(); dec.update(); });
-  $("e-clear").addEventListener("click", () => { enc.inp.value = ""; enc.update(); enc.inp.focus(); });
-  $("d-clear").addEventListener("click", () => { dec.inp.value = ""; dec.update(); dec.inp.focus(); });
-  $("e-to-d").addEventListener("click", () => {
-    // Перенести первый результат кодирования во вторую панель: быстрая проверка «туда и обратно».
-    const first = $("e-results").querySelector(".dc-val");
-    if (first) { dec.inp.value = first.textContent; dec.update(); dec.inp.focus(); }
-  });
-  enc.update(); dec.update();
+  async function update() {
+    const my = ++seq;
+    const text = inp.value.slice(0, MAX);
+    if (!text) { box.replaceChildren(); last = []; info.textContent = EMPTY; return; }
+    const ctx = ctxFor();
+    const results = await Promise.all(SCHEMES.map(async (s) => {
+      try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
+    }));
+    if (my !== seq) return;
+    // Сначала все результаты кодирования, потом все результаты декодирования, в порядке списка схем.
+    const encRows = [], decRows = [];
+    for (const { s, rows } of results) for (const r of rows) (wanted.enc(r) ? encRows : wanted.dec(r) ? decRows : []).push({ s, r });
+    last = encRows;
+    box.replaceChildren();
+    if (encRows.length) { box.appendChild(heading("кодирование")); encRows.forEach(({ s, r }) => box.appendChild(line(s, r))); }
+    if (decRows.length) { box.appendChild(heading("декодирование")); decRows.forEach(({ s, r }) => box.appendChild(line(s, r))); }
+    info.textContent = encRows.length + decRows.length ? `Кодирование: ${encRows.length}, декодирование: ${decRows.length}` : "Ничего не получилось. Попробуй другую кодировку символов.";
+  }
+
+  // «Проверить обратно»: каждый результат кодирования раскодируем той же схемой и сравниваем с введённым текстом.
+  async function checkBack() {
+    const text = inp.value.slice(0, MAX);
+    if (!text || !last.length) return;
+    const ctx = ctxFor();
+    let ok = 0, total = 0;
+    const lines = [...box.querySelectorAll(".dc-line")].slice(0, last.length);
+    for (let i = 0; i < last.length; i++) {
+      const { s, r } = last[i];
+      if (s.sym) continue; // ROT сам себе обратный, проверять нечего
+      total++;
+      let good = false;
+      try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === text); } catch (_) { good = false; }
+      if (good) ok++;
+      const name = lines[i].querySelector(".dc-name");
+      name.textContent = name.textContent.replace(/ [✓✗]$/, "") + (good ? " ✓" : " ✗");
+    }
+    info.textContent = `Туда и обратно совпало: ${ok} из ${total}`;
+  }
+
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
+  inp.addEventListener("input", schedule);
+  csSel.addEventListener("change", update);
+  $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
+  $("d-check").addEventListener("click", checkBack);
+  update();
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };
