@@ -129,40 +129,32 @@
     demoLoop();
   })();
 
-  // Подсказка в строке ввода: демо-команды «печатаются» и стираются, примерно по 4 секунды на команду.
-  // Это только подсказка (placeholder): ничего не выполняется. Пока человек кликнул в поле или печатает, анимация молчит.
+  // Демонстрация в строке ввода: команда набирается целиком, держится пару секунд, стирается по букве, потом следующая.
+  // Это только показ: команда не выполняется. Стоит кликнуть в поле, как демо останавливается и поле очищается.
   const DEMOS = ["help", "ls", "whoami", "hash привет", "b64 CyberZen", "rot13 Hello", "cyphern", "blog"];
-  const CARET = "\u258D";
-  const userActive = () => document.activeElement === input || input.value !== "";
+  let demoText = "";                 // что сейчас показывает демо (пусто, если демо молчит)
+  let userTook = false;              // человек взял управление на себя
+  const setDemo = (v) => { demoText = v; input.value = v; };
+  const stopDemo = () => { if (demoText) setDemo(""); userTook = true; };
+  input.addEventListener("focus", stopDemo);
+  input.addEventListener("input", () => { userTook = true; demoText = ""; });
+  input.addEventListener("blur", () => { if (input.value === "") userTook = false; });
   async function demoLoop() {
     let i = 0;
+    input.placeholder = "";
     for (;;) {
-      if (userActive() || document.hidden) {
-        input.placeholder = "help";
-        await sleep(600);
-        continue;
-      }
+      if (userTook || document.hidden || busy) { await sleep(500); continue; }
       const cmd = DEMOS[i++ % DEMOS.length];
       if (reduce) {
-        input.placeholder = cmd;
-        for (let k = 0; k < 8 && !userActive(); k++) await sleep(500);
+        setDemo(cmd);
+        for (let k = 0; k < 8 && !userTook; k++) await sleep(500);
+        if (!userTook) setDemo("");
         continue;
       }
-      let shown = "";
-      for (const ch of cmd) {
-        if (userActive()) break;
-        shown += ch;
-        input.placeholder = shown + CARET;
-        await sleep(90);
-      }
-      if (userActive()) continue;
-      for (let k = 0; k < 6 && !userActive(); k++) { input.placeholder = shown + (k % 2 ? CARET : " "); await sleep(330); }
-      while (shown && !userActive()) {
-        shown = shown.slice(0, -1);
-        input.placeholder = shown + CARET;
-        await sleep(35);
-      }
-      await sleep(250);
+      for (let n = 1; n <= cmd.length && !userTook; n++) { setDemo(cmd.slice(0, n)); await sleep(110); }
+      for (let k = 0; k < 14 && !userTook; k++) await sleep(150);          // держим полную команду около 2 секунд
+      for (let n = cmd.length - 1; n >= 0 && !userTook; n--) { setDemo(cmd.slice(0, n)); await sleep(45); }
+      for (let k = 0; k < 4 && !userTook; k++) await sleep(100);
     }
   }
 })();
