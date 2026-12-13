@@ -677,7 +677,30 @@
     return rows;
   }
 
-  /* ---------- Интерфейс: один ввод, шесть режимов ---------- */
+  /* ---------- Пароль, фишинг, JWT (логика в analyze.js) ---------- */
+  const A = window.CZAnalyze;
+  const tr = (k, v) => window.CZ.t(k, v);
+  function pwdRows(text) {
+    const a = A.assess(text);
+    return [R("Стойкость", tr("p.result", { level: tr("p.level" + a.level), bits: a.bits })), ...a.tips.map((k) => R("Совет", tr("p.tip." + k)))];
+  }
+  function phishRows(text) {
+    const r = A.analyzeUrl(text.split("\n")[0]);
+    if (r.error) return [R("Ошибка", tr(r.error))];
+    const level = r.score === 0 ? "ok" : r.score < 3 ? "warn" : "bad";
+    return [R("Вердикт", tr("ph." + level)), ...r.reasons.map((x) => R("Признак", tr(x.key, x.vars)))];
+  }
+  function jwtRows(text) {
+    try {
+      const j = A.parseJwt(text);
+      return [R("Заголовок", JSON.stringify(j.head, null, 2)), R("Данные", JSON.stringify(j.body, null, 2)),
+        R("Подпись", j.sig ? `${j.sig.length} знаков. Подпись здесь не проверяется.` : "Подписи нет."), ...j.notes.map((n) => R("Заметка", n))];
+    } catch (_) {
+      return [R("Ошибка", "Это не похоже на JWT: нужны три части через точку, первые две в формате Base64 URL-safe с JSON внутри.")];
+    }
+  }
+
+  /* ---------- Интерфейс: один ввод, девять режимов ---------- */
   const csSel = $("d-cs"), keyIn = $("d-key");
   const copyBtn = (value) => {
     const b = document.createElement("button");
@@ -700,6 +723,9 @@
     conv: "Введи число, дату, UNIX-время или цвет.",
     cipher: "Вставь шифртекст. Цезарь перебирается весь, Вижинеру нужен ключ.",
     hash: "Введи текст, чтобы получить хеши. Вставь хеш, чтобы узнать, на что он похож.",
+    pwd: "Введи пароль, и сайт оценит его стойкость. Или нажми «сгенерировать». Всё считается у тебя в браузере.",
+    phish: "Вставь ссылку, и сайт проверит её адрес на признаки фишинга. Саму страницу он не открывает.",
+    jwt: "Вставь токен JWT (три части через точку), и сайт разберёт его на части.",
   };
   let seq = 0, timer = 0, last = [], mode = "enc";
 
@@ -730,7 +756,7 @@
       for (const { s, rows } of results) for (const r of rows) if (pick(r)) { lines.push([nameOf(s, r), r.value]); if (mode === "enc") last.push({ s, r }); }
     } else {
       last = [];
-      const rows = mode === "auto" ? await autoDecode(text, ctx) : mode === "conv" ? convRows(text) : mode === "cipher" ? cipherRows(text, key) : await hashRows(text, ctx, key);
+      const rows = mode === "auto" ? await autoDecode(text, ctx) : mode === "conv" ? convRows(text) : mode === "cipher" ? cipherRows(text, key) : mode === "pwd" ? pwdRows(text) : mode === "phish" ? phishRows(text) : mode === "jwt" ? jwtRows(text) : await hashRows(text, ctx, key);
       lines = rows.map((r) => [r.label, r.value]);
     }
     if (my !== seq) return;
@@ -743,6 +769,7 @@
       conv: "Это не число, не дата и не цвет.",
       cipher: "В тексте нет букв для шифров.",
       hash: "Не получилось посчитать. Попробуй другую кодировку символов.",
+      pwd: "", phish: "", jwt: "",
     };
     info.textContent = lines.length ? (mode === "auto" ? `Найдено цепочек: ${lines.length}` : `Строк: ${lines.length}`) : empty[mode];
   }
@@ -778,11 +805,17 @@
     modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
     $("d-check").hidden = m !== "enc";
     $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
+    $("d-genrow").hidden = m !== "pwd";
     update();
   };
   modeBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
   $("d-check").addEventListener("click", checkBack);
+  $("d-gen").addEventListener("click", () => {
+    const len = Math.min(64, Math.max(8, Number.parseInt($("d-glen").value, 10) || 16));
+    inp.value = A.generate(len, ["lower", "upper", "digits", "symbols"]);
+    update();
+  });
   setMode("enc");
 
   // Открыто для проверки схем из консоли браузера.

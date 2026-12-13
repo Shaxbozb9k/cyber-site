@@ -6,8 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
-  <title>Кодирование, шифры и хеши — CyberZen</title>
-  <meta name="description" content="Кодирование и декодирование текста, авто-декодер цепочек, шифры (Цезарь, Вижинер, Rail Fence), хеши и HMAC, числа, даты и цвета. Всё в браузере.">
+  <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
+  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг и JWT. Всё в браузере.">
   <link rel="canonical" href="https://cyberzen.uz/decode">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,6 +16,7 @@
   <script src="/assets/js/main.js" defer></script>
   <script src="/assets/js/auth.js" defer></script>
   <script src="/assets/js/hashlib.js" defer></script>
+  <script src="/assets/js/analyze.js" defer></script>
   <script src="/assets/js/decode.js" defer></script>
 </head>
 <body class="page-term">
@@ -28,7 +29,7 @@
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
           <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
-          <li><a href="/decode" aria-current="page" data-i18n="nav.decode">кодирование</a></li>
+          <li><a href="/decode" aria-current="page" data-i18n="nav.decode">CYPHERN</a></li>
           <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
@@ -42,8 +43,8 @@
   <main id="main">
     <div class="tm">
       <div class="wrap">
-        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> Кодирование, шифры и хеши</h1>
-        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже сразу. Кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры и хеши. Всё считается в твоём браузере.</p>
+        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
+        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг и JWT. Всё считается в твоём браузере.</p>
         <div class="tm-opts">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -64,8 +65,12 @@
           <button class="mode" type="button" data-mode="conv" aria-pressed="false">Числа, даты, цвета</button>
           <button class="mode" type="button" data-mode="cipher" aria-pressed="false">Шифры</button>
           <button class="mode" type="button" data-mode="hash" aria-pressed="false">Хеши и HMAC</button>
+          <button class="mode" type="button" data-mode="pwd" aria-pressed="false">Пароль</button>
+          <button class="mode" type="button" data-mode="phish" aria-pressed="false">Фишинг</button>
+          <button class="mode" type="button" data-mode="jwt" aria-pressed="false">JWT</button>
         </div>
         <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
+        <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>
         <div class="tm-in">
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>

@@ -31,7 +31,7 @@
 
   const SECTIONS = [
     ["blog", "/blog", "статьи и разборы задач"],
-    ["decode", "/decode", "кодирование, шифры, хеши"],
+    ["decode", "/decode", "CYPHERN: кодирование, шифры, хеши"],
     ["portfolio", "/portfolio", "обо мне и связь"],
   ];
   const pad = (s, n) => s + " ".repeat(Math.max(1, n - s.length));
@@ -78,6 +78,7 @@
   for (const [name, path] of SECTIONS) COMMANDS[name] = () => go(path);
   COMMANDS.tools = () => go("/decode");
   COMMANDS.lab = () => go("/decode");
+  COMMANDS.cyphern = () => go("/decode");
   COMMANDS.about = () => go("/portfolio");
 
   async function run(raw) {
