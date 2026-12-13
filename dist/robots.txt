@@ -4,6 +4,8 @@ Disallow: /admin
 Disallow: /account
 Disallow: /login
 Disallow: /signup
+Disallow: /forgot
+Disallow: /reset
 Disallow: /mfa
 Disallow: /verify
 Disallow: /api/

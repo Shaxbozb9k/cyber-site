@@ -58,6 +58,15 @@
           <p class="tool-note" id="acc-role"></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
+          <h2 data-i18n="au.chg.title">Сменить пароль</h2>
+          <form id="change-form" class="form" novalidate>
+            <label for="c-cur" data-i18n="au.chg.cur">Текущий пароль</label>
+            <input id="c-cur" name="current" type="password" maxlength="128" autocomplete="current-password" required>
+            <label for="c-new" data-i18n="au.reset.new">Новый пароль</label>
+            <input id="c-new" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
+            <p class="tool-note" data-i18n="au.chg.note">После смены все остальные входы закроются, а на почту придёт уведомление.</p>
+            <button class="btn primary" type="submit" data-i18n="au.chg.btn">Сменить пароль</button>
+          </form>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
       </div>

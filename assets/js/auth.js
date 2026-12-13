@@ -179,6 +179,80 @@
     });
   }
 
+  // ---------- восстановление и смена пароля ----------
+  function initForgot() {
+    const form = $("forgot-form");
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = form.elements.email.value.trim();
+      if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("forgot", { email, lang: lang() });
+      if (r.status === 202) {
+        form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+        setStatus("au.forgot.sent", "ok");
+        return;
+      }
+      btn.disabled = false;
+      setStatus(errKey(r), "bad");
+    });
+  }
+
+  function initReset() {
+    const form = $("reset-form");
+    if (!form) return;
+    const token = new URLSearchParams(location.search).get("token");
+    history.replaceState(null, "", location.pathname); // токен не остаётся в адресной строке и истории
+    if (!token) {
+      form.hidden = true;
+      return setStatus("au.reset.bad", "bad");
+    }
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = form.elements.password.value;
+      if (password.length < 12) return setStatus("au.e.pw_short", "bad");
+      if (password.length > 128) return setStatus("au.e.pw_long", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("reset", { token, password, lang: lang() });
+      if (r.data && r.data.ok) {
+        form.elements.password.value = "";
+        form.hidden = true;
+        $("reset-go").hidden = false;
+        return setStatus("au.reset.ok", "ok");
+      }
+      btn.disabled = false;
+      setStatus(r.data && r.data.error === "invalid_token" ? "au.reset.bad" : errKey(r), "bad");
+    });
+  }
+
+  function initChange() {
+    const form = $("change-form");
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const current = form.elements.current.value;
+      const password = form.elements.password.value;
+      if (!current) return setStatus("au.e.invalid_current", "bad");
+      if (password.length < 12) return setStatus("au.e.pw_short", "bad");
+      if (password.length > 128) return setStatus("au.e.pw_long", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("password", { current, password, lang: lang() });
+      btn.disabled = false;
+      if (r.data && r.data.ok) {
+        form.reset();
+        return setStatus("au.chg.ok", "ok");
+      }
+      setStatus(r.data && r.data.error === "invalid" ? "au.e.invalid_current" : errKey(r), "bad");
+    });
+  }
+
   // ---------- подтверждение почты ----------
   async function initVerify() {
     if (!$("v-go")) return;
@@ -281,6 +355,7 @@
     showRole();
     $("acc").hidden = false;
     setStatus("", "");
+    initChange();
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
@@ -288,6 +363,8 @@
     initLogin();
     initSignup();
     initVerify();
+    initForgot();
+    initReset();
     loadMenu();
     const r = await loadMe();
     if (($("acc") || $("mfa-enroll")) && r.net) setStatus("au.e.net", "bad");

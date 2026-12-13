@@ -260,6 +260,18 @@ export async function newVerifyToken(env, userId) {
   return token;
 }
 
+// Токен сброса пароля: одноразовый, живёт час. Новый запрос отменяет прежние ссылки.
+export const RESET_TTL = 3600;
+export async function newResetToken(env, userId) {
+  const token = randomToken(32);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1 AND purpose = 'reset'").bind(userId),
+    env.DB.prepare("INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at) VALUES (?1, ?2, 'reset', ?3)")
+      .bind(await sha256hex(token), userId, now() + RESET_TTL),
+  ]);
+  return token;
+}
+
 // ---------- письма ----------
 export const mailConfigured = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM) || env.DEV_MODE === "1";
 
@@ -278,17 +290,62 @@ const MAIL = {
   },
 };
 
-export async function sendVerifyMail(env, request, to, token, lang) {
-  const base = (env.SITE_ORIGIN || new URL(request.url).origin).replace(/\/$/, "");
-  const url = `${base}/verify.html?token=${encodeURIComponent(token)}`;
-  const m = MAIL[lang === "uz" ? "uz" : "ru"];
+const siteBase = (env, request) => (env.SITE_ORIGIN || new URL(request.url).origin).replace(/\/$/, "");
 
+export async function sendVerifyMail(env, request, to, token, lang) {
+  const url = `${siteBase(env, request)}/verify.html?token=${encodeURIComponent(token)}`;
+  const m = MAIL[lang === "uz" ? "uz" : "ru"];
+  return sendMail(env, to, m.subject, m.body(url), url);
+}
+
+const MAIL_RESET = {
+  ru: {
+    subject: "Сброс пароля на CyberZen",
+    body: (url) =>
+      `Здравствуйте!\n\nКто-то запросил сброс пароля для вашего аккаунта на CyberZen. Чтобы задать новый пароль, откройте ссылку:\n${url}\n\n` +
+      `Ссылка одноразовая и действует 1 час. Если вы не запрашивали сброс, просто проигнорируйте это письмо: пароль останется прежним.`,
+  },
+  uz: {
+    subject: "CyberZen’da parolni tiklash",
+    body: (url) =>
+      `Assalomu alaykum!\n\nKimdir CyberZen’dagi akkauntingiz uchun parolni tiklashni so‘radi. Yangi parol o‘rnatish uchun havolani oching:\n${url}\n\n` +
+      `Havola bir martalik va 1 soat amal qiladi. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: parol o‘zgarmaydi.`,
+  },
+};
+const MAIL_CHANGED = {
+  ru: {
+    subject: "Пароль на CyberZen изменён",
+    body:
+      "Здравствуйте!\n\nПароль вашего аккаунта на CyberZen был только что изменён, все остальные входы закрыты.\n\n" +
+      "Если это сделали не вы, срочно запросите сброс пароля на странице входа и проверьте почту.",
+  },
+  uz: {
+    subject: "CyberZen’da parol o‘zgartirildi",
+    body:
+      "Assalomu alaykum!\n\nCyberZen’dagi akkauntingiz paroli hozirgina o‘zgartirildi, boshqa barcha kirishlar yopildi.\n\n" +
+      "Agar buni siz qilmagan bo‘lsangiz, kirish sahifasida parolni zudlik bilan tiklang va pochtangizni tekshiring.",
+  },
+};
+
+export async function sendResetMail(env, request, to, token, lang) {
+  const url = `${siteBase(env, request)}/reset?token=${encodeURIComponent(token)}`;
+  const m = MAIL_RESET[lang === "uz" ? "uz" : "ru"];
+  return sendMail(env, to, m.subject, m.body(url), url);
+}
+
+export async function sendPasswordChangedMail(env, to, lang) {
+  const m = MAIL_CHANGED[lang === "uz" ? "uz" : "ru"];
+  return sendMail(env, to, m.subject, m.body, null);
+}
+
+// Общая отправка письма. Ссылка (если есть) выводится в лог только в режиме DEV_MODE на своём компьютере.
+async function sendMail(env, to, subject, text, devLink) {
   if (env.RESEND_API_KEY && env.MAIL_FROM) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       // Лишние пробелы и кавычки вокруг значения секрета: частая причина ошибки «Invalid from».
-      body: JSON.stringify({ from: String(env.MAIL_FROM).trim().replace(/^["']|["']$/g, ""), to: [to], subject: m.subject, text: m.body(url) }),
+      body: JSON.stringify({ from: String(env.MAIL_FROM).trim().replace(/^["']|["']$/g, ""), to: [to], subject, text }),
     });
     if (!r.ok) {
       // В лог идёт только статус и ответ Resend (адрес получателя и ключ не выводятся).
@@ -300,7 +357,7 @@ export async function sendVerifyMail(env, request, to, token, lang) {
   }
   if (env.DEV_MODE === "1") {
     // Только для проверки на своём компьютере (файл .dev.vars). В бою DEV_MODE не задаётся.
-    console.log(`[DEV MAIL] to=${to} link=${url}`);
+    console.log(`[DEV MAIL] to=${to} subject=${subject} link=${devLink || "-"}`);
     return true;
   }
   return false;

@@ -217,6 +217,7 @@ def build_login():
           <p class="result" id="a-status" role="status"></p>
           <button class="btn" type="button" id="resend-btn" hidden data-i18n="au.resend">Отправить письмо ещё раз</button>
         </form>
+        <p class="tool-note"><a href="/forgot" data-i18n="au.forgot.link">Забыли пароль?</a></p>
         <p class="tool-note"><span data-i18n="au.noacc">Нет аккаунта?</span> <a href="/signup" data-i18n="auth.signup">Регистрация</a></p>"""
     return form_page("au.login", "Вход", "Войди в свой аккаунт.", "$ ssh", form, "login", "Вход")
 
@@ -235,6 +236,29 @@ def build_signup():
     return form_page("au.signup", "Регистрация", "Мы отправим на почту ссылку для подтверждения.", "$ useradd", form, "signup", "Регистрация")
 
 
+def build_forgot():
+    form = """        <form id="forgot-form" class="form" novalidate>
+          <label for="a-email" data-i18n="au.email">Почта</label>
+          <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
+          <button class="btn primary" type="submit" data-i18n="au.forgot.btn">Прислать ссылку</button>
+          <p class="result" id="a-status" role="status"></p>
+        </form>
+        <p class="tool-note"><a href="/login" data-i18n="auth.login">Войти</a></p>"""
+    return form_page("au.forgot", "Восстановление пароля", "Пришлём на почту ссылку, по которой можно задать новый пароль.", "$ passwd", form, "forgot", "Восстановление пароля")
+
+
+def build_reset():
+    form = """        <form id="reset-form" class="form" novalidate>
+          <label for="a-pw" data-i18n="au.reset.new">Новый пароль</label>
+          <input id="a-pw" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required aria-describedby="a-hint">
+          <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
+          <button class="btn primary" type="submit" data-i18n="au.reset.btn">Сохранить пароль</button>
+          <p class="result" id="a-status" role="status"></p>
+        </form>
+        <p><a class="btn" id="reset-go" href="/login" hidden data-i18n="au.v.go">Перейти ко входу</a></p>"""
+    return form_page("au.reset", "Новый пароль", "Придумай новый пароль для аккаунта.", "$ passwd", form, "reset", "Новый пароль")
+
+
 def build_verify():
     form = """        <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
         <p><a class="btn primary" id="v-go" href="/login" hidden data-i18n="au.v.go">Перейти ко входу</a></p>"""
@@ -247,6 +271,15 @@ def build_account():
           <p class="tool-note" id="acc-role"></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
+          <h2 data-i18n="au.chg.title">Сменить пароль</h2>
+          <form id="change-form" class="form" novalidate>
+            <label for="c-cur" data-i18n="au.chg.cur">Текущий пароль</label>
+            <input id="c-cur" name="current" type="password" maxlength="128" autocomplete="current-password" required>
+            <label for="c-new" data-i18n="au.reset.new">Новый пароль</label>
+            <input id="c-new" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
+            <p class="tool-note" data-i18n="au.chg.note">После смены все остальные входы закроются, а на почту придёт уведомление.</p>
+            <button class="btn primary" type="submit" data-i18n="au.chg.btn">Сменить пароль</button>
+          </form>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
     return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт")
@@ -314,6 +347,8 @@ def main():
         "verify.html": build_verify(),
         "account.html": build_account(),
         "mfa.html": build_mfa(),
+        "forgot.html": build_forgot(),
+        "reset.html": build_reset(),
         "admin.html": build_admin(),
         "functions/_lib/shell.js": build_shell(),
     }
@@ -329,7 +364,7 @@ def main():
     shutil.copyfile(ROOT / "_headers", DIST / "_headers")
     # sitemap.xml отдаёт сервер (functions/sitemap.xml.js): он знает про статьи и страницы из базы
     (DIST / "robots.txt").write_text(
-        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\n"
+        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset\n"
         f"Disallow: /mfa\nDisallow: /verify\nDisallow: /api/\n\nSitemap: {SITE_URL}sitemap.xml\n",
         encoding="utf-8", newline="\n")
     print(f"built {len(out)} files + robots.txt")
