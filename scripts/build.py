@@ -42,7 +42,7 @@ def fmt_date(iso):
     return f"{d}.{m}.{y}"
 
 
-def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, shell=False, root="/"):
+def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, shell=False, root="/", body_class=""):
     """Страница целиком. В режиме shell=True вместо данных ставятся метки {{...}} для сервера."""
     items = []
     for href, key, label in NAV:
@@ -78,7 +78,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <link rel="stylesheet" href="/assets/css/main.css">
 {script_tags}
 </head>
-<body>
+<body{(' class="' + body_class + '"') if body_class else ''}>
   <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
 
   <header class="site-header">
@@ -355,64 +355,57 @@ def build_decode():
     chips = "\n".join(
         f'          <button type="button" class="chip" data-dc-cat="{k}" aria-pressed="{"true" if k == "all" else "false"}">{esc(n)}</button>'
         for k, n in DC_CATS)
-    samples = "\n".join(f'              <button type="button" class="chip" data-dc-sample="{esc(v)}">{esc(n)}</button>' for v, n in DC_SAMPLES)
+    samples = "\n".join(f'          <button type="button" class="chip" data-dc-sample="{esc(v)}">{esc(n)}</button>' for v, n in DC_SAMPLES)
     signs = "\n".join(f"          <div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in DC_SIGNS)
-    body = f"""{head_block('decode', 'Декодер', 'Вставь строку, число, дату или цвет. Сайт сразу покажет результат во всех кодировках и шифрах: так находят, чем закодирован текст. Всё считается в твоём браузере.')}
-
-    <section class="section dc-section">
+    body = f"""    <div class="tm">
       <div class="wrap">
-        <div class="term" role="group" aria-label="Декодер">
-          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ decode</span></div>
-          <div class="term-body">
-            <label for="d-in">Что раскодировать или закодировать</label>
-            <textarea id="d-in" rows="4" maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
-            <div class="dc-samples">
-              <span class="tool-note">Примеры:</span>
-{samples}
-            </div>
-            <div class="grid2">
-              <div>
-                <label for="d-cs">Кодировка символов</label>
-                <select id="d-cs">
-                  <option value="utf-8">UTF-8</option>
-                  <option value="windows-1251">Windows-1251</option>
-                  <option value="koi8-r">KOI8-R</option>
-                  <option value="ibm866">CP866 (DOS)</option>
-                  <option value="iso-8859-5">ISO-8859-5</option>
-                  <option value="windows-1252">Windows-1252 (Latin-1)</option>
-                  <option value="utf-16le">UTF-16LE</option>
-                </select>
-              </div>
-              <div>
-                <label for="d-shift">Сдвиг для шифра Цезаря</label>
-                <input id="d-shift" type="number" min="1" max="32" value="3">
-              </div>
-            </div>
-            <div class="row"><button class="btn" type="button" id="d-clear">Очистить</button></div>
-          </div>
+        <h1 class="tm-h1"><span class="tm-user">cyberzen@decode:~$</span> Декодер</h1>
+        <p class="tm-lead">Вставь строку, число, дату или цвет. Результат сразу появится во всех кодировках, шифрах и хешах: так находят, чем закодирован текст. Всё считается в твоём браузере.</p>
+
+        <div class="tm-in">
+          <label class="sr-only" for="d-in">Что раскодировать или закодировать</label>
+          <span class="ps1" aria-hidden="true">$</span>
+          <textarea id="d-in" rows="3" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст, число, дату или цвет"></textarea>
         </div>
 
-        <div class="filters dc-filters" role="group" aria-label="Группы схем">
+        <div class="tm-opts">
+          <span class="tm-k">примеры</span>
+{samples}
+        </div>
+        <div class="tm-opts">
+          <label class="tm-k" for="d-cs">кодировка</label>
+          <select id="d-cs">
+            <option value="utf-8">UTF-8</option>
+            <option value="windows-1251">Windows-1251</option>
+            <option value="koi8-r">KOI8-R</option>
+            <option value="ibm866">CP866 (DOS)</option>
+            <option value="iso-8859-5">ISO-8859-5</option>
+            <option value="windows-1252">Windows-1252 (Latin-1)</option>
+            <option value="utf-16le">UTF-16LE</option>
+          </select>
+          <label class="tm-k" for="d-shift">сдвиг Цезаря</label>
+          <input id="d-shift" type="number" min="1" max="32" value="3">
+          <button class="btn small" type="button" id="d-clear">очистить</button>
+        </div>
+        <div class="tm-opts dc-filters" role="group" aria-label="Группы схем">
+          <span class="tm-k">показать</span>
 {chips}
         </div>
+
         <p class="result" id="d-info" aria-live="polite">Введи строку, число, дату или цвет, и результаты появятся ниже.</p>
         <div class="dc-results" id="d-results"></div>
-      </div>
-    </section>
 
-    <section class="section">
-      <div class="wrap">
-        <h2>Как понять, что перед тобой</h2>
-        <p class="cat-desc">Кодирование не прячет данные: любой может его обратить. Это просто другая запись тех же байтов. Вот признаки самых частых форматов.</p>
+        <h2 class="tm-h2">как понять, что перед тобой</h2>
+        <p class="tm-note">Кодирование не прячет данные: любой может его обратить. Это просто другая запись тех же байтов.</p>
         <dl class="facts signs">
 {signs}
         </dl>
-        <p class="tool-note">Кодировка символов влияет на схемы, которые работают с байтами: Base64, Base32, hex, URL и хеши. Если после раскодирования выходят странные символы, попробуй Windows-1251 или KOI8-R.</p>
+        <p class="tm-note">Кодировка символов влияет на схемы, которые работают с байтами: Base64, Base32, hex, URL и хеши. Если после раскодирования выходят странные символы, попробуй Windows-1251 или KOI8-R.</p>
       </div>
-    </section>"""
+    </div>"""
     return page(title=f"Декодер — {SITE_NAME}",
                 desc="Вставь строку, число, дату или цвет и сразу увидишь результат в Base64, Base32, URL, Hex, Punycode, Морзе, шифрах и хешах.",
-                body=body, active="decode", scripts=("hashlib.js", "decode.js"), canonical="decode")
+                body=body, active="decode", scripts=("hashlib.js", "decode.js"), canonical="decode", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------

@@ -650,7 +650,7 @@
       const card = document.createElement("article");
       card.className = "dc-card" + (isHit(res) ? " dc-hit" : ""); card.dataset.cat = s.cat;
       const h = document.createElement("h3"); h.textContent = s.name;
-      if (isHit(res)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "найдено"; h.append(" ", t); }
+      if (isHit(res)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "найдено"; h.insertBefore(t, h.firstChild); }
       card.appendChild(h);
       for (const r of rows) {
         const row = document.createElement("div"); row.className = "dc-row";
