@@ -32,7 +32,7 @@
   const SECTIONS = [
     ["blog", "/blog", "статьи и разборы задач"],
     ["lab", "/lab", "инструменты и шифры"],
-    ["decode", "/decode", "кодирование и декодирование"],
+    ["decode", "/decode", "кодирование, шифры, хеши"],
     ["portfolio", "/portfolio", "обо мне и связь"],
   ];
   const pad = (s, n) => s + " ".repeat(Math.max(1, n - s.length));

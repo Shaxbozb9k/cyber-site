@@ -355,8 +355,8 @@ DC_SIGNS = [
 def build_decode():
     body = """    <div class="tm">
       <div class="wrap">
-        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> Кодирование и декодирование</h1>
-        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже по всем методам сразу. Всё считается в твоём браузере.</p>
+        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> Кодирование, шифры и хеши</h1>
+        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже сразу. Кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры и хеши. Всё считается в твоём браузере.</p>
         <div class="tm-opts">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -371,9 +371,14 @@ def build_decode():
         </div>
 
         <div class="tm-modes" role="group" aria-label="Режим">
-          <button class="mode" type="button" id="m-enc" aria-pressed="true">Кодирование</button>
-          <button class="mode" type="button" id="m-dec" aria-pressed="false">Декодирование</button>
+          <button class="mode" type="button" data-mode="enc" aria-pressed="true">Кодирование</button>
+          <button class="mode" type="button" data-mode="dec" aria-pressed="false">Декодирование</button>
+          <button class="mode" type="button" data-mode="auto" aria-pressed="false">Авто-декодер</button>
+          <button class="mode" type="button" data-mode="conv" aria-pressed="false">Числа, даты, цвета</button>
+          <button class="mode" type="button" data-mode="cipher" aria-pressed="false">Шифры</button>
+          <button class="mode" type="button" data-mode="hash" aria-pressed="false">Хеши и HMAC</button>
         </div>
+        <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
         <div class="tm-in">
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
@@ -382,8 +387,8 @@ def build_decode():
         <div class="dc-results" id="d-results"></div>
       </div>
     </div>"""
-    return page(title=f"Кодирование и декодирование — {SITE_NAME}",
-                desc="Кодирование и декодирование текста: Base64, Base32, Base45, Hex, Binary, URL, Punycode, Морзе, ROT13 и другие форматы. Всё в браузере.",
+    return page(title=f"Кодирование, шифры и хеши — {SITE_NAME}",
+                desc="Кодирование и декодирование текста, авто-декодер цепочек, шифры (Цезарь, Вижинер, Rail Fence), хеши и HMAC, числа, даты и цвета. Всё в браузере.",
                 body=body, active="decode", scripts=("hashlib.js", "decode.js"), canonical="decode", body_class="page-term")
 
 

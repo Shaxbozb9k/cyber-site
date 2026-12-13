@@ -528,8 +528,146 @@
     { id: "rot47", name: "ROT47 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[!-~]/.test(text) ? [R("Результат", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94))))] : []) },
   ];
 
-  /* ---------- Интерфейс: две панели, кодирование и декодирование ---------- */
-  const csSel = $("d-cs");
+  /* ---------- Новые движки: авто-декодер, конвертер, шифры, хеши ---------- */
+  const COMMON_LAT = "etaoinshrdlu", COMMON_CYR = "оеаинтсрвлкм";
+  // Насколько текст похож на настоящий язык: доля частых букв среди всех букв (0..1).
+  function langScore(text) {
+    const letters = [...text.toLowerCase()].filter((c) => /[a-zа-яё]/.test(c));
+    if (letters.length < 4) return 0;
+    const cyr = letters.filter((c) => /[а-яё]/.test(c)).length > letters.length / 2;
+    const set = cyr ? COMMON_CYR : COMMON_LAT;
+    return letters.filter((c) => set.includes(c)).length / letters.length;
+  }
+  function bestCaesar(text) {
+    let best = null;
+    for (let n = 1; n < 33; n++) {
+      const v = caesar(text, n); const sc = langScore(v);
+      if (!best || sc > best.sc) best = { n, v, sc };
+    }
+    return best;
+  }
+  const shortName = (n) => n.replace(/\s*\(.*\)\s*$/, "");
+
+  const DECODERS = () => SCHEMES.filter((s) => !s.sym);
+  async function autoDecode(text, ctx) {
+    const found = [];
+    const seen = new Set([text]);
+    let budget = 60;
+    async function walk(cur, chain, depth) {
+      if (budget-- <= 0) return;
+      const next = [];
+      for (const s of DECODERS()) {
+        let rows = [];
+        try { rows = ((await s.run(cur, ctx)) || []).filter(wanted.dec); } catch (_) { rows = []; }
+        for (const r of rows) if (r.value && !seen.has(r.value) && !next.some((x) => x.value === r.value)) next.push({ name: shortName(s.name), value: r.value });
+      }
+      if (!next.length && langScore(cur) < 0.55) {
+        // Кодирования больше нет. Пробуем простые шифры, если текст после них становится похож на язык.
+        const base = langScore(cur);
+        const r13 = rot13(cur), at = mapLetters(cur, (i, L) => L - 1 - i), bc = bestCaesar(cur);
+        for (const c of [{ name: "ROT13", value: r13 }, { name: "Атбаш", value: at }, { name: `Цезарь, сдвиг ${bc.n}`, value: bc.v }]) {
+          const sc = langScore(c.value);
+          if (sc >= 0.55 && sc - base >= 0.15 && !seen.has(c.value)) { next.push(c); break; }
+        }
+      }
+      if (!next.length || depth >= 4) { if (chain.length) found.push({ chain, value: cur }); return; }
+      for (const n of next.slice(0, 4)) { seen.add(n.value); await walk(n.value, [...chain, n.name], depth + 1); }
+    }
+    await walk(text, [], 0);
+    return found.slice(0, 12).map((f) => ({ label: f.chain.join(" → "), value: f.value }));
+  }
+
+  function convRows(text) {
+    const rows = [];
+    const n = parseInteger(text);
+    if (n !== null) {
+      const neg = n < 0n, a = neg ? -n : n, sg = neg ? "-" : "";
+      rows.push(R("Десятичное", n.toString()), R("Двоичное", sg + "0b" + a.toString(2)), R("Восьмеричное", sg + "0o" + a.toString(8)),
+        R("Шестнадцатеричное", sg + "0x" + a.toString(16).toUpperCase()), R("По основанию 36", sg + a.toString(36)));
+      if (n >= 1n && n <= 3999n) rows.push(R("Римское", toRoman(Number(n))));
+      if (n >= 32n && n <= 0x10FFFFn && !(n >= 127n && n < 160n) && !(n >= 0xD800n && n <= 0xDFFFn)) rows.push(R("Символ с таким кодом", String.fromCodePoint(Number(n))));
+    }
+    const rom = text.trim().toUpperCase();
+    if (/^[IVXLCDM]+$/.test(rom)) { const v = fromRoman(rom); if (v !== null && toRoman(v) === rom) rows.push(R("Римское в десятичное", String(v))); }
+    if ([...text].length === 1 && n === null) rows.push(R("Код символа", `${text.codePointAt(0)} (U+${text.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")})`));
+    const tt = text.trim();
+    let d = null;
+    if (/^-?\d{9,14}$/.test(tt)) { const v = Number(tt); d = new Date(Math.abs(v) < 1e11 ? v * 1000 : v); }
+    else if (tt.length <= 60 && /\d{4}/.test(tt) && /[-/:., T]/.test(tt) && !/^[\d\s]+$/.test(tt)) d = new Date(tt);
+    if (d && !Number.isNaN(d.getTime())) rows.push(...dateRows(d));
+    const c = parseColor(text);
+    if (c) rows.push(...colorRows(c));
+    return rows;
+  }
+
+  function railDecrypt(s, n) {
+    const pat = []; let r = 0, d = 1;
+    for (let i = 0; i < s.length; i++) { pat.push(r); if (r === 0) d = 1; else if (r === n - 1) d = -1; r += d; }
+    const order = [...pat.keys()].sort((x, y) => pat[x] - pat[y] || x - y);
+    const out = new Array(s.length);
+    order.forEach((pos, k) => { out[pos] = s[k]; });
+    return out.join("");
+  }
+  function vigenere(text, key, sign) {
+    const ks = {};
+    for (const alpha of [LAT, CYR]) ks[alpha] = [...key.toLowerCase()].filter((c) => alpha.includes(c)).map((c) => alpha.indexOf(c));
+    const pos = { [LAT]: 0, [CYR]: 0 };
+    return [...text].map((ch) => {
+      const low = ch.toLowerCase();
+      for (const alpha of [LAT, CYR]) {
+        const i = alpha.indexOf(low);
+        if (i >= 0 && low.length === 1) {
+          const k = ks[alpha];
+          if (!k.length) return ch;
+          const sh = k[pos[alpha]++ % k.length];
+          const o = alpha[(((i + sign * sh) % alpha.length) + alpha.length) % alpha.length];
+          return ch === low ? o : o.toUpperCase();
+        }
+      }
+      return ch;
+    }).join("");
+  }
+  function cipherRows(text, key) {
+    const rows = [];
+    if (hasLetters(text)) {
+      const best = bestCaesar(text);
+      const cyr = [...text].some((c) => /[А-Яа-яЁё]/.test(c)) && ![...text].some((c) => /[A-Za-z]/.test(c));
+      const max = cyr ? 33 : 26;
+      for (let n = 1; n < max; n++) rows.push(R(`Цезарь, сдвиг ${n}${best.n === n && best.sc >= 0.5 ? "  ← вероятно" : ""}`, caesar(text, n)));
+      rows.push(R("Атбаш", mapLetters(text, (i, L) => L - 1 - i)));
+      if (key && /[A-Za-zА-Яа-яЁё]/.test(key)) rows.push(R(`Вижинер, расшифровать ключом «${key}»`, vigenere(text, key, -1)), R(`Вижинер, зашифровать ключом «${key}»`, vigenere(text, key, 1)));
+      else rows.push(R("Вижинер", "Введи ключ в поле «ключ», и тут появятся шифрование и расшифровка."));
+    }
+    if (/[A-Za-z]/.test(text)) rows.push(R("ROT13", rot13(text)), R("ROT18", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10))));
+    if (/[!-~]/.test(text)) rows.push(R("ROT47", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94)))));
+    const s = text.replace(/\n/g, "");
+    if (s.length >= 4) for (let n = 2; n <= 6 && n < s.length; n++) rows.push(R(`Rail Fence, ${n} рельса(ов), расшифровать`, railDecrypt(s, n)));
+    return rows;
+  }
+
+  const HASH_LEN = { 8: "CRC32", 32: "MD5 (или NTLM, MD4)", 40: "SHA-1", 56: "SHA-224", 64: "SHA-256 (или SHA3-256)", 96: "SHA-384", 128: "SHA-512 (или SHA3-512)" };
+  async function hashRows(text, ctx, key) {
+    const rows = [];
+    const t = text.trim();
+    if (/^[0-9a-f]+$/i.test(t) && HASH_LEN[t.length]) rows.push(R("Введённое похоже на хеш", `${HASH_LEN[t.length]}, ${t.length} знаков. Хеш не расшифровывается, его можно только подобрать.`));
+    const b = ctx.bytes(text);
+    if (!b) return rows;
+    rows.push(R("MD5", H.md5(b)), R("CRC32", H.crc32(b)));
+    if (window.crypto && crypto.subtle) {
+      for (const n of ["SHA-1", "SHA-256", "SHA-384", "SHA-512"]) rows.push(R(n, H.hex(new Uint8Array(await crypto.subtle.digest(n, b)))));
+      if (key) {
+        const kb = ctx.bytes(key) || U8.encode(key);
+        for (const n of ["SHA-1", "SHA-256", "SHA-512"]) {
+          const k = await crypto.subtle.importKey("raw", kb, { name: "HMAC", hash: n }, false, ["sign"]);
+          rows.push(R(`HMAC-${n}`, H.hex(new Uint8Array(await crypto.subtle.sign("HMAC", k, b)))));
+        }
+      } else rows.push(R("HMAC", "Введи ключ в поле «ключ», и тут появятся HMAC-SHA-1, SHA-256 и SHA-512."));
+    }
+    return rows;
+  }
+
+  /* ---------- Интерфейс: один ввод, шесть режимов ---------- */
+  const csSel = $("d-cs"), keyIn = $("d-key");
   const copyBtn = (value) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn small"; b.textContent = "Копировать";
@@ -539,65 +677,78 @@
     });
     return b;
   };
-
-  // Какие строки схемы относятся к панели: кодирование или декодирование.
   const wanted = {
     enc: (r) => r.label.startsWith("Закодировать") || r.label === "Результат",
     dec: (r) => r.label.startsWith("←") || r.label.startsWith("Это UTF-8"),
   };
-
   const inp = input;
-  const EMPTY = "Введи текст или закодированную строку, и результаты появятся ниже.";
-  let seq = 0, timer = 0, last = [], mode = "enc", counts = [0, 0];
+  const HINTS = {
+    enc: "Введи текст, и он сразу появится во всех форматах.",
+    dec: "Вставь закодированную строку, и она сразу раскодируется.",
+    auto: "Вставь непонятную строку. Сайт сам пробует цепочки: Base64, потом hex, потом ROT13 и так далее.",
+    conv: "Введи число, дату, UNIX-время или цвет.",
+    cipher: "Вставь шифртекст. Цезарь перебирается весь, Вижинеру нужен ключ.",
+    hash: "Введи текст, чтобы получить хеши. Вставь хеш, чтобы узнать, на что он похож.",
+  };
+  let seq = 0, timer = 0, last = [], mode = "enc";
 
   const ctxFor = () => { const cs = csSel.value; return { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) }; };
-  const heading = (text) => { const h = document.createElement("h2"); h.className = "tm-h2 dc-sep"; h.textContent = text; return h; };
-
-  function line(s, r) {
+  function line(nameText, value) {
     const el = document.createElement("div"); el.className = "dc-line";
-    const name = document.createElement("span"); name.className = "dc-name";
-    name.textContent = s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name;
+    const name = document.createElement("span"); name.className = "dc-name"; name.textContent = nameText;
     const val = document.createElement("pre"); val.className = "dc-val";
-    val.textContent = r.value.length > 3000 ? r.value.slice(0, 3000) + "…" : r.value;
-    el.append(name, val, copyBtn(r.value));
+    val.textContent = value.length > 3000 ? value.slice(0, 3000) + "…" : value;
+    el.append(name, val, copyBtn(value));
     return el;
   }
+  const nameOf = (s, r) => (s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name);
 
   async function update() {
     const my = ++seq;
     const text = inp.value.slice(0, MAX);
-    if (!text) { box.replaceChildren(); last = []; info.textContent = EMPTY; return; }
+    if (!text) { box.replaceChildren(); last = []; info.textContent = HINTS[mode]; return; }
     const ctx = ctxFor();
-    const results = await Promise.all(SCHEMES.map(async (s) => {
-      try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
-    }));
+    const key = keyIn.value;
+    let lines = [];
+    if (mode === "enc" || mode === "dec") {
+      const results = await Promise.all(SCHEMES.map(async (s) => {
+        try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
+      }));
+      const pick = wanted[mode] === wanted.enc ? (r) => wanted.enc(r) : wanted.dec;
+      last = [];
+      for (const { s, rows } of results) for (const r of rows) if (pick(r)) { lines.push([nameOf(s, r), r.value]); if (mode === "enc") last.push({ s, r }); }
+    } else {
+      last = [];
+      const rows = mode === "auto" ? await autoDecode(text, ctx) : mode === "conv" ? convRows(text) : mode === "cipher" ? cipherRows(text, key) : await hashRows(text, ctx, key);
+      lines = rows.map((r) => [r.label, r.value]);
+    }
     if (my !== seq) return;
-    const encRows = [], decRows = [];
-    for (const { s, rows } of results) for (const r of rows) (wanted.enc(r) ? encRows : wanted.dec(r) ? decRows : []).push({ s, r });
-    last = encRows;
-    counts = [encRows.length, decRows.length];
-    const shown = mode === "enc" ? encRows : decRows;
     box.replaceChildren();
-    shown.forEach(({ s, r }) => box.appendChild(line(s, r)));
-    const other = mode === "enc" ? counts[1] : counts[0];
-    info.textContent = shown.length
-      ? `Методов: ${shown.length}`
-      : (mode === "dec" ? "Это не похоже ни на один формат. Попробуй другую кодировку символов." : "Для этого текста ничего не получилось.")
-        + (other ? ` В режиме «${mode === "dec" ? "Кодирование" : "Декодирование"}» результатов: ${other}.` : "");
+    lines.forEach(([n, v]) => box.appendChild(line(n, v)));
+    const empty = {
+      enc: "Для этого текста ничего не получилось.",
+      dec: "Это не похоже ни на один формат. Попробуй другую кодировку символов.",
+      auto: "Цепочки не нашлись. Попробуй режимы «Декодирование» и «Шифры».",
+      conv: "Это не число, не дата и не цвет.",
+      cipher: "В тексте нет букв для шифров.",
+      hash: "Не получилось посчитать. Попробуй другую кодировку символов.",
+    };
+    info.textContent = lines.length ? (mode === "auto" ? `Найдено цепочек: ${lines.length}` : `Строк: ${lines.length}`) : empty[mode];
   }
 
   // «Проверить обратно»: каждый результат кодирования раскодируем той же схемой и сравниваем с введённым текстом.
   async function checkBack() {
     const text = inp.value.slice(0, MAX);
-    if (mode !== "enc" || !text || !last.length) { if (mode !== "enc") info.textContent = "Проверка работает в режиме «Кодирование»."; return; }
+    if (mode !== "enc") { info.textContent = "Проверка работает в режиме «Кодирование»."; return; }
+    if (!text || !last.length) return;
     const ctx = ctxFor();
     let ok = 0, total = 0;
     const lines = [...box.querySelectorAll(".dc-line")].slice(0, last.length);
     for (let i = 0; i < last.length; i++) {
       const { s, r } = last[i];
-      if (s.sym) continue; // ROT сам себе обратный, проверять нечего
+      if (s.sym) continue;
       total++;
-      let good = r.value === text; // результат не изменил текст: обратный путь тривиален
+      let good = r.value === text;
       if (!good) try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === text); } catch (_) { good = false; }
       if (good) ok++;
       const name = lines[i].querySelector(".dc-name");
@@ -608,19 +759,20 @@
 
   const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   inp.addEventListener("input", schedule);
+  keyIn.addEventListener("input", schedule);
   csSel.addEventListener("change", update);
+  const modeBtns = [...document.querySelectorAll("[data-mode]")];
   const setMode = (m) => {
     mode = m;
-    $("m-enc").setAttribute("aria-pressed", String(m === "enc"));
-    $("m-dec").setAttribute("aria-pressed", String(m === "dec"));
+    modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
     $("d-check").hidden = m !== "enc";
+    $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
     update();
   };
-  $("m-enc").addEventListener("click", () => setMode("enc"));
-  $("m-dec").addEventListener("click", () => setMode("dec"));
+  modeBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
   $("d-check").addEventListener("click", checkBack);
-  update();
+  setMode("enc");
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };
