@@ -523,6 +523,17 @@
       },
     },
 
+    ...[["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["sha384", "SHA-384"], ["sha512", "SHA-512"], ["crc32", "CRC32"]].map(([id, name]) => ({
+      id, name, cat: "str", sym: true, // sym: обратного пути нет, «проверить обратно» и авто-декодер их пропускают
+      async run(text, c) {
+        const b = c.bytes(text);
+        if (!b) return [];
+        if (id === "md5") return [R("Закодировать →", H.md5(b))];
+        if (id === "crc32") return [R("Закодировать →", H.crc32(b))];
+        if (!(window.crypto && crypto.subtle)) return [];
+        return [R("Закодировать →", H.hex(new Uint8Array(await crypto.subtle.digest(name, b))))];
+      },
+    })),
     { id: "rot13", name: "ROT13 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[A-Za-z]/.test(text) ? [R("Результат", rot13(text))] : []) },
     { id: "rot18", name: "ROT18 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[A-Za-z0-9]/.test(text) ? [R("Результат", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10)))] : []) },
     { id: "rot47", name: "ROT47 (кодирует и раскодирует)", cat: "str", sym: true, run: (text) => (/[!-~]/.test(text) ? [R("Результат", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94))))] : []) },
