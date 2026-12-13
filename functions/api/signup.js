@@ -4,35 +4,18 @@ import {
   allow, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
   passwordProblem, passwordRecord, readJson, sendVerifyMail, now,
 } from "../_lib/core.js";
+import { readPerson } from "../_lib/profile.js";
 
-const NAME_RE = /^[\p{L}][\p{L}\p{M} '\-.]{0,48}[\p{L}.]$|^[\p{L}]$/u;
-const PLACE_RE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '\-.,()]{0,58}[\p{L}\p{N})]$/u;
 const RESERVED = new Set(["admin", "administrator", "root", "support", "cyberzen", "cyphern", "moderator", "system", "null", "undefined"]);
-const tidy = (v) => (typeof v === "string" ? v.normalize("NFC").trim().replace(/\s+/g, " ") : "");
 
-// Проверяет анкету. Возвращает { error } с кодом ошибки или { profile } с очищенными полями.
+// Проверяет анкету целиком: личные данные, никнейм, согласие. Возвращает { error } или { profile }.
 function readProfile(body) {
-  const first = tidy(body.first_name), last = tidy(body.last_name), middle = tidy(body.middle_name);
-  if (!NAME_RE.test(first)) return { error: "bad_first" };
-  if (!NAME_RE.test(last)) return { error: "bad_last" };
-  if (middle && !NAME_RE.test(middle)) return { error: "bad_middle" };
-  const birth = typeof body.birth_date === "string" ? body.birth_date.trim() : "";
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);
-  if (!m) return { error: "bad_birth" };
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return { error: "bad_birth" };
-  const today = new Date();
-  let age = today.getUTCFullYear() - d.getUTCFullYear();
-  if (today.getUTCMonth() < d.getUTCMonth() || (today.getUTCMonth() === d.getUTCMonth() && today.getUTCDate() < d.getUTCDate())) age--;
-  if (age < 0 || age > 120) return { error: "bad_birth" };
-  if (age < 13) return { error: "too_young" };
-  const country = tidy(body.country), city = tidy(body.city);
-  if (!PLACE_RE.test(country)) return { error: "bad_country" };
-  if (!PLACE_RE.test(city)) return { error: "bad_city" };
+  const p = readPerson(body);
+  if (p.error) return p;
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   if (!/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(username) || RESERVED.has(username)) return { error: "bad_username" };
   if (body.terms !== true) return { error: "no_terms" };
-  return { profile: { first, last, middle: middle || null, birth, country, city, username } };
+  return { profile: { ...p.person, username } };
 }
 
 export async function onRequestPost({ request, env }) {

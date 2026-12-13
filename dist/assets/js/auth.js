@@ -170,7 +170,7 @@
       return;
     }
     let seq = 0;
-    cSel.addEventListener("change", async () => {
+    const loadCities = async () => {
       const my = ++seq;
       if (!cSel.value) return setCity("Сначала выберите страну", true);
       setCity("Загружаем города…", true);
@@ -180,11 +180,24 @@
       cities.sort(collator.compare);
       ySel.replaceChildren(opt("", "Выберите город"), ...cities.map((c) => opt(c, c)), opt(OTHER, "Другой город…"));
       ySel.disabled = false;
-    });
+    };
+    cSel.addEventListener("change", loadCities);
     ySel.addEventListener("change", () => {
       other.hidden = ySel.value !== OTHER;
       if (!other.hidden) other.focus();
     });
+    // Подставляет сохранённые страну и город (страна по названию, город из списка или как «другой»).
+    return {
+      async set(country, city) {
+        const o = [...cSel.options].find((x) => x.value && x.text === country);
+        if (!o) return;
+        cSel.value = o.value;
+        await loadCities();
+        if (!city) return;
+        if ([...ySel.options].some((x) => x.value === city)) ySel.value = city;
+        else { ySel.value = OTHER; other.hidden = false; other.value = city; }
+      },
+    };
   }
 
   // ---------- регистрация ----------
@@ -305,6 +318,42 @@
     });
   }
 
+  // ---------- профиль в «Аккаунте» ----------
+  async function initProfile() {
+    const form = $("profile-form");
+    if (!form) return;
+    const geo = await initGeo(form);
+    const r = await api("profile");
+    const p = r.data && r.data.profile;
+    if (p) {
+      $("p-username").textContent = p.username || "не задан";
+      form.elements.last_name.value = p.last_name || "";
+      form.elements.first_name.value = p.first_name || "";
+      form.elements.middle_name.value = p.middle_name || "";
+      form.elements.birth_date.value = p.birth_date || "";
+      if (geo && p.country) await geo.set(p.country, p.city);
+    }
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = (n) => form.elements[n].value.trim();
+      const cSel = form.elements.country, ySel = form.elements.city;
+      const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
+      const city = ySel.value === OTHER ? v("city_other") : ySel.value;
+      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
+      if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
+      if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
+      if (!country) return setStatus("au.e.bad_country", "bad");
+      if (!city) return setStatus("au.e.bad_city", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const res = await api("profile", { first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"), birth_date: v("birth_date"), country, city });
+      btn.disabled = false;
+      if (res.data && res.data.ok) return setStatus("au.p.ok", "ok");
+      setStatus(errKey(res), "bad");
+    });
+  }
+
   // ---------- подтверждение почты ----------
   async function initVerify() {
     if (!$("v-go")) return;
@@ -407,6 +456,7 @@
     showRole();
     $("acc").hidden = false;
     setStatus("", "");
+    initProfile();
     initChange();
   }
 

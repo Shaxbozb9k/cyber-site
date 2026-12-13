@@ -302,6 +302,28 @@ def build_account():
           <p class="tool-note" id="acc-role"></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
+          <h2>Профиль</h2>
+          <form id="profile-form" class="form" novalidate>
+            <p class="tool-note">Никнейм: <strong id="p-username">…</strong>. Почту и никнейм здесь изменить нельзя.</p>
+            <label for="p-last">Фамилия</label>
+            <input id="p-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
+            <label for="p-first">Имя</label>
+            <input id="p-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
+            <label for="p-middle">Отчество (если есть)</label>
+            <input id="p-middle" name="middle_name" type="text" maxlength="50" autocomplete="additional-name">
+            <label for="p-birth">Дата рождения</label>
+            <input id="p-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
+            <label for="p-country">Страна</label>
+            <select id="p-country" name="country" autocomplete="country-name" required>
+              <option value="">Выберите страну</option>
+            </select>
+            <label for="p-city">Город</label>
+            <select id="p-city" name="city" autocomplete="address-level2" required disabled>
+              <option value="">Сначала выберите страну</option>
+            </select>
+            <input id="p-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
+            <button class="btn primary" type="submit">Сохранить профиль</button>
+          </form>
           <h2 data-i18n="au.chg.title">Сменить пароль</h2>
           <form id="change-form" class="form" novalidate>
             <label for="c-cur" data-i18n="au.chg.cur">Текущий пароль</label>
