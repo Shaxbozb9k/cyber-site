@@ -325,6 +325,7 @@ def build_lab():
 # ---------- декодер ----------
 DC_CATS = [("all", "все"), ("str", "кодировки"), ("text", "текст"), ("num", "числа"), ("date", "дата"), ("color", "цвет"), ("cipher", "шифры"), ("hash", "хеши")]
 DC_SAMPLES = [
+    ("Привет, мир!", "обычный текст"),
     ("SGVsbG8h", "Base64"),
     ("%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82", "URL"),
     ("xn--80ak6aa92e.com", "Punycode"),
@@ -392,7 +393,7 @@ def build_decode():
 {chips}
         </div>
 
-        <p class="result" id="d-info" aria-live="polite">Введи строку, число, дату или цвет, и результаты появятся ниже.</p>
+        <p class="result" id="d-info" aria-live="polite">Введи обычный текст, и увидишь его закодированным во всех форматах. Введи закодированную строку, и увидишь расшифровку.</p>
         <div class="dc-results" id="d-results"></div>
 
         <h2 class="tm-h2">как понять, что перед тобой</h2>

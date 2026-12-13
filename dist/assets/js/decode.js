@@ -45,11 +45,11 @@
       run(text, c) {
         const rows = [];
         const b = c.bytes(text);
-        if (b && b.length) { const e = safe(() => encodeBytes(b)); if (e) rows.push(R("Кодировать", e)); }
+        if (b && b.length) { const e = safe(() => encodeBytes(b)); if (e) rows.push(R("Закодировать →", e)); }
         const db = safe(() => decodeToBytes(text));
         if (db && db.length) {
           const s = fromBytes(db, c.cs);
-          if (sane(s) && s !== text) rows.push(R("Декодировать", s));
+          if (sane(s) && s !== text) rows.push(R("← Раскодировать", s));
         }
         return rows;
       },
@@ -286,11 +286,11 @@
         if (/^[.\-/|\s]+$/.test(norm) && /[.-]/.test(norm)) {
           const words = norm.trim().split(/\s*[/|]\s*|\s{3,}/);
           const dec = words.map((w) => w.split(/\s+/).filter(Boolean).map((t) => rev.get(t)));
-          if (dec.every((w) => w.every((c) => c !== undefined))) return [R("Декодировать", dec.map((w) => w.join("")).join(" "))];
+          if (dec.every((w) => w.every((c) => c !== undefined))) return [R("← Раскодировать", dec.map((w) => w.join("")).join(" "))];
         }
         const up = text.toUpperCase().replace(/Ё/g, "Е");
         if (/\S/.test(up) && [...up].every((c) => /\s/.test(c) || table[c])) {
-          rows.push(R("Кодировать", up.trim().split(/\s+/).map((w) => [...w].map((c) => table[c]).join(" ")).join(" / ")));
+          rows.push(R("Закодировать →", up.trim().split(/\s+/).map((w) => [...w].map((c) => table[c]).join(" ")).join(" / ")));
         }
         return rows;
       },
@@ -409,11 +409,11 @@
       run(text) {
         const rows = [];
         const e = text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-        if (e !== text) rows.push(R("Кодировать", e));
+        if (e !== text) rows.push(R("Закодировать →", e));
         if (/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i.test(text)) {
           const ta = document.createElement("textarea"); // разбирает сущности и не выполняет разметку
           ta.innerHTML = text;
-          if (ta.value !== text) rows.push(R("Декодировать", ta.value));
+          if (ta.value !== text) rows.push(R("← Раскодировать", ta.value));
         }
         return rows;
       },
@@ -426,7 +426,7 @@
         const encoded = /%[0-9a-f]{2}/i.test(text);
         if (b && !encoded) {
           const e = [...b].map((x) => (/[A-Za-z0-9\-_.~]/.test(String.fromCharCode(x)) ? String.fromCharCode(x) : "%" + x.toString(16).toUpperCase().padStart(2, "0"))).join("");
-          if (e !== text) rows.push(R("Кодировать", e));
+          if (e !== text) rows.push(R("Закодировать →", e));
         }
         if (encoded) {
           const out = [];
@@ -437,7 +437,7 @@
               if (/^[0-9a-f]{2}$/i.test(h)) { out.push(parseInt(h, 16)); i += 2; } else ok = false;
             } else out.push(...U8.encode(text[i]));
           }
-          if (ok) { const d = fromBytes(Uint8Array.from(out), c.cs); if (sane(d) && d !== text) rows.push(R("Декодировать", d)); }
+          if (ok) { const d = fromBytes(Uint8Array.from(out), c.cs); if (sane(d) && d !== text) rows.push(R("← Раскодировать", d)); }
         }
         return rows;
       },
@@ -449,9 +449,9 @@
         const t = text.trim();
         if (!t || /\s/.test(t)) return rows;
         const e = safe(() => labels(t, (l) => (/[^\x00-\x7F]/.test(l) ? "xn--" + punyEncode(l) : l)));
-        if (e) rows.push(R("Кодировать", e));
+        if (e) rows.push(R("Закодировать →", e));
         const d = safe(() => labels(t, (l) => (/^xn--/i.test(l) ? punyDecode(l.slice(4)) : l)));
-        if (d) rows.push(R("Декодировать", d));
+        if (d) rows.push(R("← Раскодировать", d));
         return rows;
       },
     },
@@ -479,14 +479,14 @@
           const units = ch.length === 2 ? [ch.charCodeAt(0), ch.charCodeAt(1)] : [cp];
           return units.map((u) => "\\u" + u.toString(16).toUpperCase().padStart(4, "0")).join("");
         }).join("");
-        if (e !== text) rows.push(R("Кодировать", e));
+        if (e !== text) rows.push(R("Закодировать →", e));
         if (/\\u\{?[0-9a-f]/i.test(text)) {
           const d = safe(() => text.replace(/\\u\{([0-9a-f]{1,6})\}|\\u([0-9a-f]{4})/gi, (m, a, b) => {
             const cp = parseInt(a || b, 16);
             if (cp > 0x10FFFF) throw new Error("u");
             return String.fromCodePoint(cp);
           }));
-          if (d && d !== text) rows.push(R("Декодировать", d));
+          if (d && d !== text) rows.push(R("← Раскодировать", d));
         }
         return rows;
       },
@@ -496,13 +496,13 @@
       run(text) {
         const rows = [];
         const e = text.replace(/[\\"\n\r\t\b\f\v\u0000-\u001F]/g, (c) => ({ "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t", "\b": "\\b", "\f": "\\f", "\v": "\\v" }[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")));
-        if (e !== text) rows.push(R("Кодировать", e));
+        if (e !== text) rows.push(R("Закодировать →", e));
         if (/\\[nrtbfv0'"\\xu]/.test(text)) {
           const d = safe(() => text.replace(/\\(?:u\{([0-9a-f]{1,6})\}|u([0-9a-f]{4})|x([0-9a-f]{2})|([nrtbfv0'"\\]))/gi, (m, a, b, c2, d2) => {
             if (d2) return { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0", "'": "'", '"': '"', "\\": "\\" }[d2];
             return String.fromCodePoint(parseInt(a || b || c2, 16));
           }));
-          if (d && d !== text) rows.push(R("Декодировать", d));
+          if (d && d !== text) rows.push(R("← Раскодировать", d));
         }
         return rows;
       },
@@ -635,11 +635,11 @@
       c.hidden = !vis;
       if (vis) shown++;
     });
-    info.textContent = input.value ? (shown ? `Подошло схем: ${shown}` : "В этой группе ничего не подошло. Попробуй группу «все».") : "Введи строку, число, дату или цвет, и результаты появятся ниже.";
+    info.textContent = input.value ? (shown ? `Подошло схем: ${shown}` : "В этой группе ничего не подошло. Попробуй группу «все».") : "Введи обычный текст, и увидишь его закодированным во всех форматах. Введи закодированную строку, и увидишь расшифровку.";
   }
 
   // «Найдено»: схема раскодировала ввод или опознала его как число, дату, цвет. Такие карточки идут первыми.
-  const isHit = ({ s, rows }) => rows.some((r) => /^(Декодировать|Это UTF-8|Римское число в)/.test(r.label)) || (["num", "date", "color"].includes(s.cat) && rows.length > 0);
+  const isHit = ({ s, rows }) => rows.some((r) => /^(Раскодировать|Это UTF-8|Римское число в)/.test(r.label)) || (["num", "date", "color"].includes(s.cat) && rows.length > 0);
 
   function render(results) {
     box.replaceChildren();
