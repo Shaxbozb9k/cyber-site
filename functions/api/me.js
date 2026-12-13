@@ -4,5 +4,5 @@ import { getSession, json } from "../_lib/core.js";
 export async function onRequestGet({ request, env }) {
   const s = await getSession(env, request);
   if (!s) return json({ user: null });
-  return json({ user: { email: s.user.email, admin: s.user.admin }, csrf: s.csrf });
+  return json({ user: { email: s.user.email, admin: s.user.admin, mfa: s.user.mfa }, csrf: s.csrf });
 }

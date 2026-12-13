@@ -1,6 +1,6 @@
 // POST /api/login  { email, password }
 import {
-  allow, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, readJson,
+  allow, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
 } from "../_lib/core.js";
 
 export async function onRequestPost({ request, env }) {
@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }) {
   if (!okIp || !okMail) return fail("rate", 429, { "Retry-After": "900" });
 
   const row = await env.DB.prepare(
-    "SELECT id, email, pw_hash, pw_salt, pw_iter, email_verified FROM users WHERE email = ?1"
+    "SELECT id, email, pw_hash, pw_salt, pw_iter, email_verified, totp_enabled FROM users WHERE email = ?1"
   ).bind(email).first();
 
   // Для несуществующей почты хеш всё равно считается: время ответа одинаковое.
@@ -29,8 +29,10 @@ export async function onRequestPost({ request, env }) {
 
   await cleanup(env);
   const s = await createSession(env, request, row.id);
+  const admin = isAdmin(env, row);
+  // Для админа вход по паролю — только первый шаг: до ввода кода из приложения админские запросы закрыты.
   return json(
-    { ok: true, csrf: s.csrf, user: { email: row.email, admin: isAdmin(env, row) } },
+    { ok: true, csrf: s.csrf, user: { email: row.email, admin, mfa: mfaState(admin, { ...row, mfa_ok: 0 }) } },
     200,
     { "Set-Cookie": s.cookie }
   );

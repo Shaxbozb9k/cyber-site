@@ -439,9 +439,44 @@ def build_account():
     form = """        <div id="acc" hidden>
           <p><span data-i18n="au.a.as">Вы вошли как</span> <strong id="acc-email"></strong></p>
           <p class="tool-note" id="acc-role"></p>
+          <p class="tool-note" id="acc-mfa"></p>
+          <p><a class="btn primary" id="acc-mfa-link" href="mfa.html" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
     return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account.html", "Аккаунт")
+
+
+def build_mfa():
+    form = """        <p class="result" id="a-status" role="status"></p>
+
+        <div id="mfa-enroll" hidden>
+          <p data-i18n="au.mfa.intro">Установи приложение-аутентификатор (Google Authenticator, Aegis, Authy, 2FAS и подобные) и добавь в него этот сайт.</p>
+          <p><button class="btn primary" type="button" id="mfa-start" data-i18n="au.mfa.start">Начать настройку</button></p>
+          <div id="mfa-setup" hidden>
+            <p data-i18n="au.mfa.secret">Ключ для приложения (добавь вручную, тип «по времени»):</p>
+            <p><code id="mfa-secret"></code></p>
+            <p><a class="btn" id="mfa-uri" href="#" data-i18n="au.mfa.open">Открыть в приложении</a></p>
+            <form id="mfa-enable-form" class="form" novalidate>
+              <label for="m-code1" data-i18n="au.mfa.code">Код из приложения (6 цифр)</label>
+              <input id="m-code1" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+              <button class="btn primary" type="submit" data-i18n="au.mfa.enable">Включить защиту</button>
+            </form>
+          </div>
+          <div id="mfa-codes-box" hidden>
+            <h2 data-i18n="au.mfa.codes.title">Резервные коды</h2>
+            <p class="result" data-level="warn" data-i18n="au.mfa.codes.warn">Сохрани эти 8 кодов в надёжном месте (менеджер паролей или бумага). Каждый подходит один раз и заменяет код из приложения, если потеряешь телефон. Больше они показаны не будут.</p>
+            <pre class="map" id="mfa-codes"></pre>
+            <p><a class="btn primary" href="account.html" data-i18n="au.mfa.done">Продолжить</a></p>
+          </div>
+        </div>
+
+        <form id="mfa-verify-form" class="form" novalidate hidden>
+          <p data-i18n="au.mfa.verify.intro">Введи 6-значный код из приложения или резервный код.</p>
+          <label for="m-code2" data-i18n="au.mfa.verify.code">Код</label>
+          <input id="m-code2" name="code" type="text" autocomplete="one-time-code" maxlength="32" required>
+          <button class="btn primary" type="submit" data-i18n="au.mfa.verify.btn">Подтвердить</button>
+        </form>"""
+    return form_page("au.mfa", "Двухфакторная защита", "Для администратора пароля мало: нужен ещё код из приложения.", "$ 2fa", form, "mfa.html", "Двухфакторная защита")
 
 
 def build_404():
@@ -468,6 +503,7 @@ def main():
         "signup.html": build_signup(),
         "verify.html": build_verify(),
         "account.html": build_account(),
+        "mfa.html": build_mfa(),
     }
     (ROOT / "blog").mkdir(exist_ok=True)
     for p in posts:
@@ -478,7 +514,7 @@ def main():
     today = date.today().isoformat()
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for n in out:
-        if n in ("404.html", "login.html", "signup.html", "verify.html", "account.html"):
+        if n in ("404.html", "login.html", "signup.html", "verify.html", "account.html", "mfa.html"):
             continue
         loc = SITE_URL + ("" if n == "index.html" else n)
         sm.append(f"  <url><loc>{loc}</loc><lastmod>{today}</lastmod></url>")

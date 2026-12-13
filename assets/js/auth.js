@@ -41,10 +41,12 @@
     showRole();
   });
 
-  const errKey = (r) => {
+  // Ищет перевод ошибки сначала с префиксом страницы (например "au.e.mfa."), затем общий "au.e.".
+  const errKey = (r, prefix = "au.e.") => {
     if (r.net) return "au.e.net";
-    const k = "au.e." + (r.data && r.data.error);
-    return window.CZ.has(k) ? k : "au.e.generic";
+    const e = r.data && r.data.error;
+    for (const k of [prefix + e, "au.e." + e]) if (window.CZ.has(k)) return k;
+    return "au.e.generic";
   };
 
   const validEmail = (v) => v.length >= 5 && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
@@ -88,7 +90,9 @@
       btn.disabled = false;
       if (r.data && r.data.ok) {
         form.elements.password.value = "";
-        location.href = "account.html";
+        // Админу после пароля нужен второй шаг (настройка или ввод кода), остальным — сразу аккаунт.
+        const m = r.data.user && r.data.user.mfa;
+        location.href = m === "enroll" || m === "required" ? "mfa.html" : "account.html";
         return;
       }
       setStatus(errKey(r), "bad");
@@ -150,7 +154,78 @@
   // ---------- аккаунт ----------
   function showRole() {
     const el = $("acc-role");
-    if (el && me) el.textContent = t(me.admin ? "au.a.admin" : "au.a.user");
+    if (!el || !me) return;
+    el.textContent = t(me.admin ? "au.a.admin" : "au.a.user");
+    if (me.admin && $("acc-mfa")) {
+      const k = me.mfa === "ok" ? "au.a.mfa.ok" : me.mfa === "required" ? "au.a.mfa.need" : "au.a.mfa.enroll";
+      $("acc-mfa").textContent = t(k);
+      $("acc-mfa-link").hidden = me.mfa === "ok";
+    }
+  }
+
+  // ---------- второй шаг для администратора ----------
+  function initMfa() {
+    if (!$("mfa-enroll")) return;
+    if (!me) return location.replace("login.html");
+    if (!me.admin || me.mfa === "ok" || me.mfa === "none") return location.replace("account.html");
+
+    if (me.mfa === "required") {
+      const form = $("mfa-verify-form");
+      form.hidden = false;
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = form.elements.code.value.trim();
+        if (!code) return setStatus("au.e.mfa.invalid", "bad");
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        setStatus("au.s.wait", "warn");
+        const r = await api("mfa/verify", { code });
+        btn.disabled = false;
+        if (r.data && r.data.ok) { location.href = "account.html"; return; }
+        form.elements.code.value = "";
+        setStatus(errKey(r, "au.e.mfa."), "bad");
+      });
+      return;
+    }
+
+    // me.mfa === "enroll": настройка
+    $("mfa-enroll").hidden = false;
+    $("mfa-start").addEventListener("click", async () => {
+      $("mfa-start").disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("mfa/setup", {});
+      if (!(r.data && r.data.ok)) {
+        $("mfa-start").disabled = false;
+        return setStatus(errKey(r, "au.e.mfa."), "bad");
+      }
+      setStatus("", "");
+      $("mfa-secret").textContent = r.data.secret;
+      // Ссылка только вида otpauth://, чтобы ответ сервера не мог подставить другую схему.
+      if (String(r.data.uri).startsWith("otpauth://")) $("mfa-uri").href = r.data.uri;
+      else $("mfa-uri").hidden = true;
+      $("mfa-start").hidden = true;
+      $("mfa-setup").hidden = false;
+    });
+    const form = $("mfa-enable-form");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = form.elements.code.value.trim();
+      if (!/^\d{6}$/.test(code)) return setStatus("au.e.mfa.invalid", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("mfa/enable", { code });
+      btn.disabled = false;
+      if (r.data && r.data.ok) {
+        setStatus("", "");
+        $("mfa-setup").hidden = true;
+        $("mfa-codes").textContent = r.data.recovery.join("\n");
+        $("mfa-codes-box").hidden = false;
+        return;
+      }
+      form.elements.code.value = "";
+      setStatus(errKey(r, "au.e.mfa."), "bad");
+    });
   }
   function initAccount() {
     if (!$("acc")) return;
@@ -170,7 +245,7 @@
     initSignup();
     initVerify();
     const r = await loadMe();
-    if ($("acc") && r.net) setStatus("au.e.net", "bad");
-    else initAccount();
+    if (($("acc") || $("mfa-enroll")) && r.net) setStatus("au.e.net", "bad");
+    else { initAccount(); initMfa(); }
   });
 })();

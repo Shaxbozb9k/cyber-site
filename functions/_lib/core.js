@@ -142,17 +142,106 @@ export async function getSession(env, request) {
   if (!token || token.length > 100) return null;
   const hash = await sha256hex(token);
   const row = await env.DB.prepare(
-    `SELECT s.token_hash, s.csrf, u.id, u.email, u.email_verified
+    `SELECT s.token_hash, s.csrf, s.mfa_ok, u.id, u.email, u.email_verified, u.totp_enabled
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?1 AND s.expires_at > ?2`
   ).bind(hash, now()).first();
   if (!row) return null;
+  const admin = isAdmin(env, row);
   return {
     tokenHash: row.token_hash,
     csrf: row.csrf,
-    user: { id: row.id, email: row.email, verified: row.email_verified === 1, admin: isAdmin(env, row) },
+    user: { id: row.id, email: row.email, verified: row.email_verified === 1, admin, mfa: mfaState(admin, row) },
   };
 }
+
+// Состояние второго шага. У обычных посетителей его нет ("none").
+// Админ: "enroll" — 2FA ещё не настроена, "required" — надо ввести код, "ok" — код введён в этой сессии.
+export function mfaState(admin, row) {
+  if (!admin) return "none";
+  if (row.totp_enabled !== 1) return "enroll";
+  return row.mfa_ok === 1 ? "ok" : "required";
+}
+
+// Для админских запросов: нужна сессия, роль админа и пройденный второй шаг.
+// Изменяющие запросы дополнительно проверяют токен X-CSRF. Возвращает {s} или {res} с готовым отказом.
+export async function requireAdmin(env, request, { needMfa = true } = {}) {
+  const s = await getSession(env, request);
+  if (!s) return { res: fail("auth", 401) };
+  if (!s.user.admin) return { res: fail("forbidden", 403) };
+  if (needMfa && s.user.mfa !== "ok") return { res: fail("mfa", 403) };
+  if (request.method !== "GET" && request.headers.get("X-CSRF") !== s.csrf) return { res: fail("bad_csrf", 403) };
+  return { s };
+}
+
+// ---------- TOTP (RFC 6238): коды из приложения-аутентификатора ----------
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+export function base32(bytes) {
+  let bits = 0, val = 0, out = "";
+  for (const b of bytes) {
+    val = (val << 8) | b;
+    bits += 8;
+    while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+    val &= (1 << bits) - 1;
+  }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+
+export async function hotp(secret, counter) {
+  const buf = new ArrayBuffer(8);
+  new DataView(buf).setBigUint64(0, BigInt(counter));
+  const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, buf));
+  const o = mac[19] & 15;
+  const n = ((mac[o] & 0x7f) << 24) | (mac[o + 1] << 16) | (mac[o + 2] << 8) | mac[o + 3];
+  return String(n % 1000000).padStart(6, "0");
+}
+
+// Проверяет шесть цифр с запасом ±1 шаг на разницу часов. Возвращает номер принятого шага или null.
+// Шаги не больше lastStep отклоняются: один и тот же код не сработает дважды.
+export async function checkTotp(secret, code, lastStep) {
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
+  const step = Math.floor(Date.now() / 30000);
+  let hit = null;
+  for (const d of [-1, 0, 1]) {
+    const s = step + d;
+    const expected = await hotp(secret, s);
+    if (safeEqual(enc.encode(expected), enc.encode(code)) && s > lastStep) hit = s;
+  }
+  return hit;
+}
+
+// ---------- шифрование секрета TOTP в базе ----------
+export const mfaConfigured = (env) => {
+  try { return !!env.TOTP_KEY && unb64(env.TOTP_KEY).length === 32; } catch { return false; }
+};
+const aesKey = (env) => crypto.subtle.importKey("raw", unb64(env.TOTP_KEY), "AES-GCM", false, ["encrypt", "decrypt"]);
+
+export async function sealSecret(env, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(env), bytes));
+  return b64(iv) + "." + b64(ct);
+}
+
+export async function openSecret(env, sealed) {
+  const [iv, ct] = sealed.split(".");
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await aesKey(env), unb64(ct)));
+}
+
+// Резервные коды вида xxxxx-xxxxx (без похожих символов). В базе только SHA-256.
+export function newRecoveryCode() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const pick = () => {
+    for (;;) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) return alphabet[b % 31]; }
+  };
+  const part = () => Array.from({ length: 5 }, pick).join("");
+  return `${part()}-${part()}`;
+}
+export const normalizeRecovery = (s) => String(s).trim().toLowerCase();
+// Хеш с «перцем» из секрета TOTP_KEY: одной утечки базы не хватит, чтобы подобрать коды.
+export const recoveryHash = (env, code) => sha256hex(`${env.TOTP_KEY}:recovery:${normalizeRecovery(code)}`);
 
 // Админ — только подтверждённая почта, совпадающая с секретом ADMIN_EMAIL. Роль нигде не хранится.
 export function isAdmin(env, row) {
