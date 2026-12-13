@@ -383,10 +383,48 @@ body.page-term { background: #000; color: var(--phos); }
 .tm .signs > div { display: grid; grid-template-columns: minmax(8rem, 16rem) 1fr; gap: 0 .75rem; padding: .2rem 0; border-bottom: 1px dashed #0f2a13; }
 .tm .facts dt { margin: 0; color: var(--neon); font: 600 .8rem/1.5 var(--mono); }
 .tm .facts dd { margin: 0; color: #A8E6B4; font-size: .8rem; line-height: 1.5; max-width: none; }
+/* компактный режим: плотный список, тонкие линии вместо промежутков */
+.tm { padding: .75rem 0 1.5rem; }
+.tm .tm-h1 { margin: 0 0 .15rem; font-size: 1rem; }
+.tm .tm-lead, .tm .tm-note { margin: 0 0 .5rem; font-size: .78rem; line-height: 1.35; }
+.tm .tm-in { margin-bottom: .35rem; }
+.tm .ps1 { padding-top: .3rem; }
+.tm textarea, .tm input[type="number"], .tm select { padding: .2rem .45rem; font-size: .82rem; line-height: 1.35; }
+.tm .tm-opts { gap: .25rem .4rem; margin-bottom: .3rem; }
+.tm .tm-k { min-width: 5rem; font-size: .74rem; }
+.tm .chip { padding: 0 .45rem; font-size: .74rem; line-height: 1.5; }
+.tm .btn, .tm .btn.small { padding: 0 .5rem; font-size: .72rem; line-height: 1.5; }
+.tm .result { margin: .1rem 0 .3rem; font-size: .74rem; min-height: 0; }
+.tm .dc-card { margin: 0; border-top: 1px solid #14401b; padding: .2rem 0 .25rem; }
+.tm .dc-card h3 { margin: 0; font-size: .8rem; line-height: 1.4; }
+.tm .dc-card h3::after { display: none; }
+.tm .dc-row { padding: 0; border-bottom: 0; gap: 0 .6rem; grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) auto auto; }
+.tm .dc-label { font-size: .74rem; line-height: 1.4; }
+.tm .dc-val { font-size: .8rem; line-height: 1.4; max-height: 6rem; }
+.tm .dc-swatch { width: .9rem; height: .9rem; }
+.tm .tm-h2 { margin: 1rem 0 .25rem; font-size: .85rem; }
+.tm .signs > div { padding: 0; border-bottom: 1px solid #0f2a13; }
+.tm .facts dt, .tm .facts dd { font-size: .76rem; line-height: 1.35; }
+.tm .dc-filters { margin: 0 0 .2rem; }
+/* ещё плотнее: название схемы слева, строки результатов справа */
+.tm textarea, .tm input[type="number"], .tm select, .tm label { margin: 0; min-height: 0; }
+.tm textarea { height: 3.4rem; resize: vertical; }
+.tm .btn, .tm .btn.small { min-height: 0; height: auto; margin: 0; }
+.tm .tm-opts { margin-bottom: .2rem; }
+.tm .dc-card { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: 0 .75rem; align-items: start; padding: .1rem 0; }
+.tm .dc-card h3 { display: block; padding-top: .05rem; }
+.tm .dc-card h3 .tag { margin-right: .4rem; }
+.tm .dc-card .dc-row { grid-column: 2; grid-template-columns: minmax(6rem, 11rem) minmax(0, 1fr) auto auto; }
+.tm .dc-card .dc-row .dc-label { padding-top: .05rem; }
 @media (max-width: 700px) {
-  .tm .dc-row, .tm .signs > div { grid-template-columns: 1fr; }
+  .tm .dc-row, .tm .signs > div, .tm .dc-card, .tm .dc-card .dc-row { grid-template-columns: 1fr; }
+  .tm .dc-card .dc-row { grid-column: 1; }
   .tm .dc-label, .tm .dc-val, .tm .dc-top .btn, .tm .dc-swatch { grid-column: auto; grid-row: auto; }
-  .tm .dc-top .btn { justify-self: start; }
+  .tm .dc-card .dc-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .tm .dc-label { grid-column: 1; grid-row: 1; }
+  .tm .dc-swatch { grid-column: 2; grid-row: 1; }
+  .tm .dc-top .btn { grid-column: 3; grid-row: 1; justify-self: end; }
+  .tm .dc-val { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* ===== Адаптив ===== */
