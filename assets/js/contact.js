@@ -68,9 +68,4 @@
       if (button) button.disabled = false;
     }
   });
-
-  // Сообщение статуса переводится вместе с языком страницы.
-  document.addEventListener("langchange", () => {
-    if (status.dataset.key) status.textContent = t(status.dataset.key);
-  });
 })();

@@ -1,4 +1,4 @@
-// Общий скрипт сайта: переключатель языка RU/UZ, мобильное меню, фильтр блога.
+// Общий скрипт сайта: мобильное меню, фильтр блога.
 // Каждый элемент с data-i18n="ключ" получает текст из словаря ниже.
 // Русский — язык по умолчанию (он же записан прямо в HTML).
 // Другие скрипты берут переводы через window.CZ.t(ключ, {подстановки}).
@@ -15,7 +15,7 @@ const I18N = {
     "footer.note": "Тестирую только с разрешения.",
 
     "home.title": "Безопасность без лишней магии",
-    "home.lead": "Учебные материалы, разборы задач и практические инструменты по кибербезопасности — на русском и узбекском.",
+    "home.lead": "Учебные материалы, разборы задач и практические инструменты по кибербезопасности.",
     "home.cta.tools": "Открыть инструменты",
     "home.cta.blog": "Читать блог",
     "home.areas": "Что здесь есть",
@@ -227,272 +227,14 @@ const I18N = {
     "au.admin.lead": "Контент, сообщения, пользователи и журнал.",
   },
 
-  uz: {
-    "skip": "Asosiy qismga o‘tish",
-    "menu": "menyu",
-    "nav.home": "bosh sahifa",
-    "nav.blog": "blog",
-    "nav.tools": "vositalar",
-    "nav.news": "maslahatlar",
-    "nav.portfolio": "portfolio",
-    "footer.note": "Faqat ruxsat bilan sinovdan o‘tkazaman.",
-
-    "home.title": "Ortiqcha sehrsiz xavfsizlik",
-    "home.lead": "Kiberxavfsizlik bo‘yicha o‘quv materiallari, masalalar tahlili va amaliy vositalar — rus va o‘zbek tillarida.",
-    "home.cta.tools": "Vositalarni ochish",
-    "home.cta.blog": "Blogni o‘qish",
-    "home.areas": "Bu yerda nimalar bor",
-    "home.a1.t": "Blog va tahlillar",
-    "home.a1.d": "Zaifliklar haqida maqolalar va TryHackMe hamda Hack The Box masalalarining bosqichma-bosqich tahlili.",
-    "home.a2.t": "Vositalar",
-    "home.a2.d": "Parol mustahkamligini tekshirish, parol generatori, xesh hisoblash va havolani fishingga tekshirish — to‘g‘ridan-to‘g‘ri brauzerda.",
-    "home.a3.t": "Maslahatlar",
-    "home.a3.d": "Oddiy foydalanuvchilar uchun qisqa xavfsizlik qoidalari: parollar, pochta, telefon.",
-    "home.go": "o‘tish",
-    "home.latest": "So‘nggi materiallar",
-
-    "tag.article": "maqola",
-    "tag.writeup": "tahlil",
-    "blog.title": "Blog va tahlillar",
-    "blog.lead": "Zaifliklar haqida maqolalar va TryHackMe hamda Hack The Box masalalarining tahlili.",
-    "blog.f.all": "hammasi",
-    "blog.f.article": "maqolalar",
-    "blog.f.writeup": "tahlillar",
-    "back.blog": "← barcha maqolalar",
-    "article.ruonly": "Maqola hozircha faqat rus tilida. O‘zbekcha tarjima keyinroq qo‘shiladi.",
-
-    "tools.title": "Vositalar",
-    "tools.lead": "JavaScript’dagi mini-ilovalar. Hammasi brauzeringizda hisoblanadi — ma’lumotlar hech qayerga yuborilmaydi.",
-
-    "t1.title": "Parolni tekshirish",
-    "t1.note": "Parol mustahkamligini baholash uchun kiriting. Haqiqiy parolni emas, unga o‘xshashini tekshirgan ma’qul.",
-    "t1.label": "Parol",
-    "t1.show": "parolni ko‘rsatish",
-    "p.level0": "juda zaif",
-    "p.level1": "zaif",
-    "p.level2": "o‘rtacha",
-    "p.level3": "yaxshi",
-    "p.level4": "kuchli",
-    "p.result": "Mustahkamlik: {level}, taxminan {bits} bit",
-    "p.tip.short": "Parolni uzunroq qiling: kamida 14 belgi.",
-    "p.tip.mix": "Kichik va bosh harflar, raqam yoki belgilar qo‘shing.",
-    "p.tip.common": "Bu eng mashhur parollardan biri: uni darhol topishadi.",
-    "p.tip.repeat": "Takrorlanuvchi belgilar juda ko‘p.",
-    "p.tip.seq": "Oddiy ketma-ketlik bor (abc, 123, qwerty).",
-    "p.tip.pattern": "Oxirida raqamlar bo‘lgan so‘z — avval sinab ko‘riladigan shablon.",
-    "p.tip.phrase": "5–6 ta tasodifiy so‘zdan iborat parol iborasini sinab ko‘ring.",
-    "p.tip.ok": "Yaxshi parol. Uni bir nechta saytda ishlatmang.",
-
-    "t2.title": "Parol generatori",
-    "t2.note": "Brauzerning himoyalangan generatoridan olingan tasodifiy parollar.",
-    "t2.len": "Uzunlik",
-    "t2.lower": "kichik harflar",
-    "t2.upper": "bosh harflar",
-    "t2.digits": "raqamlar",
-    "t2.symbols": "belgilar",
-    "t2.copy": "Nusxalash",
-    "t2.gen": "Yaratish",
-    "g.copied": "Nusxalandi",
-    "g.copyfail": "Nusxalab bo‘lmadi. Parolni belgilab, qo‘lda nusxalang.",
-    "g.nochar": "Kamida bitta belgi turini tanlang.",
-
-    "t3.title": "Xesh: SHA-256 va MD5",
-    "t3.note": "Xesh siz kiritgan matndan hisoblanadi. MD5 himoya uchun ishonchsiz, uni faqat fayllarni solishtirish uchun ishlating.",
-    "t3.label": "Matn",
-    "h.nosub": "SHA-256 faqat https yoki localhost’da ishlaydi.",
-
-    "t4.title": "Havolani fishingga tekshirish",
-    "t4.note": "Havola ochilmaydi va hech qayerga yuborilmaydi: faqat uning manzili tahlil qilinadi.",
-    "t4.label": "Havola",
-    "t4.btn": "Tekshirish",
-    "t4.disclaimer": "Bu manzil belgilariga qarab qo‘pol baho, kafolat emas. Shubhangiz bo‘lsa, havolani ochmang.",
-    "ph.empty": "Havolani kiriting.",
-    "ph.invalid": "Havolaga o‘xshamaydi.",
-    "ph.ok": "Manzilda fishingning aniq belgilari topilmadi.",
-    "ph.warn": "Shubhali belgilar bor.",
-    "ph.bad": "Xavf yuqori: bu havolani ochmang.",
-    "ph.r.http": "Shifrlash yo‘q: manzil https emas, http bilan boshlanadi.",
-    "ph.r.ip": "Sayt nomi o‘rniga IP-manzil ko‘rsatilgan.",
-    "ph.r.at": "Manzilda «@» bor: undan oldingi qismni brauzer e’tiborsiz qoldiradi, haqiqiy sayt keyin ko‘rsatilgan.",
-    "ph.r.puny": "Domenda xn-- bor (boshqa alifbolarning o‘xshash harflari): mashhur saytlar shunday qalbakilashtiriladi.",
-    "ph.r.subs": "Subdomenlar juda ko‘p.",
-    "ph.r.hyph": "Domenda defislar ko‘p.",
-    "ph.r.long": "Manzil juda uzun.",
-    "ph.r.short": "Qisqartirilgan havola: haqiqiy manzil yashirilgan.",
-    "ph.r.tld": "Bu domen zonasi ko‘pincha ommaviy xabarlar va aldov uchun ishlatiladi.",
-    "ph.r.brand": "«{brand}» ga taqlid qilishga o‘xshaydi: haqiqiy sayt boshqa domenda.",
-    "ph.r.port": "Nostandart port.",
-    "ph.r.pct": "Kodlangan belgilar (%xx) ko‘p: haqiqiy manzil shunday yashiriladi.",
-    "ph.r.kw": "Manzilda login, verify, secure kabi so‘zlar bor: soxta kirish sahifalari shunday ko‘rinadi.",
-
-    "news.title": "Yangiliklar va maslahatlar",
-    "news.lead": "IT sohasida ishlamaydiganlar uchun oddiy xavfsizlik qoidalari.",
-    "news.later": "Yangiliklar lentasi keyinroq paydo bo‘ladi: bu yerda so‘nggi sizib chiqishlar va zaifliklar tahlili bo‘ladi.",
-    "n1.t": "Parol menejeri",
-    "n1.d": "U noyob va uzun parollarni yaratadi va saqlaydi. Faqat bitta asosiy parolni eslab qolish kifoya.",
-    "n2.t": "Ikki bosqichli himoya",
-    "n2.d": "Uni pochta, bank va messenjerlarda yoqing. SMS’dan ko‘ra autentifikator ilovasi yaxshiroq.",
-    "n3.t": "Yangilanishlar",
-    "n3.d": "Tizim va ilovalarni yangilab turing: ko‘pchilik buzishlar allaqachon ma’lum bo‘lgan teshiklardan foydalanadi.",
-    "n4.t": "Kodlarni hech kimga aytmang",
-    "n4.d": "SMS’dagi kod faqat sizga kerak. Bank va qo‘llab-quvvatlash xizmati uni so‘ramaydi.",
-    "n5.t": "Zaxira nusxalar",
-    "n5.d": "Muhim fayllar nusxasini kompyuterdan alohida saqlang. Bu shifrlovchi viruslardan asraydi.",
-    "n6.t": "Ommaviy Wi-Fi",
-    "n6.d": "Kafe va aeroportlarda zarurat bo‘lmasa bank va pochtaga kirmang. VPN yoqing yoki mobil internetdan foydalaning.",
-
-    "pf.title": "Portfolio va kontaktlar",
-    "pf.lead": "Bu saytni kim yaratmoqda, nima ustida ishlayapti va qanday bog‘lanish mumkin.",
-    "pf.about": "Men haqimda",
-    "pf.skills": "Ko‘nikmalar",
-    "pf.projects": "Loyihalar",
-    "pf.contact": "Men bilan bog‘lanish",
-    "cf.name": "Ism",
-    "cf.email": "Javob uchun pochta",
-    "cf.msg": "Xabar",
-    "cf.send": "Yuborish",
-    "cf.note": "Xabar saytda saqlanadi, egasi uni admin-panelda o‘qiydi.",
-    "cf.bad.name": "Ismni kiriting (80 belgigacha).",
-    "cf.bad.email": "Pochta manzilini tekshiring.",
-    "cf.bad.msg": "Xabar yozing (10 dan 2000 belgigacha).",
-    "cf.fast": "Juda tez. Bir necha soniya kutib, yana bosing.",
-    "cf.noto": "Qabul qiluvchi manzili sayt egasi tomonidan hali sozlanmagan.",
-    "cf.ok": "Xabar yuborildi. Rahmat!",
-    "cf.rate": "Xabarlar juda ko‘p. Keyinroq urinib ko‘ring.",
-    "cf.err": "Yuborib bo‘lmadi. Yana urinib ko‘ring.",
-
-    "auth.login": "Kirish",
-    "auth.signup": "Ro‘yxatdan o‘tish",
-    "auth.account": "Akkaunt",
-    "auth.logout": "Chiqish",
-    "au.login.title": "Kirish",
-    "au.login.lead": "Akkauntingizga kiring.",
-    "au.signup.title": "Ro‘yxatdan o‘tish",
-    "au.signup.lead": "Tasdiqlash havolasini pochtangizga yuboramiz.",
-    "au.verify.title": "Pochtani tasdiqlash",
-    "au.verify.lead": "Bir soniya.",
-    "au.account.title": "Akkaunt",
-    "au.account.lead": "Saytdagi profilingiz.",
-    "au.email": "Pochta",
-    "au.password": "Parol",
-    "au.pw.hint": "Kamida 12 belgi. Bir necha so‘zdan iborat parol-ibora yaxshiroq.",
-    "au.btn.login": "Kirish",
-    "au.btn.signup": "Akkaunt yaratish",
-    "au.noacc": "Akkauntingiz yo‘qmi?",
-    "au.has": "Akkauntingiz bormi?",
-    "au.resend": "Xatni yana yuborish",
-    "au.s.sent": "{email} manziliga xat yubordik. Pochtani tasdiqlash uchun undagi havolani oching. Havola 24 soat amal qiladi.",
-    "au.s.resent": "Agar bunday akkaunt tasdiqlashni kutayotgan bo‘lsa, xat qayta yuborildi.",
-    "au.s.wait": "Kuting…",
-    "au.e.invalid": "Pochta yoki parol noto‘g‘ri.",
-    "au.e.unverified": "Pochta tasdiqlanmagan. Xatdagi havolani oching yoki xatni yana yuboring.",
-    "au.e.rate": "Urinishlar juda ko‘p. Biroz kutib, keyinroq urinib ko‘ring.",
-    "au.e.bad_email": "Pochta manzilini tekshiring.",
-    "au.e.pw_short": "Parol 12 belgidan qisqa.",
-    "au.e.pw_long": "Parol 128 belgidan uzun.",
-    "au.e.pw_email": "Parol pochta manziliga o‘xshamasligi kerak.",
-    "au.e.mail_unavailable": "Xat yuborish hozir mavjud emas, ro‘yxatdan o‘tish vaqtincha yopiq.",
-    "au.e.net": "Kirish serveriga ulanib bo‘lmadi. Kirish faqat ishga tushirilgan saytda ishlaydi, ochilgan faylda emas.",
-    "au.e.generic": "Nimadir xato ketdi. Yana urinib ko‘ring.",
-    "au.forgot.link": "Parolni unutdingizmi?",
-    "au.forgot.title": "Parolni tiklash",
-    "au.forgot.lead": "Pochtangizga yangi parol o‘rnatish uchun havola yuboramiz.",
-    "au.forgot.btn": "Havolani yuborish",
-    "au.forgot.sent": "Agar bunday akkaunt mavjud va pochta tasdiqlangan bo‘lsa, havolali xat yuborildi. Havola 1 soat amal qiladi.",
-    "au.reset.title": "Yangi parol",
-    "au.reset.lead": "Akkaunt uchun yangi parol o‘ylab toping.",
-    "au.reset.new": "Yangi parol",
-    "au.reset.btn": "Parolni saqlash",
-    "au.reset.ok": "Parol o‘zgartirildi, avvalgi barcha kirishlar yopildi. Endi kirishingiz mumkin.",
-    "au.reset.bad": "Havola yaroqsiz yoki eskirgan. Kirish sahifasida yangisini so‘rang.",
-    "au.chg.title": "Parolni o‘zgartirish",
-    "au.chg.cur": "Joriy parol",
-    "au.chg.note": "O‘zgartirgandan keyin boshqa barcha kirishlar yopiladi, pochtangizga xabar keladi.",
-    "au.chg.btn": "Parolni o‘zgartirish",
-    "au.chg.ok": "Parol o‘zgartirildi. Boshqa kirishlar yopildi, pochtaga xabar yuborildi.",
-    "au.e.invalid_current": "Joriy parol noto‘g‘ri.",
-    "au.e.pw_same": "Yangi parol joriy parol bilan bir xil.",
-    "au.e.invalid_token": "Havola yaroqsiz yoki eskirgan. Kirish sahifasida yangisini so‘rang.",
-    "au.v.wait": "Havola tekshirilmoqda…",
-    "au.v.ok": "Pochta tasdiqlandi. Endi kirishingiz mumkin.",
-    "au.v.bad": "Havola yaroqsiz yoki eskirgan. Kirish sahifasida xatni qayta so‘rang.",
-    "au.v.go": "Kirishga o‘tish",
-    "au.a.as": "Siz quyidagi sifatida kirdingiz:",
-    "au.a.admin": "Rol: administrator.",
-    "au.a.user": "Rol: tashrif buyuruvchi.",
-
-    "au.mfa.title": "Ikki bosqichli himoya",
-    "au.mfa.lead": "Administrator uchun paroldan tashqari ilovadagi kod ham kerak.",
-    "au.mfa.intro": "Autentifikator ilovasini o‘rnating (Google Authenticator, Aegis, Authy, 2FAS va shunga o‘xshash) va unga shu saytni qo‘shing.",
-    "au.mfa.start": "Sozlashni boshlash",
-    "au.mfa.secret": "Ilova uchun kalit (qo‘lda qo‘shing, «vaqt bo‘yicha» turi):",
-    "au.mfa.open": "Ilovada ochish",
-    "au.mfa.code": "Ilovadagi kod (6 raqam)",
-    "au.mfa.enable": "Himoyani yoqish",
-    "au.mfa.codes.title": "Zaxira kodlar",
-    "au.mfa.codes.warn": "Bu 8 ta kodni ishonchli joyda saqlang (parol menejeri yoki qog‘oz). Har biri bir marta ishlaydi va telefon yo‘qolsa ilovadagi kodni almashtiradi. Ular boshqa ko‘rsatilmaydi.",
-    "au.mfa.done": "Davom etish",
-    "au.mfa.verify.intro": "Ilovadagi 6 xonali kodni yoki zaxira kodni kiriting.",
-    "au.mfa.verify.code": "Kod",
-    "au.mfa.verify.btn": "Tasdiqlash",
-    "au.e.mfa.invalid": "Kod noto‘g‘ri yoki allaqachon ishlatilgan. Ilovadagi keyingi kodni kuting.",
-    "au.e.mfa.mfa_unavailable": "Ikki bosqichli himoya serverda sozlanmagan (TOTP_KEY siri yo‘q).",
-    "au.e.mfa.already_enabled": "Himoya allaqachon yoqilgan.",
-    "au.e.mfa.no_setup": "Avval sozlashni boshlang.",
-    "au.a.mfa.ok": "Ikki bosqichli himoya yoqilgan, ikkinchi bosqich o‘tilgan.",
-    "au.a.mfa.need": "Admin-panelga kirish uchun ikkinchi bosqich kerak.",
-    "au.a.mfa.enroll": "Ikki bosqichli himoya hali sozlanmagan.",
-    "au.a.mfa.go": "Ikkinchi bosqichni o‘tish",
-
-    "e404.lead": "Bunday sahifa yo‘q. Havola eskirgan bo‘lishi mumkin.",
-    "e404.home": "Bosh sahifaga",
-    "au.admin.title": "Admin-panel",
-    "au.admin.lead": "Kontent, xabarlar, foydalanuvchilar va jurnal.",
-  },
 };
 
-const LANG_KEY = "site-lang";
-let currentLang = "ru";
-
 // Перевод по ключу с подстановками {имя}. Если ключа нет — возвращает сам ключ.
+// Сайт только на русском: словарь нужен для сообщений, которые страницы показывают из скриптов.
 function t(key, vars) {
-  const dict = I18N[currentLang] || I18N.ru;
-  let s = dict[key] ?? I18N.ru[key] ?? key;
+  let s = I18N.ru[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;
-}
-
-// Тексты из базы с узбекским вариантом: <h3 data-uz="...">русский текст</h3>.
-// Русский запоминается при первом проходе, чтобы можно было вернуться.
-function applyUz(root = document) {
-  root.querySelectorAll("[data-uz]").forEach((el) => {
-    if (el.dataset.ru === undefined) el.dataset.ru = el.textContent;
-    el.textContent = currentLang === "uz" && el.dataset.uz ? el.dataset.uz : el.dataset.ru;
-  });
-}
-
-function applyLang(lang) {
-  currentLang = I18N[lang] ? lang : "ru";
-  document.documentElement.lang = currentLang;
-  applyUz();
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const text = I18N[currentLang][el.dataset.i18n];
-    if (text !== undefined) el.textContent = text;
-  });
-  document.querySelectorAll(".lang button").forEach((b) => {
-    b.setAttribute("aria-pressed", String(b.dataset.lang === currentLang));
-  });
-  try { localStorage.setItem(LANG_KEY, currentLang); } catch (_) { /* приватный режим */ }
-  document.dispatchEvent(new CustomEvent("langchange", { detail: currentLang }));
-}
-
-function initLang() {
-  let saved = "ru";
-  try { saved = localStorage.getItem(LANG_KEY) || "ru"; } catch (_) {}
-  document.querySelectorAll(".lang button").forEach((b) => {
-    b.addEventListener("click", () => applyLang(b.dataset.lang));
-  });
-  applyLang(saved);
 }
 
 function initMenu() {
@@ -526,10 +268,9 @@ function initFilter() {
   });
 }
 
-window.CZ = { t, has: (key) => key in I18N.ru, applyUz };
+window.CZ = { t, has: (key) => key in I18N.ru };
 
 document.addEventListener("DOMContentLoaded", () => {
-  initLang();
   initMenu();
   initFilter();
   const y = document.getElementById("year");

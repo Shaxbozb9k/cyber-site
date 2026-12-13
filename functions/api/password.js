@@ -38,7 +38,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1 AND purpose = 'reset'").bind(row.id),
   ]);
   await audit(env, request, "password.changed", row.email);
-  const job = sendPasswordChangedMail(env, row.email, body.lang === "uz" ? "uz" : "ru");
+  const job = sendPasswordChangedMail(env, row.email, "ru");
   if (typeof waitUntil === "function") waitUntil(job);
   else await job;
   return json({ ok: true });

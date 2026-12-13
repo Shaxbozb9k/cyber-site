@@ -21,7 +21,6 @@ const str = (v, min, max) => {
   const s = v.replace(CONTROL, "").trim();
   return s.length >= min && s.length <= max ? s : null;
 };
-const optStr = (v, max) => (v === null || v === undefined || v === "" ? { ok: true, v: null } : str(v, 1, max) === null ? { ok: false } : { ok: true, v: str(v, 1, max) });
 const flag = (v) => (v === true || v === 1 || v === "1" ? 1 : 0);
 const int = (v, d = 0) => (Number.isInteger(v) && Math.abs(v) < 1e6 ? v : d);
 const realDate = (s) => DATE.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().startsWith(s);
@@ -40,26 +39,23 @@ function vPost(b) {
 function vTip(b) {
   const title = str(b.title, 1, 120); if (!title) return { error: "bad_title" };
   const body = str(b.body, 1, 500); if (!body) return { error: "bad_body" };
-  const tu = optStr(b.title_uz, 120), bu = optStr(b.body_uz, 500);
-  if (!tu.ok || !bu.ok) return { error: "bad_uz" };
-  return { vals: { title, body, title_uz: tu.v, body_uz: bu.v, sort: int(b.sort), published: flag(b.published) } };
+  return { vals: { title, body, sort: int(b.sort), published: flag(b.published) } };
 }
 function vPage(b) {
   const slug = typeof b.slug === "string" ? b.slug.trim() : "";
   if (!SLUG.test(slug)) return { error: "bad_slug" };
   const title = str(b.title, 1, 120); if (!title) return { error: "bad_title" };
-  const tu = optStr(b.title_uz, 120); if (!tu.ok) return { error: "bad_uz" };
   const body = typeof b.body === "string" && b.body.trim().length >= 1 && b.body.length <= 100000 ? b.body.replace(CONTROL, "") : null;
   if (!body) return { error: "bad_body" };
-  return { vals: { slug, title, title_uz: tu.v, body, in_menu: flag(b.in_menu), sort: int(b.sort), published: flag(b.published) } };
+  return { vals: { slug, title, body, in_menu: flag(b.in_menu), sort: int(b.sort), published: flag(b.published) } };
 }
 
 const RES = {
   posts: { cols: ["slug", "title", "tag", "summary", "body", "post_date", "published"], v: vPost,
     list: "id, slug, title, tag, post_date, published, updated_at", order: "post_date DESC, id DESC" },
-  tips: { cols: ["title", "body", "title_uz", "body_uz", "sort", "published"], v: vTip,
+  tips: { cols: ["title", "body", "sort", "published"], v: vTip,
     list: "id, title, sort, published, updated_at", order: "sort, id" },
-  pages: { cols: ["slug", "title", "title_uz", "body", "in_menu", "sort", "published"], v: vPage,
+  pages: { cols: ["slug", "title", "body", "in_menu", "sort", "published"], v: vPage,
     list: "id, slug, title, in_menu, sort, published, updated_at", order: "sort, id" },
 };
 

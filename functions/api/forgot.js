@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const body = await readJson(request);
   const email = body && cleanEmail(body.email);
   if (!email) return fail("bad_email");
-  const lang = body.lang === "uz" ? "uz" : "ru";
+  const lang = "ru";
 
   const okIp = await allow(env, `forgot:ip:${clientIp(request)}`, 5, 3600);
   const okMail = await allow(env, `forgot:email:${email}`, 3, 3600);

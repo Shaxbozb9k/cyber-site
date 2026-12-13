@@ -282,19 +282,13 @@ const MAIL = {
       `Здравствуйте!\n\nЧтобы завершить регистрацию на CyberZen, откройте ссылку:\n${url}\n\n` +
       `Ссылка действует 24 часа. Если вы не регистрировались, просто проигнорируйте это письмо.`,
   },
-  uz: {
-    subject: "CyberZen’da pochtangizni tasdiqlang",
-    body: (url) =>
-      `Assalomu alaykum!\n\nCyberZen’da ro‘yxatdan o‘tishni yakunlash uchun havolani oching:\n${url}\n\n` +
-      `Havola 24 soat amal qiladi. Agar ro‘yxatdan o‘tmagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.`,
-  },
 };
 
 const siteBase = (env, request) => (env.SITE_ORIGIN || new URL(request.url).origin).replace(/\/$/, "");
 
 export async function sendVerifyMail(env, request, to, token, lang) {
   const url = `${siteBase(env, request)}/verify.html?token=${encodeURIComponent(token)}`;
-  const m = MAIL[lang === "uz" ? "uz" : "ru"];
+  const m = MAIL.ru;
   return sendMail(env, to, m.subject, m.body(url), url);
 }
 
@@ -305,12 +299,6 @@ const MAIL_RESET = {
       `Здравствуйте!\n\nКто-то запросил сброс пароля для вашего аккаунта на CyberZen. Чтобы задать новый пароль, откройте ссылку:\n${url}\n\n` +
       `Ссылка одноразовая и действует 1 час. Если вы не запрашивали сброс, просто проигнорируйте это письмо: пароль останется прежним.`,
   },
-  uz: {
-    subject: "CyberZen’da parolni tiklash",
-    body: (url) =>
-      `Assalomu alaykum!\n\nKimdir CyberZen’dagi akkauntingiz uchun parolni tiklashni so‘radi. Yangi parol o‘rnatish uchun havolani oching:\n${url}\n\n` +
-      `Havola bir martalik va 1 soat amal qiladi. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: parol o‘zgarmaydi.`,
-  },
 };
 const MAIL_CHANGED = {
   ru: {
@@ -319,22 +307,16 @@ const MAIL_CHANGED = {
       "Здравствуйте!\n\nПароль вашего аккаунта на CyberZen был только что изменён, все остальные входы закрыты.\n\n" +
       "Если это сделали не вы, срочно запросите сброс пароля на странице входа и проверьте почту.",
   },
-  uz: {
-    subject: "CyberZen’da parol o‘zgartirildi",
-    body:
-      "Assalomu alaykum!\n\nCyberZen’dagi akkauntingiz paroli hozirgina o‘zgartirildi, boshqa barcha kirishlar yopildi.\n\n" +
-      "Agar buni siz qilmagan bo‘lsangiz, kirish sahifasida parolni zudlik bilan tiklang va pochtangizni tekshiring.",
-  },
 };
 
 export async function sendResetMail(env, request, to, token, lang) {
   const url = `${siteBase(env, request)}/reset?token=${encodeURIComponent(token)}`;
-  const m = MAIL_RESET[lang === "uz" ? "uz" : "ru"];
+  const m = MAIL_RESET.ru;
   return sendMail(env, to, m.subject, m.body(url), url);
 }
 
 export async function sendPasswordChangedMail(env, to, lang) {
-  const m = MAIL_CHANGED[lang === "uz" ? "uz" : "ru"];
+  const m = MAIL_CHANGED.ru;
   return sendMail(env, to, m.subject, m.body, null);
 }
 

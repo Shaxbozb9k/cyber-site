@@ -291,13 +291,6 @@
   $("ph-btn").addEventListener("click", runPhishing);
   $("ph-in").addEventListener("keydown", (e) => { if (e.key === "Enter") runPhishing(); });
 
-  // При смене языка перерисовываем динамические тексты.
-  document.addEventListener("langchange", () => {
-    renderPassword();
-    renderPhishing();
-    if (genStatus.dataset.level === "bad") runGenerate(); else genStatus.textContent = "";
-  });
-
   // Открыто для автоматической проверки алгоритмов (консоль браузера, тесты).
   window.CZTools = { assess, analyzeUrl, md5, generate };
 })();

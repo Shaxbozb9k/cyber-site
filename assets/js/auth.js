@@ -3,7 +3,7 @@
 // Весь вывод через textContent, никакого innerHTML.
 (() => {
   const t = (k, v) => window.CZ.t(k, v);
-  const lang = () => (document.documentElement.lang === "uz" ? "uz" : "ru");
+  const lang = () => "ru";
   const $ = (id) => document.getElementById(id);
   let csrf = null;
 
@@ -35,11 +35,6 @@
     el.dataset.level = level || "";
     el.textContent = key ? t(key, vars) : "";
   }
-  document.addEventListener("langchange", () => {
-    const el = $("a-status");
-    if (el && el.dataset.key) el.textContent = t(el.dataset.key, JSON.parse(el.dataset.vars || "{}"));
-    showRole();
-  });
 
   // Ищет перевод ошибки сначала с префиксом страницы (например "au.e.mfa."), затем общий "au.e.".
   const errKey = (r, prefix = "au.e.") => {
@@ -77,10 +72,8 @@
     const a = document.createElement("a");
     a.href = "/admin";
     a.textContent = "Админ-панель";
-    a.dataset.uz = "Admin-panel";
     li.appendChild(a);
     account.parentNode.insertBefore(li, account);
-    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(li);
   }
 
   // Страницы-разделы из админ-панели с галочкой «в меню». Всё собирается через DOM, без innerHTML.
@@ -98,12 +91,10 @@
       const a = document.createElement("a");
       a.href = it.href;
       a.textContent = String(it.title);
-      if (it.title_uz) a.dataset.uz = String(it.title_uz);
       if (location.pathname === it.href) a.setAttribute("aria-current", "page");
       li.appendChild(a);
       first.parentNode.insertBefore(li, first);
     }
-    if (window.CZ && window.CZ.applyUz) window.CZ.applyUz(document.getElementById("nav"));
   }
 
   function initLogout() {

@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
   if (!email) return fail("bad_email");
   const problem = passwordProblem(body.password, email);
   if (problem) return fail(problem);
-  const lang = body.lang === "uz" ? "uz" : "ru";
+  const lang = "ru";
 
   const ip = clientIp(request);
   const okIp = await allow(env, `signup:ip:${ip}`, 5, 3600);

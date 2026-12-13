@@ -4,7 +4,6 @@ import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize } from "./render.
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
-const uzAttr = (v) => (v ? ` data-uz="${esc(v)}"` : ""); // main.js подставляет это при выборе узбекского
 
 const headBlock = (key, h1, lead, cmd) => `    <section class="page-head">
       <div class="wrap">
@@ -40,7 +39,7 @@ export async function homePage({ request, env }) {
   const body = `    <section class="hero">
       <div class="wrap">
         <h1 data-i18n="home.title">Безопасность без лишней магии</h1>
-        <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности — на русском и узбекском.</p>
+        <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
         <div class="btns">
           <a class="btn primary" href="/tools" data-i18n="home.cta.tools">Открыть инструменты</a>
           <a class="btn" href="/blog" data-i18n="home.cta.blog">Читать блог</a>
@@ -81,7 +80,7 @@ ${latest}
     </section>`;
   return htmlResponse(layout(request, env, {
     title: "CyberZen — кибербезопасность",
-    desc: "Учебные материалы, разборы задач и инструменты по кибербезопасности на русском и узбекском.",
+    desc: "Учебные материалы, разборы задач и инструменты по кибербезопасности.",
     body, active: "home", canonical: "/",
   }), 200, request);
 }
@@ -125,7 +124,6 @@ export async function postPage({ request, env, params }) {
 
     <section class="section">
       <div class="wrap">
-        <p class="notice only-uz" data-i18n="article.ruonly">Maqola hozircha faqat rus tilida.</p>
         <article class="prose">
 ${sanitize(p.body)}
         </article>
@@ -138,11 +136,11 @@ ${sanitize(p.body)}
 
 export async function newsPage({ request, env }) {
   const { results } = await env.DB.prepare(
-    "SELECT title, body, title_uz, body_uz FROM tips WHERE published = 1 ORDER BY sort, id"
+    "SELECT title, body FROM tips WHERE published = 1 ORDER BY sort, id"
   ).all();
   const cards = results.map((t) => `          <article class="tip">
-            <h3${uzAttr(t.title_uz)}>${esc(t.title)}</h3>
-            <p${uzAttr(t.body_uz)}>${esc(t.body)}</p>
+            <h3>${esc(t.title)}</h3>
+            <p>${esc(t.body)}</p>
           </article>`).join("\n");
   const body = `${headBlock("news", "Новости и советы", "Простые правила безопасности для тех, кто не работает в IT.", "$ man safety")}
 
@@ -248,17 +246,16 @@ ${projects}
 export async function customPage({ request, env, params }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
-  const p = await env.DB.prepare("SELECT slug, title, title_uz, body FROM pages WHERE slug = ?1 AND published = 1").bind(slug).first();
+  const p = await env.DB.prepare("SELECT slug, title, body FROM pages WHERE slug = ?1 AND published = 1").bind(slug).first();
   if (!p) return notFound(request, env);
   const body = `    <section class="page-head">
       <div class="wrap">
-        <h1><span${uzAttr(p.title_uz)}>${esc(p.title)}</span></h1>
+        <h1>${esc(p.title)}</h1>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
-        <p class="notice only-uz" data-i18n="article.ruonly">Maqola hozircha faqat rus tilida.</p>
         <article class="prose">
 ${sanitize(p.body)}
         </article>

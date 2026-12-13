@@ -3,8 +3,8 @@ import { json } from "../../_lib/core.js";
 
 export async function onRequestGet({ env }) {
   const { results } = await env.DB.prepare(
-    "SELECT slug, title, title_uz FROM pages WHERE published = 1 AND in_menu = 1 ORDER BY sort, id LIMIT 20"
+    "SELECT slug, title FROM pages WHERE published = 1 AND in_menu = 1 ORDER BY sort, id LIMIT 20"
   ).all();
-  const items = results.map((p) => ({ href: `/p/${p.slug}`, title: p.title, title_uz: p.title_uz || null }));
+  const items = results.map((p) => ({ href: `/p/${p.slug}`, title: p.title }));
   return json({ items }, 200, { "Cache-Control": "public, max-age=60" });
 }

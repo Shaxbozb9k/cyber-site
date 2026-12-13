@@ -91,10 +91,6 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
 {nav}
         </ul>
       </nav>
-      <div class="lang" role="group" aria-label="Язык / Til">
-        <button type="button" data-lang="ru" aria-pressed="true">RU</button>
-        <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
-      </div>
     </div>
   </header>
 

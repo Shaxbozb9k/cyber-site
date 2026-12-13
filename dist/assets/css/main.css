@@ -73,13 +73,6 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .nav a[aria-current="page"] { color: var(--amber); border-bottom-color: var(--amber); }
 
 /* Переключатель языка */
-.lang { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-.lang button {
-  font: 500 .78rem var(--mono); color: var(--muted);
-  background: transparent; border: 0; padding: .3rem .6rem; cursor: pointer;
-}
-.lang button[aria-pressed="true"] { background: var(--amber); color: var(--ink); }
-.lang button:not([aria-pressed="true"]):hover { color: var(--text); }
 
 /* Кнопка мобильного меню */
 .menu-btn {
@@ -177,7 +170,6 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose th { font-family: var(--mono); font-weight: 500; color: var(--muted); }
 .prose-p { max-width: 62ch; margin: 0; font-size: 1.08rem; }
 .notice { display: none; border: 1px solid var(--amber); color: var(--amber); border-radius: 4px; padding: .75rem 1rem; font-family: var(--mono); font-size: .9rem; max-width: 70ch; margin: 0 0 2rem; }
-html[lang="uz"] .notice.only-uz { display: block; }
 
 /* ===== Инструменты ===== */
 .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
