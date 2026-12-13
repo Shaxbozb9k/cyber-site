@@ -35,9 +35,6 @@ export async function notFound(request, env) {
 }
 
 const LAB_TILES = [
-  ["/lab#cat-pass", "Пароли", "Проверка стойкости и генератор.", "проверка, генератор"],
-  ["/lab#cat-crypto", "Хеши и шифры", "Контрольные суммы и простые шифры.", "MD5, SHA, Цезарь, ROT13"],
-  ["/lab#cat-analyze", "Анализ", "Подозрительные ссылки и токены входа.", "фишинг, JWT"],
   ["/decode", "Кодирование", "Кодирование, авто-декодер, шифры, хеши, числа, даты и цвета в одном поле.", "6 режимов"],
 ];
 
@@ -54,7 +51,7 @@ export async function homePage({ request, env }) {
           <h1 class="glitch" data-i18n="home.title">Безопасность без лишней магии</h1>
           <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
           <div class="btns">
-            <a class="btn primary" href="/lab">Открыть лабораторию</a>
+            <a class="btn primary" href="/decode">Открыть кодер</a>
             <a class="btn" href="/blog">Читать блог</a>
           </div>
         </div>
@@ -83,7 +80,7 @@ ${latest}
 
     <section class="section">
       <div class="wrap">
-        <h2>Лаборатория и кодирование</h2>
+        <h2>Кодирование и шифры</h2>
         <p class="cat-desc">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
         <div class="areas">
 ${tiles}

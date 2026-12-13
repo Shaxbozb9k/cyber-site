@@ -6,7 +6,7 @@ import { SECURITY_HEADERS } from "./_lib/render.js";
 const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
 
 // Старые адреса ведут на новые: «Инструменты» стали «Лабораторией», «Советы» переехали в блог.
-const MOVED = { "/tools": "/lab", "/tools.html": "/lab", "/news": "/blog#tips" };
+const MOVED = { "/tools": "/decode", "/tools.html": "/decode", "/lab": "/decode", "/lab.html": "/decode", "/news": "/blog#tips" };
 
 export async function onRequest({ request, next }) {
   const raw = new URL(request.url).pathname;

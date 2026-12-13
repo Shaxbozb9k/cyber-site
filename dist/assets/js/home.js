@@ -31,7 +31,6 @@
 
   const SECTIONS = [
     ["blog", "/blog", "статьи и разборы задач"],
-    ["lab", "/lab", "инструменты и шифры"],
     ["decode", "/decode", "кодирование, шифры, хеши"],
     ["portfolio", "/portfolio", "обо мне и связь"],
   ];
@@ -77,7 +76,8 @@
     },
   };
   for (const [name, path] of SECTIONS) COMMANDS[name] = () => go(path);
-  COMMANDS.tools = () => go("/lab");
+  COMMANDS.tools = () => go("/decode");
+  COMMANDS.lab = () => go("/decode");
   COMMANDS.about = () => go("/portfolio");
 
   async function run(raw) {
