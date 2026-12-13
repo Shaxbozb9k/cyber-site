@@ -9,5 +9,5 @@ pages_build_output_dir = "."
 binding = "DB"
 database_name = "cyberzen"
 # При создании базы (wrangler d1 create cyberzen) сюда подставляется настоящий id. Для проверки на своём компьютере хватает этого.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "91d9568c-c710-4ec4-8d7f-300b713aea21"
 migrations_dir = "migrations"
