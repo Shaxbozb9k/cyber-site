@@ -169,17 +169,39 @@
       cSel.replaceChildren(opt("", "Не удалось загрузить список стран"));
       return;
     }
-    let seq = 0;
+    const rSel = form.elements.region, rLabel = $("s-region-label");
+    const showRegion = (on) => { rSel.hidden = !on; rLabel.hidden = !on; rSel.required = on; if (!on) rSel.replaceChildren(opt("", "Выберите область")); };
+    let seq = 0, regions = [];
+    const fillCities = (names) => {
+      names = [...names].sort(collator.compare);
+      ySel.replaceChildren(opt("", "Выберите город"), ...names.map((c) => opt(c, c)), opt(OTHER, "Другой город…"));
+      ySel.disabled = false;
+      other.hidden = true; other.value = "";
+    };
     cSel.addEventListener("change", async () => {
       const my = ++seq;
+      regions = [];
+      showRegion(false);
       if (!cSel.value) return setCity("Сначала выберите страну", true);
       setCity("Загружаем города…", true);
-      let cities = [];
-      try { cities = await loadJson(`/assets/data/cities/${encodeURIComponent(cSel.value)}.json`); } catch (_) { cities = []; }
+      let data = { r: [] };
+      try { data = await loadJson(`/assets/data/cities/${encodeURIComponent(cSel.value)}.json`); } catch (_) { data = { r: [] }; }
       if (my !== seq) return;
-      cities.sort(collator.compare);
-      ySel.replaceChildren(opt("", "Выберите город"), ...cities.map((c) => opt(c, c)), opt(OTHER, "Другой город…"));
-      ySel.disabled = false;
+      regions = data.r;
+      const named = regions.filter(([name]) => name);
+      if (named.length >= 2) {
+        // у страны есть области: сначала выбираем область, потом город внутри неё
+        showRegion(true);
+        const list = [...regions].sort((a, b) => (a[0] === "") - (b[0] === "") || collator.compare(a[0], b[0]));
+        rSel.replaceChildren(opt("", "Выберите область"), ...list.map(([name], i) => opt(String(regions.indexOf(list[i])), name || "Другие места")));
+        setCity("Сначала выберите область", true);
+      } else {
+        fillCities(regions.flatMap(([, names]) => names));
+      }
+    });
+    rSel.addEventListener("change", () => {
+      if (rSel.value === "") return setCity("Сначала выберите область", true);
+      fillCities(regions[Number(rSel.value)][1]);
     });
     ySel.addEventListener("change", () => {
       other.hidden = ySel.value !== OTHER;
@@ -202,8 +224,10 @@
       if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
       const cSel = form.elements.country, ySel = form.elements.city;
       const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
+      const region = !form.elements.region.hidden && form.elements.region.value !== "" ? form.elements.region.options[form.elements.region.selectedIndex].text : "";
       const city = ySel.value === OTHER ? form.elements.city_other.value.trim() : ySel.value;
       if (!country) return setStatus("au.e.bad_country", "bad");
+      if (!form.elements.region.hidden && !region) return setStatus("au.e.bad_region", "bad");
       if (!city) return setStatus("au.e.bad_city", "bad");
       if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
       if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
@@ -217,7 +241,7 @@
       const r = await api("signup", {
         email, password, password2: form.elements.password2.value, lang: lang(),
         first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"),
-        birth_date: v("birth_date"), country, city, username: v("username"), terms: true,
+        birth_date: v("birth_date"), country, region, city, username: v("username"), terms: true,
       });
       if (r.status === 202) {
         form.elements.password.value = "";
