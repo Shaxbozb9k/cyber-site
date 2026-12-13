@@ -287,8 +287,15 @@ export async function sendVerifyMail(env, request, to, token, lang) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject: m.subject, text: m.body(url) }),
+      // Лишние пробелы и кавычки вокруг значения секрета: частая причина ошибки «Invalid from».
+      body: JSON.stringify({ from: String(env.MAIL_FROM).trim().replace(/^["']|["']$/g, ""), to: [to], subject: m.subject, text: m.body(url) }),
     });
+    if (!r.ok) {
+      // В лог идёт только статус и ответ Resend (адрес получателя и ключ не выводятся).
+      let detail = "";
+      try { detail = (await r.text()).slice(0, 300); } catch (_) { /* пусто */ }
+      console.error(`resend failed: ${r.status} ${detail}`);
+    }
     return r.ok;
   }
   if (env.DEV_MODE === "1") {
