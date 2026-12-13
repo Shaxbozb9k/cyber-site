@@ -367,8 +367,7 @@ def build_verify():
 
 def build_account():
     form = """        <div id="acc" hidden>
-          <p><span data-i18n="au.a.as">Вы вошли как</span> <strong id="acc-email"></strong></p>
-          <p class="tool-note" id="acc-role"></p>
+          <p class="tool-note" id="acc-role" hidden></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
           <h2 id="p-title">Профиль</h2>

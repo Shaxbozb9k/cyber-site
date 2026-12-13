@@ -411,7 +411,9 @@
   function showRole() {
     const el = $("acc-role");
     if (!el || !me) return;
-    el.textContent = t(me.admin ? "au.a.admin" : "au.a.user");
+    // роль показываем только администратору, обычным пользователям ничего не пишем
+    el.hidden = !me.admin;
+    if (me.admin) el.textContent = t("au.a.admin");
     if (me.admin && $("acc-mfa")) {
       const k = me.mfa === "ok" ? "au.a.mfa.ok" : me.mfa === "required" ? "au.a.mfa.need" : "au.a.mfa.enroll";
       $("acc-mfa").textContent = t(k);
@@ -489,7 +491,6 @@
       location.replace("login.html");
       return;
     }
-    $("acc-email").textContent = me.email;
     showRole();
     $("acc").hidden = false;
     setStatus("", "");
