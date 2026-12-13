@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Инструменты — Шалбос</title>
+  <meta name="description" content="Учебные материалы, разборы задач и инструменты по кибербезопасности на русском и узбекском.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script src="assets/js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="index.html">shalbos.sec<span class="caret" aria-hidden="true">_</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="index.html" data-i18n="nav.home">главная</a></li>
+          <li><a href="blog.html" data-i18n="nav.blog">блог</a></li>
+          <li><a href="tools.html" aria-current="page" data-i18n="nav.tools">инструменты</a></li>
+          <li><a href="news.html" data-i18n="nav.news">советы</a></li>
+          <li><a href="portfolio.html" data-i18n="nav.portfolio">портфолио</a></li>
+        </ul>
+      </nav>
+      <div class="lang" role="group" aria-label="Язык / Til">
+        <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+        <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="wrap">
+        <h1><span class="cmd" aria-hidden="true">$ ls tools/</span><br><span data-i18n="tools.title">Инструменты</span></h1>
+        <p data-i18n="tools.lead">Мини-приложения на JavaScript. Всё считается в твоём браузере — данные никуда не отправляются.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <p class="stub"><span data-i18n="stub.soon">Раздел появится на этапе</span> <strong>3</strong></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span id="year">2026</span> Шалбос</p>
+      <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+    </div>
+  </footer>
+</body>
+</html>
