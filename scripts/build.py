@@ -88,6 +88,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
 {script_tags}
 </head>
 <body{(' class="' + body_class + '"') if body_class else ''}>
+  <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
   <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
 
   <header class="site-header">

@@ -287,6 +287,16 @@ function initFilter() {
 
 window.CZ = { t, has: (key) => key in I18N.ru };
 
+// Заставка загрузки: видна, пока страница грузится, и уходит сразу после события load.
+// Минимум 300 мс от начала навигации, чтобы она не мигала на быстрых загрузках. Если скрипт не сработает, CSS уберёт её сам через 6 секунд.
+(() => {
+  const el = document.getElementById("loader");
+  if (!el) return;
+  const hide = () => { el.classList.add("done"); setTimeout(() => el.remove(), 400); };
+  const go = () => setTimeout(hide, Math.max(0, 300 - performance.now()));
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
   initMenu();
   initFilter();
