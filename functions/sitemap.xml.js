@@ -7,7 +7,7 @@ export async function onRequest({ request, env }) {
   const posts = (await env.DB.prepare("SELECT slug, post_date FROM posts WHERE published = 1 ORDER BY post_date DESC").all()).results;
   const pages = (await env.DB.prepare("SELECT slug FROM pages WHERE published = 1 ORDER BY sort, id").all()).results;
   const urls = [
-    ["/", null], ["/blog", null], ["/decode", null], ["/portfolio", null],
+    ["/", null], ["/blog", null], ["/decode", null], ["/portfolio", null], ["/terms", null],
     ...posts.map((p) => [`/blog/${p.slug}`, p.post_date]),
     ...pages.map((p) => [`/p/${p.slug}`, null]),
   ];
