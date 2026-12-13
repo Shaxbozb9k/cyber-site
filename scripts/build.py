@@ -356,7 +356,7 @@ def build_decode():
     body = """    <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> Кодирование и декодирование</h1>
-        <p class="tm-lead">Одно поле: введи текст, и он сразу закодируется всеми способами. Вставь закодированную строку, и она сразу раскодируется. Всё считается в твоём браузере.</p>
+        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже по всем методам сразу. Всё считается в твоём браузере.</p>
         <div class="tm-opts">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -370,6 +370,10 @@ def build_decode():
           </select>
         </div>
 
+        <div class="tm-modes" role="group" aria-label="Режим">
+          <button class="mode" type="button" id="m-enc" aria-pressed="true">Кодирование</button>
+          <button class="mode" type="button" id="m-dec" aria-pressed="false">Декодирование</button>
+        </div>
         <div class="tm-in">
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>

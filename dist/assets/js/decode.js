@@ -548,7 +548,7 @@
 
   const inp = input;
   const EMPTY = "Введи текст или закодированную строку, и результаты появятся ниже.";
-  let seq = 0, timer = 0, last = [];
+  let seq = 0, timer = 0, last = [], mode = "enc", counts = [0, 0];
 
   const ctxFor = () => { const cs = csSel.value; return { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) }; };
   const heading = (text) => { const h = document.createElement("h2"); h.className = "tm-h2 dc-sep"; h.textContent = text; return h; };
@@ -572,20 +572,24 @@
       try { return { s, rows: (await s.run(text, ctx)) || [] }; } catch (_) { return { s, rows: [] }; }
     }));
     if (my !== seq) return;
-    // Сначала все результаты кодирования, потом все результаты декодирования, в порядке списка схем.
     const encRows = [], decRows = [];
     for (const { s, rows } of results) for (const r of rows) (wanted.enc(r) ? encRows : wanted.dec(r) ? decRows : []).push({ s, r });
     last = encRows;
+    counts = [encRows.length, decRows.length];
+    const shown = mode === "enc" ? encRows : decRows;
     box.replaceChildren();
-    if (encRows.length) { box.appendChild(heading("кодирование")); encRows.forEach(({ s, r }) => box.appendChild(line(s, r))); }
-    if (decRows.length) { box.appendChild(heading("декодирование")); decRows.forEach(({ s, r }) => box.appendChild(line(s, r))); }
-    info.textContent = encRows.length + decRows.length ? `Кодирование: ${encRows.length}, декодирование: ${decRows.length}` : "Ничего не получилось. Попробуй другую кодировку символов.";
+    shown.forEach(({ s, r }) => box.appendChild(line(s, r)));
+    const other = mode === "enc" ? counts[1] : counts[0];
+    info.textContent = shown.length
+      ? `Методов: ${shown.length}`
+      : (mode === "dec" ? "Это не похоже ни на один формат. Попробуй другую кодировку символов." : "Для этого текста ничего не получилось.")
+        + (other ? ` В режиме «${mode === "dec" ? "Кодирование" : "Декодирование"}» результатов: ${other}.` : "");
   }
 
   // «Проверить обратно»: каждый результат кодирования раскодируем той же схемой и сравниваем с введённым текстом.
   async function checkBack() {
     const text = inp.value.slice(0, MAX);
-    if (!text || !last.length) return;
+    if (mode !== "enc" || !text || !last.length) { if (mode !== "enc") info.textContent = "Проверка работает в режиме «Кодирование»."; return; }
     const ctx = ctxFor();
     let ok = 0, total = 0;
     const lines = [...box.querySelectorAll(".dc-line")].slice(0, last.length);
@@ -593,8 +597,8 @@
       const { s, r } = last[i];
       if (s.sym) continue; // ROT сам себе обратный, проверять нечего
       total++;
-      let good = false;
-      try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === text); } catch (_) { good = false; }
+      let good = r.value === text; // результат не изменил текст: обратный путь тривиален
+      if (!good) try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === text); } catch (_) { good = false; }
       if (good) ok++;
       const name = lines[i].querySelector(".dc-name");
       name.textContent = name.textContent.replace(/ [✓✗]$/, "") + (good ? " ✓" : " ✗");
@@ -605,6 +609,15 @@
   const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   inp.addEventListener("input", schedule);
   csSel.addEventListener("change", update);
+  const setMode = (m) => {
+    mode = m;
+    $("m-enc").setAttribute("aria-pressed", String(m === "enc"));
+    $("m-dec").setAttribute("aria-pressed", String(m === "dec"));
+    $("d-check").hidden = m !== "enc";
+    update();
+  };
+  $("m-enc").addEventListener("click", () => setMode("enc"));
+  $("m-dec").addEventListener("click", () => setMode("dec"));
   $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
   $("d-check").addEventListener("click", checkBack);
   update();
