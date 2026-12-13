@@ -344,6 +344,8 @@
   async function initProfile() {
     const form = $("profile-form");
     if (!form) return;
+    // почта известна сразу из сессии: показываем её, не дожидаясь ответа сервера
+    form.elements.email.value = me.email;
     const geo = await initGeo(form);
     watchNick(form.elements.username, $("p-user-state"));
     const r = await api("profile");

@@ -1,5 +1,5 @@
 // Сборка HTML на сервере: каркас страницы, экранирование, санитайзер HTML из админки, защитные заголовки.
-import { SHELL } from "./shell.js";
+import { ASSET_V, SHELL } from "./shell.js";
 
 export const esc = (s) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -33,7 +33,7 @@ export function layout(request, env, { title, desc, body, active = "", canonical
     CANON: esc(origin + canonical),
     BODY: body,
     ROBOTS: noindex ? '  <meta name="robots" content="noindex">\n' : "",
-    SCRIPTS: scripts.map((s) => `  <script src="/assets/js/${esc(s)}" defer></script>`).join("\n"),
+    SCRIPTS: scripts.map((s) => `  <script src="/assets/js/${esc(s)}?v=${ASSET_V}" defer></script>`).join("\n"),
   };
   return SHELL.replace(/\{\{(\w+)\}\}/g, (m, k) => {
     if (k.startsWith("CUR_")) return k === "CUR_" + active ? ' aria-current="page"' : "";

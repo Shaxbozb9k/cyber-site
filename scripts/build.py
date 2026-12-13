@@ -7,12 +7,22 @@
 страницы из базы: главная, блог, статьи, советы, портфолио и страницы-разделы (functions/*).
 Контент правится в админ-панели, а не в этом файле.
 """
+import hashlib
 import html
 import json
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+def _asset_version():
+    """Короткий отпечаток скриптов и стилей: меняется с любым их изменением, поэтому браузер не держит старые файлы."""
+    h = hashlib.sha256()
+    for f in sorted([*(ROOT / "assets" / "js").glob("*.js"), *(ROOT / "assets" / "css").glob("*.css")]):
+        h.update(f.name.encode() + f.read_bytes())
+    return h.hexdigest()[:10]
+
+
+ASSET_V = _asset_version()
 DIST = ROOT / "dist"  # только это отдаётся в интернет: docs, scripts, migrations и прочее сюда не попадает
 SITE_URL = "https://cyberzen.uz/"
 SITE_NAME = "CyberZen"
@@ -55,7 +65,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
           <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>"""
     names = ("main.js", "auth.js", *scripts)
-    script_tags = "\n".join(f'  <script src="/assets/js/{s}" defer></script>' for s in names)
+    script_tags = "\n".join(f'  <script src="/assets/js/{s}?v={ASSET_V}" defer></script>' for s in names)
     if shell:
         script_tags += "\n{{SCRIPTS}}"
     robots = "{{ROBOTS}}" if shell else ('  <meta name="robots" content="noindex">\n' if noindex else "")
@@ -74,7 +84,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="stylesheet" href="/assets/css/main.css?v={ASSET_V}">
 {script_tags}
 </head>
 <body{(' class="' + body_class + '"') if body_class else ''}>
@@ -112,7 +122,7 @@ def build_shell():
     """Каркас для сервера: тот же HTML с метками {{TITLE}}, {{DESC}}, {{CANON}}, {{BODY}}, {{SCRIPTS}}, {{ROBOTS}}, {{CUR_*}}."""
     html_ = page(title="{{TITLE}}", desc="{{DESC}}", body="{{BODY}}", active="", canonical="", shell=True)
     return ("// Сгенерировано scripts/build.py. Не править вручную: правь шаблон в build.py и пересобери.\n"
-            f"export const SHELL = {json.dumps(html_, ensure_ascii=False)};\n")
+            f"export const ASSET_V = {json.dumps(ASSET_V)};\nexport const SHELL = {json.dumps(html_, ensure_ascii=False)};\n")
 
 
 def head_block(key, h1, lead, cmd=""):
