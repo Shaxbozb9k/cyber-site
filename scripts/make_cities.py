@@ -2,9 +2,8 @@
 
 Запуск (нужен каталог с тремя файлами, скачанными с https://download.geonames.org/export/dump/):
     python -I scripts/make_cities.py <каталог>
-Файлы в каталоге: cities5000.zip, countryInfo.txt, admin1CodesASCII.txt, alternateNamesV2.zip.
+Файлы в каталоге: cities5000.zip, countryInfo.txt, alternateNamesV2.zip.
 Результат: assets/data/countries.json и assets/data/cities/<КОД>.json (по файлу на страну).
-Файл страны: {"r": [["Область", ["Город", ...]], ...]}, то есть города сгруппированы по областям (регионам первого уровня).
 Данные GeoNames распространяются под лицензией CC BY 4.0 (https://www.geonames.org/), на странице регистрации указана ссылка.
 Берутся города и посёлки с населением от 5 000 человек. Районы и кварталы внутри городов, исторические и заброшенные места
 отбрасываются. Названия по-русски там, где они есть в GeoNames, иначе английские.
@@ -26,14 +25,7 @@ for line in (src / "countryInfo.txt").read_text(encoding="utf-8").splitlines():
 countries.sort()
 
 # города
-# области (регионы первого уровня): "UZ.14" -> (geonameid, английское название)
-regions = {}
-for line in (src / "admin1CodesASCII.txt").read_text(encoding="utf-8").splitlines():
-    p = line.split("\t")
-    if len(p) >= 4:
-        regions[p[0]] = (p[3], p[2] or p[1])
-
-cities = {}  # geonameid -> (name, cc, ключ области)
+cities = {}  # geonameid -> (name, cc)
 # коды GeoNames, которые не являются городом или посёлком: PPLX район или квартал внутри города, PPLQ заброшенное,
 # PPLH историческое, PPLW разрушенное, PPLR религиозное поселение, PPLF ферма, PPLL местность
 NOT_A_CITY = {"PPLX", "PPLQ", "PPLH", "PPLW", "PPLR", "PPLF", "PPLL"}
@@ -43,9 +35,7 @@ with zipfile.ZipFile(src / "cities5000.zip") as z:
             p = raw.rstrip("\n").split("\t")
             if p[7] in NOT_A_CITY:
                 continue
-            cities[p[0]] = (p[1], p[8], f"{p[8]}.{p[10]}")
-
-wanted_ids = set(cities) | {gid for gid, _ in regions.values()}
+            cities[p[0]] = (p[1], p[8])
 
 # русские названия из alternateNamesV2: колонки id, geonameid, язык, название, предпочтительное, короткое, разговорное, историческое
 best = {}  # geonameid -> (оценка, название)
@@ -53,7 +43,7 @@ with zipfile.ZipFile(src / "alternateNamesV2.zip") as z:
     with z.open("alternateNamesV2.txt") as f:
         for raw in io.TextIOWrapper(f, encoding="utf-8"):
             p = raw.rstrip("\n").split("\t")
-            if len(p) < 8 or p[2] != "ru" or p[1] not in wanted_ids:
+            if len(p) < 8 or p[2] != "ru" or p[1] not in cities:
                 continue
             if p[6] == "1" or p[7] == "1":  # разговорное и историческое пропускаем
                 continue
@@ -64,29 +54,17 @@ with zipfile.ZipFile(src / "alternateNamesV2.zip") as z:
 # составные названия вроде «Central 14th Street / Spring Road», «Seen (Kreis 3)» и «Батиньоль (квартал)» это части городов, а не города
 PART_OF_CITY = re.compile(r" / |\((?:квартал|район|округ|микрорайон|городской район)\)|\bKreis \d|\bStation/", re.I)
 
-by_cc = {}  # страна -> область -> множество городов
-for gid, (name, cc, rkey) in cities.items():
+by_cc = {}
+for gid, (name, cc) in cities.items():
     ru = best.get(gid, (0, None))[1]
     if PART_OF_CITY.search(ru or name):
         continue
-    city = ru or name.removeprefix("gorod ").removeprefix("posëlok ").removeprefix("poselok ")
-    if rkey in regions:
-        rid, ren = regions[rkey]
-        rname = best.get(rid, (0, None))[1] or ren
-    else:
-        rname = ""
-    by_cc.setdefault(cc, {}).setdefault(rname, set()).add(city)
+    by_cc.setdefault(cc, set()).add(ru or name.removeprefix("gorod ").removeprefix("posëlok ").removeprefix("poselok "))
 
 (out / "cities").mkdir(parents=True, exist_ok=True)
 for old in (out / "cities").glob("*.json"):
     old.unlink()
-total = 0
-for cc, regs in by_cc.items():
-    # безымянная область («Другие») идёт последней
-    # область, названная так же, как город внутри неё (Ташкент, Москва), помечается «(город)», чтобы не путать с Ташкентской областью
-    regs = {(r + " (город)" if r in v else r): v for r, v in regs.items()}
-    data = [[r, sorted(v, key=str.casefold)] for r, v in sorted(regs.items(), key=lambda kv: (kv[0] == "", kv[0].casefold()))]
-    total += sum(len(v) for _, v in data)
-    (out / "cities" / f"{cc}.json").write_text(json.dumps({"r": data}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+for cc, names in by_cc.items():
+    (out / "cities" / f"{cc}.json").write_text(json.dumps(sorted(names, key=str.casefold), ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
 (out / "countries.json").write_text(json.dumps(countries, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
-print(f"стран: {len(countries)}, со списком городов: {len(by_cc)}, городов: {total}, названий по-русски: {len(best)}")
+print(f"стран: {len(countries)}, со списком городов: {len(by_cc)}, городов: {sum(len(v) for v in by_cc.values())}, из них по-русски: {len(best)}")

@@ -240,16 +240,12 @@ def build_signup():
           <select id="s-country" name="country" autocomplete="country-name" required>
             <option value="">Выберите страну</option>
           </select>
-          <label for="s-region" id="s-region-label" hidden>Область</label>
-          <select id="s-region" name="region" autocomplete="address-level1" hidden>
-            <option value="">Выберите область</option>
-          </select>
           <label for="s-city">Город</label>
           <select id="s-city" name="city" autocomplete="address-level2" required disabled>
             <option value="">Сначала выберите страну</option>
           </select>
           <input id="s-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
-          <p class="tool-note">Сначала страна, потом область, потом город. Нет вашего города в списке? Выберите «Другой город» и впишите название. Список городов: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, лицензия CC BY 4.0.</p>
+          <p class="tool-note">Нет вашего города в списке? Выберите «Другой город» и впишите название. Список городов: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, лицензия CC BY 4.0.</p>
           </fieldset>
           <fieldset class="fset"><legend>Вход в аккаунт</legend>
           <label for="s-user">Никнейм</label>
