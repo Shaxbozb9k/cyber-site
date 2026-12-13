@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"  # только это отдаётся в интернет: docs, scripts, migrations и прочее сюда не попадает
-SITE_URL = "https://shaxbozb9k.github.io/cyber-site/"  # поменять на свой домен при запуске
+SITE_URL = "https://cyberzen.uz/"
 SITE_NAME = "CyberZen"
 
 # Политика безопасности контента (CSP). Те же правила повторены в _headers.
