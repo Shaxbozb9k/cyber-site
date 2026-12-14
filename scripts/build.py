@@ -438,13 +438,36 @@ def build_mfa():
           </div>
         </div>
 
+        <div id="mfa-tg" class="tg-box" hidden>
+          <div class="tg-card" data-state="idle">
+            <p class="tg-kicker" data-i18n="au.mfa.tg.kicker">Подтверждение в Telegram</p>
+            <div id="tg-idle">
+              <p data-i18n="au.mfa.tg.intro">Нажми кнопку: бот пришлёт шесть чисел. Выбери то, что покажет этот экран.</p>
+              <button class="btn primary" type="button" id="tg-start" data-i18n="au.mfa.tg.start">Подтвердить в Telegram</button>
+            </div>
+            <div id="tg-wait" hidden>
+              <div class="tg-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                  <circle class="tg-track" cx="60" cy="60" r="54"/>
+                  <circle class="tg-prog" id="tg-prog" cx="60" cy="60" r="54" transform="rotate(-90 60 60)" stroke-dasharray="339.292" stroke-dashoffset="0"/>
+                </svg>
+                <output class="tg-code" id="tg-code" aria-label="Число для подтверждения"></output>
+              </div>
+              <p class="tg-hint" data-i18n="au.mfa.tg.hint">Нажми это число в Telegram</p>
+              <p class="tg-left" id="tg-left"></p>
+            </div>
+            <p id="tg-relogin" hidden><a class="btn" href="/login" data-i18n="au.mfa.tg.relogin">Вернуться ко входу</a></p>
+          </div>
+          <p id="mfa-toggle-wrap"><button class="tg-link" type="button" id="mfa-toggle" data-i18n="au.mfa.tg.toggle">Ввести код из приложения вместо этого</button></p>
+        </div>
+
         <form id="mfa-verify-form" class="form" novalidate hidden>
           <p data-i18n="au.mfa.verify.intro">Введи 6-значный код из приложения или резервный код.</p>
           <label for="m-code2" data-i18n="au.mfa.verify.code">Код</label>
           <input id="m-code2" name="code" type="text" autocomplete="one-time-code" maxlength="32" required>
           <button class="btn primary" type="submit" data-i18n="au.mfa.verify.btn">Подтвердить</button>
         </form>"""
-    return form_page("au.mfa", "Двухфакторная защита", "Для администратора пароля мало: нужен ещё код из приложения.", "$ 2fa", form, "mfa", "Двухфакторная защита")
+    return form_page("au.mfa", "Двухфакторная защита", "Для администратора пароля мало: нужно второе подтверждение.", "$ 2fa", form, "mfa", "Двухфакторная защита")
 
 
 def build_admin():

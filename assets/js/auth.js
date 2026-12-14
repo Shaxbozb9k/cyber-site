@@ -421,6 +421,107 @@
     }
   }
 
+  // ---------- вход админа через Telegram (M8) ----------
+  // Сайт показывает число, бот присылает кнопки с числами. Состояние запроса хранит сервер, страница только опрашивает.
+  function initTelegram(form) {
+    const box = $("mfa-tg"), idle = $("tg-idle"), wait = $("tg-wait"), startBtn = $("tg-start");
+    const card = box.querySelector(".tg-card"), prog = $("tg-prog"), left = $("tg-left"), toggleWrap = $("mfa-toggle-wrap");
+    const LEN = 2 * Math.PI * 54, TOTAL = 120;
+    let timer = null, poller = null, deadline = 0, busy = false;
+
+    const stop = () => { clearInterval(timer); clearInterval(poller); timer = poller = null; };
+    const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const showForm = () => { form.hidden = false; toggleWrap.hidden = true; };
+
+    function showIdle(labelKey) {
+      stop();
+      wait.hidden = true;
+      idle.hidden = false;
+      card.dataset.state = "idle";
+      startBtn.disabled = false;
+      startBtn.textContent = t(labelKey || "au.mfa.tg.start");
+    }
+    // Кольцо убывает от полного к пустому, под ним оставшееся время.
+    function tick() {
+      const s = Math.max(0, (deadline - Date.now()) / 1000);
+      prog.setAttribute("stroke-dashoffset", String(LEN * (1 - s / TOTAL)));
+      const whole = Math.ceil(s);
+      left.textContent = t("au.mfa.tg.left", { t: mmss(whole) });
+      left.dataset.low = whole <= 20 ? "1" : "";
+    }
+    function showWait(code, secs) {
+      stop();
+      idle.hidden = true;
+      wait.hidden = false;
+      card.dataset.state = "wait";
+      $("tg-code").textContent = String(code);
+      deadline = Date.now() + secs * 1000;
+      tick();
+      timer = setInterval(tick, 250);
+      poller = setInterval(check, 2000);
+      setStatus("", "");
+    }
+    // Вход отклонён или сессия закрыта (после «Это не я» сервер сбрасывает сессии админа).
+    function closed() {
+      stop();
+      idle.hidden = true;
+      wait.hidden = true;
+      toggleWrap.hidden = true;
+      form.hidden = true;
+      card.dataset.state = "denied";
+      $("tg-relogin").hidden = false;
+      setStatus("au.mfa.tg.denied", "bad");
+    }
+    function approved() {
+      stop();
+      card.dataset.state = "ok";
+      $("tg-code").textContent = "✓";
+      prog.setAttribute("stroke-dashoffset", "0");
+      left.textContent = "";
+      setStatus("au.mfa.tg.ok", "ok");
+      setTimeout(() => { location.href = "account.html"; }, 700);
+    }
+    async function check() {
+      if (busy) return;
+      busy = true;
+      const r = await api("mfa/tg/status");
+      busy = false;
+      if (r.net) return;
+      if (r.status === 401 || r.status === 403) return closed();
+      const d = r.data || {};
+      if (d.status === "approved") return approved();
+      if (d.status === "denied") return closed();
+      if (d.status === "expired") {
+        showIdle("au.mfa.tg.again");
+        return setStatus("au.mfa.tg.expired", "warn");
+      }
+      if (d.status === "pending" && Number.isFinite(d.left)) deadline = Date.now() + d.left * 1000;
+      else if (d.status === "none") showIdle();
+    }
+
+    box.hidden = false;
+    showIdle();
+    startBtn.addEventListener("click", async () => {
+      startBtn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("mfa/tg/start", {});
+      const d = r.data || {};
+      if (d.ok && d.done) { location.href = "account.html"; return; }
+      if (d.ok && Number.isFinite(d.code)) return showWait(d.code, d.left || TOTAL);
+      if (r.status === 401) return closed();
+      startBtn.disabled = false;
+      setStatus(errKey(r, "au.e.mfa."), "bad");
+      if (d.error === "tg_unavailable") showForm();
+    });
+    $("mfa-toggle").addEventListener("click", () => { showForm(); form.elements.code.focus(); });
+    window.addEventListener("pagehide", stop);
+    // Страницу перезагрузили, пока запрос жив: показываем то же число и остаток времени.
+    api("mfa/tg/status").then((r) => {
+      const d = r.data || {};
+      if (d.status === "pending" && Number.isFinite(d.code)) showWait(d.code, d.left);
+    });
+  }
+
   // ---------- второй шаг для администратора ----------
   function initMfa() {
     if (!$("mfa-enroll")) return;
@@ -429,7 +530,9 @@
 
     if (me.mfa === "required") {
       const form = $("mfa-verify-form");
-      form.hidden = false;
+      // Если доступен Telegram, форма с кодом прячется за ссылкой «Ввести код из приложения вместо этого».
+      form.hidden = !!me.tg;
+      if (me.tg) initTelegram(form);
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const code = form.elements.code.value.trim();

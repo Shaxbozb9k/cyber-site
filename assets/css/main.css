@@ -270,6 +270,28 @@ button.btn.primary { background: var(--red); }
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: .6rem; margin: 0; padding: 0; }
 .chips li { font: 500 .9rem var(--mono); background: var(--paper-2); border: 2px solid var(--ink); padding: .3rem .75rem; }
 
+/* ===== Вход админа через Telegram (страница /mfa) ===== */
+.tg-box { max-width: 560px; margin-bottom: 1.5rem; }
+.result + .tg-box { margin-top: 1.1rem; }
+.tg-card { background: #fff; border: 3px solid var(--ink); box-shadow: var(--shadow); padding: 1.4rem 1.4rem 1.6rem; text-align: center; }
+.tg-card p { margin: 0 0 1rem; }
+.tg-kicker { font: 700 .8rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red-text); }
+.tg-ring { position: relative; width: min(60vw, 230px); aspect-ratio: 1; margin: .4rem auto 1.1rem; }
+.tg-ring svg { display: block; width: 100%; height: 100%; }
+.tg-track, .tg-prog { fill: none; stroke-width: 8; }
+.tg-track { stroke: var(--paper); }
+.tg-prog { stroke: var(--red); }
+.tg-card[data-state="ok"] .tg-prog { stroke: var(--ok); }
+.tg-code { position: absolute; inset: 0; display: grid; place-items: center; font: 800 clamp(3.2rem, 17vw, 4.8rem)/1 var(--display); letter-spacing: .04em; color: var(--ink); }
+.tg-hint { font: 600 1.05rem var(--sans); }
+.tg-left { font: 500 .9rem var(--mono); color: var(--muted); }
+.tg-left[data-low="1"] { color: var(--red-text); }
+.tg-link { background: none; border: 0; padding: .4rem 0; font: 500 .9rem var(--mono); color: var(--muted); text-decoration: underline; cursor: pointer; }
+.tg-link:hover { color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .tg-prog { transition: stroke-dashoffset .25s linear; }
+}
+
 /* ===== Подвал ===== */
 .site-footer { background: var(--ink); color: var(--paper); font: 500 .85rem var(--mono); }
 .site-footer::before { content: ""; display: block; height: 12px; background: repeating-linear-gradient(135deg, var(--red) 0 12px, var(--ink) 12px 24px); }
