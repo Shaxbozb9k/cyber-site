@@ -26,6 +26,8 @@ const HELP = [
   "/messages: непрочитанные сообщения из формы связи",
   "/user &lt;почта&gt;: карточка пользователя",
   "",
+  "/app: открыть панель (мониторинг, статьи, люди) кнопкой",
+  "",
   "<b>Управление</b>",
   "/hide &lt;адрес&gt; и /show &lt;адрес&gt;: скрыть или показать статью (сразу)",
   "/delete &lt;адрес&gt;: удалить статью (с подтверждением)",
@@ -85,6 +87,12 @@ export async function onRequestPost({ request, env }) {
     const cmd = first.split("@")[0].toLowerCase();
     try {
       if (cmd === "/start" || cmd === "/help") await ctx.say(HELP);
+      else if (cmd === "/app") {
+        // Кнопка web_app открывает страницу /app внутри Telegram. Работает только в личном чате (у нас так и есть).
+        await ctx.say("Панель владельца: сводка, графики, статьи, люди и события.", {
+          reply_markup: { inline_keyboard: [[{ text: "Открыть панель", web_app: { url: `${ctx.origin}/app` } }]] },
+        });
+      }
       else if (COMMANDS.has(cmd)) await runCommand(ctx, cmd, rest.join(" "));
       else if (MANAGE.has(cmd)) await runManage(ctx, cmd, rest.join(" "));
       else await ctx.say("Неизвестная команда. Отправь /help.");
