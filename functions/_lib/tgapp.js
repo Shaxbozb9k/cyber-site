@@ -1,0 +1,277 @@
+// Серверная часть мини-приложения владельца (этап M6): /api/tgapp/*.
+//
+// Вход: Telegram передаёт странице строку initData, подписанную токеном бота. Страница шлёт её в заголовке
+// "Authorization: tma <initData>". Сервер проверяет подпись (HMAC), свежесть (1 час) и что пользователь это владелец
+// (user.id == OWNER_CHAT_ID). Данные идут в заголовке, а не в cookie: чужой сайт не сможет подделать запрос от имени владельца.
+//
+// Защита:
+//  - без верной подписи и без владельца в данных: только 401, никаких данных;
+//  - неудачные попытки ограничены по IP (30 в минуту), общий лимит запросов владельца 120 в минуту;
+//  - почта и IP в ответах только в виде масок; действия над людьми адресуются по id, а не по почте;
+//  - опасное (удалить, заблокировать, разблокировать, разлогинить) только в два шага: «prepare» выдаёт подписанный токен
+//    на 2 минуты, «confirm» его проверяет; админа трогать нельзя (проверка и там, и там); лимит 10 в час общий с ботом;
+//  - всё пишется в журнал как tg.app.<действие>, владельцу в Telegram приходит уведомление о действии;
+//  - TELEGRAM_DISABLED=1 выключает панель так же, как бота.
+import { allow, audit, clientIp, fail, isAdmin, json, now, readJson, safeEqual, withBlockedColumn } from "./core.js";
+import { CONFIRM_TTL, checkUser, findUser, removePost, runUserAction, sign, togglePost } from "./tgactions.js";
+import { siteStats } from "./tgcommands.js";
+import { maskEmail, maskIp, sendOwner, tashkentToday } from "./telegram.js";
+import { visitorCounts } from "./visits.js";
+
+const enc = new TextEncoder();
+const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const VIA = "tg.app";
+const AUTH_MAX_AGE = 3600; // секунд: initData старше часа не принимаем
+
+const hmac = async (keyBytes, data) => {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+};
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// Проверка initData по документации Telegram Mini Apps. Возвращает данные пользователя или null.
+export async function verifyInitData(env, header) {
+  const m = /^tma (.+)$/s.exec(String(header || ""));
+  if (!m || m[1].length > 4096) return null;
+  let params;
+  try { params = new URLSearchParams(m[1]); } catch { return null; }
+  const hash = params.get("hash");
+  if (!hash || !/^[0-9a-f]{64}$/.test(hash)) return null;
+  params.delete("hash");
+  const pairs = [...params.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const checkString = pairs.map(([k, v]) => `${k}=${v}`).join("\n");
+  const secret = await hmac(enc.encode("WebAppData"), enc.encode(String(env.TELEGRAM_BOT_TOKEN)));
+  const calc = hex(await hmac(secret, enc.encode(checkString)));
+  if (!safeEqual(enc.encode(calc), enc.encode(hash))) return null;
+  const auth = Number(params.get("auth_date"));
+  const t = now();
+  if (!Number.isFinite(auth) || t - auth > AUTH_MAX_AGE || auth - t > 300) return null;
+  let user;
+  try { user = JSON.parse(params.get("user") || ""); } catch { return null; }
+  if (!user || String(user.id) !== String(env.OWNER_CHAT_ID).trim()) return null;
+  return user;
+}
+
+// ---------- вспомогательное ----------
+const shiftDay = (day, delta) => new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86400000).toISOString().slice(0, 10);
+const cut = (s, n) => {
+  const a = Array.from(String(s ?? ""));
+  return a.length <= n ? a.join("") : a.slice(0, n - 1).join("").trimEnd() + "…";
+};
+const postStatus = (p, today) => (!p.published ? "draft" : p.post_date > today ? "scheduled" : "published");
+
+// ---------- чтение ----------
+async function summary(env) {
+  const stats = await siteStats(env);
+  const today = tashkentToday();
+  const v = await visitorCounts(env, shiftDay(today, -1));
+  return json({ ok: true, stats, visitors: v === null ? null : { today: v[today] || 0, yesterday: v[shiftDay(today, -1)] || 0 } });
+}
+
+async function series(env, daysRaw) {
+  const days = Math.min(90, Math.max(7, Math.floor(Number(daysRaw)) || 30));
+  const today = tashkentToday();
+  const first = shiftDay(today, -(days - 1));
+  const from = Math.floor(Date.parse(`${first}T00:00:00Z`) / 1000) - 5 * 3600; // начало первого дня по Ташкенту
+  const a = await env.DB.prepare(
+    `SELECT date(ts + 18000, 'unixepoch') AS d,
+            sum(event IN ('login.ok', 'login.ok.admin')) AS logins,
+            sum(event = 'login.fail') AS fails,
+            sum(event LIKE '%.blocked') AS blocked
+     FROM audit_log WHERE ts >= ?1 GROUP BY d`).bind(from).all();
+  const u = await env.DB.prepare(
+    "SELECT date(created_at + 18000, 'unixepoch') AS d, count(*) AS n FROM users WHERE created_at >= ?1 GROUP BY d").bind(from).all();
+  const A = Object.fromEntries(a.results.map((r) => [r.d, r]));
+  const U = Object.fromEntries(u.results.map((r) => [r.d, r.n]));
+  const v = await visitorCounts(env, first);
+  const list = [];
+  for (let i = 0; i < days; i++) {
+    const day = shiftDay(first, i);
+    list.push({
+      day,
+      logins: (A[day] && A[day].logins) || 0,
+      fails: (A[day] && A[day].fails) || 0,
+      blocked: (A[day] && A[day].blocked) || 0,
+      newUsers: U[day] || 0,
+      visitors: v === null ? null : v[day] || 0,
+    });
+  }
+  return json({ ok: true, days: list });
+}
+
+async function events(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT ts, event, actor, ip, detail FROM audit_log
+     WHERE event LIKE '%.fail' OR event LIKE '%.blocked' OR event LIKE 'tg.%' OR event LIKE 'admin.%' OR event LIKE 'tgapp.%'
+        OR event IN ('login.blocked_user', 'login.ok.admin', 'login.unverified', 'password.changed', 'mfa.enabled')
+     ORDER BY ts DESC, id DESC LIMIT 40`).all();
+  return json({
+    ok: true,
+    events: results.map((r) => ({
+      ts: r.ts,
+      event: r.event,
+      actor: r.actor ? maskEmail(r.actor) : null,
+      ip: r.ip ? maskIp(r.ip) : null,
+      // В detail у действий владельца лежит адрес статьи или почта: почту маскируем, остальное в журнал не отдаём.
+      detail: r.event.startsWith("tg.") && r.detail ? (String(r.detail).includes("@") ? maskEmail(r.detail) : cut(r.detail, 80)) : null,
+    })),
+  });
+}
+
+async function posts(env) {
+  const today = tashkentToday();
+  const { results } = await env.DB.prepare("SELECT id, slug, title, post_date, published FROM posts ORDER BY post_date DESC, id DESC LIMIT 100").all();
+  return json({ ok: true, posts: results.map((p) => ({ id: p.id, slug: p.slug, title: cut(p.title, 120), post_date: p.post_date, status: postStatus(p, today) })) });
+}
+
+async function messages(env) {
+  const total = (await env.DB.prepare("SELECT count(*) AS n FROM messages WHERE is_read = 0").first()).n;
+  const { results } = await env.DB.prepare("SELECT id, name, email, body, created_at FROM messages WHERE is_read = 0 ORDER BY created_at DESC LIMIT 20").all();
+  return json({
+    ok: true, total,
+    messages: results.map((m) => ({ id: m.id, name: cut(m.name, 60), email: maskEmail(m.email), body: cut(String(m.body).replace(/\s+/g, " "), 400), created_at: m.created_at })),
+  });
+}
+
+async function users(env) {
+  const { results } = await withBlockedColumn((has) => env.DB.prepare(
+    `SELECT id, email, email_verified, created_at, username${has ? ", blocked_at" : ""} FROM users ORDER BY id DESC LIMIT 50`).all());
+  return json({
+    ok: true,
+    users: results.map((u) => ({
+      id: u.id, email: maskEmail(u.email), verified: u.email_verified === 1, blocked: !!u.blocked_at,
+      admin: isAdmin(env, u), username: u.username || null, created_at: u.created_at,
+    })),
+  });
+}
+
+async function userCard(env, id) {
+  const u = await withBlockedColumn((has) => env.DB.prepare(
+    `SELECT id, email, email_verified, created_at, username${has ? ", blocked_at" : ""} FROM users WHERE id = ?1`).bind(id).first());
+  if (!u) return fail("not_found", 404);
+  const r = await env.DB.prepare(
+    `SELECT
+       (SELECT max(ts) FROM audit_log WHERE actor = ?1 AND event IN ('login.ok', 'login.ok.admin')) AS last_login,
+       (SELECT count(*) FROM audit_log WHERE actor = ?1 AND event = 'login.fail' AND ts > ?3) AS fails,
+       (SELECT count(*) FROM sessions WHERE user_id = ?2 AND expires_at > ?4) AS sessions`
+  ).bind(u.email, u.id, now() - 86400, now()).first();
+  return json({
+    ok: true,
+    user: {
+      id: u.id, email: maskEmail(u.email), verified: u.email_verified === 1, blocked: !!u.blocked_at, blocked_at: u.blocked_at || null,
+      admin: isAdmin(env, u), username: u.username || null, created_at: u.created_at,
+      last_login: r.last_login || null, fails_24h: r.fails, sessions: r.sessions,
+    },
+  });
+}
+
+// ---------- изменение ----------
+async function togglePostRoute(ctx, publish) {
+  const body = await readJson(ctx.request, 1000);
+  const slug = String((body && body.slug) || "");
+  if (!SLUG.test(slug)) return fail("bad_slug", 400);
+  const r = await togglePost(ctx.env, ctx.request, VIA, slug, publish);
+  if (r.status === "missing") return fail("not_found", 404);
+  if (r.status === "same") return json({ ok: true, changed: false });
+  return json({ ok: true, changed: true, title: cut(r.post.title, 120) });
+}
+
+const ACTIONS = new Set(["del", "blk", "unb", "out"]);
+const USER_TEXT = {
+  blk: (who) => `Заблокировать ${who}? Вход закроется, открытые сессии будут сброшены.`,
+  unb: (who) => `Разблокировать ${who}? Он снова сможет входить.`,
+  out: (who) => `Завершить все сессии ${who}? Его выкинет со всех устройств, пароль не меняется.`,
+};
+const USER_ERR = { missing: ["not_found", 404], admin: ["admin_protected", 403], no_column: ["migration_needed", 409], already: ["no_change", 409] };
+
+async function prepare(ctx) {
+  const { env, request } = ctx;
+  const body = await readJson(request, 1000);
+  const act = String((body && body.action) || "");
+  const id = Number(body && body.id);
+  if (!ACTIONS.has(act) || !Number.isInteger(id) || id < 1 || id > 2147483647) return fail("bad_request", 400);
+
+  let text;
+  if (act === "del") {
+    const p = await env.DB.prepare("SELECT title FROM posts WHERE id = ?1").bind(id).first();
+    if (!p) return fail("not_found", 404);
+    text = `Удалить статью «${cut(p.title, 80)}»? Это нельзя отменить.`;
+  } else {
+    const u = await findUser(env, "id", id);
+    const chk = checkUser(env, act, u);
+    if (chk !== "ok") return fail(...USER_ERR[chk]);
+    text = USER_TEXT[act](maskEmail(u.email));
+  }
+  const exp = now() + CONFIRM_TTL;
+  const token = `${act}.${id}.${exp.toString(36)}.${await sign(env, `app:${act}`, id, exp)}`;
+  return json({ ok: true, token, text, expires_in: CONFIRM_TTL });
+}
+
+async function confirm(ctx) {
+  const { env, request } = ctx;
+  const body = await readJson(request, 1000);
+  const m = /^(del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
+  if (!m) return fail("bad_token", 400);
+  const [, act, idStr, expStr, sig] = m;
+  const exp = parseInt(expStr, 36);
+  if (!safeEqual(enc.encode(sig), enc.encode(await sign(env, `app:${act}`, idStr, exp)))) return fail("bad_token", 400);
+  if (!(exp > now())) return fail("expired", 410);
+  if (!(await allow(env, "tg:danger", 10, 3600))) return fail("rate_limited", 429);
+
+  const id = Number(idStr);
+  let text;
+  if (act === "del") {
+    const r = await removePost(env, request, VIA, id);
+    if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такой статьи нет." });
+    text = `Удалена статья «${cut(r.post.title, 80)}».`;
+  } else {
+    const r = await runUserAction(env, request, VIA, act, id);
+    if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такого пользователя нет." });
+    if (r.status === "admin") return fail("admin_protected", 403);
+    const who = maskEmail(r.user.email);
+    text = act === "blk" ? `Заблокирован ${who}. Сессии сброшены.`
+      : act === "unb" ? `Разблокирован ${who}.`
+      : `Сессии завершены у ${who} (удалено: ${r.count}).`;
+  }
+  // Владелец увидит действие и в чате: так видно, если панель открыл кто-то с его телефоном.
+  if (ctx.waitUntil) ctx.waitUntil(sendOwner(env, `<b>Действие из панели</b>\n${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}`, 3000));
+  return json({ ok: true, done: true, text });
+}
+
+// ---------- вход в обработку ----------
+export async function handleApp(context) {
+  const { request, env } = context;
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !env.TELEGRAM_BOT_TOKEN || !env.OWNER_CHAT_ID) return fail("not_found", 404);
+  if (env.TELEGRAM_DISABLED === "1") return fail("disabled", 503);
+  try {
+    const user = await verifyInitData(env, request.headers.get("Authorization"));
+    if (!user) {
+      if (!(await allow(env, `tgapp:bad:${clientIp(request)}`, 30, 60))) return fail("rate_limited", 429);
+      if (await allow(env, "tgapp:denied-log", 1, 600)) await audit(env, request, "tgapp.denied", null, "initData не прошла проверку");
+      return fail("unauthorized", 401);
+    }
+    if (!(await allow(env, "tgapp:req", 120, 60))) return fail("rate_limited", 429);
+
+    const p = context.params && context.params.path;
+    const path = (Array.isArray(p) ? p : p ? [p] : []).join("/");
+    const url = new URL(request.url);
+    const route = `${request.method} ${path}`;
+    const ctx = { env, request, waitUntil: context.waitUntil };
+
+    if (route === "GET summary") return await summary(env);
+    if (route === "GET series") return await series(env, url.searchParams.get("days"));
+    if (route === "GET events") return await events(env);
+    if (route === "GET posts") return await posts(env);
+    if (route === "POST posts/hide") return await togglePostRoute(ctx, false);
+    if (route === "POST posts/show") return await togglePostRoute(ctx, true);
+    if (route === "GET messages") return await messages(env);
+    if (route === "GET users") return await users(env);
+    const card = /^GET users\/(\d{1,10})$/.exec(route);
+    if (card) return await userCard(env, Number(card[1]));
+    if (route === "POST action/prepare") return await prepare(ctx);
+    if (route === "POST action/confirm") return await confirm(ctx);
+    return fail("not_found", 404);
+  } catch (_) {
+    return fail("server_error", 500);
+  }
+}

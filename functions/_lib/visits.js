@@ -52,6 +52,16 @@ async function visitors(env, day) {
   }
 }
 
+// Посетители по дням начиная с fromDay: { "2026-12-14": 5, ... }. Если таблицы нет (миграция 0007), вернёт null.
+export async function visitorCounts(env, fromDay) {
+  try {
+    const { results } = await env.DB.prepare("SELECT day, count(*) AS n FROM visits WHERE day >= ?1 GROUP BY day").bind(fromDay).all();
+    return Object.fromEntries(results.map((r) => [r.day, r.n]));
+  } catch (_) {
+    return null;
+  }
+}
+
 async function digestText(env, today) {
   const day = shiftDay(today, -1);
   const from = Math.floor(Date.parse(`${day}T00:00:00Z`) / 1000) - 5 * 3600; // начало дня по Ташкенту

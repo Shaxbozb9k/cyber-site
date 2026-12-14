@@ -19,7 +19,8 @@ export async function runCommand({ env, say }, cmd, arg) {
   return say(String(text).slice(0, 3900));
 }
 
-async function stats(env) {
+// Числа для /stats и для мини-приложения (одни и те же запросы, без копий).
+export async function siteStats(env) {
   const since = now() - DAY;
   const r = await env.DB.prepare(
     `SELECT
@@ -34,6 +35,11 @@ async function stats(env) {
        (SELECT count(*) FROM posts WHERE published = 0) AS drafts,
        (SELECT count(*) FROM messages WHERE is_read = 0) AS unread`
   ).bind(since).first();
+  return r;
+}
+
+async function stats(env) {
+  const r = await siteStats(env);
   return [
     "<b>Статус сайта</b>",
     `Пользователей: ${r.users} (подтвердили почту: ${r.verified}, новых за сутки: ${r.new24})`,

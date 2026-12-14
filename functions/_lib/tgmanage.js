@@ -7,23 +7,17 @@
 //    конкретному действию и цели: подделать, изменить цель или применить позже нельзя;
 //  - администратора блокировать и разлогинивать нельзя (проверка и при команде, и в момент подтверждения);
 //  - на подтверждённые действия лимит 10 в час; каждое действие пишется в журнал как tg.<действие>.
-import { allow, audit, cleanEmail, isAdmin, now, safeEqual, withBlockedColumn } from "./core.js";
+// Сами действия (запись в базу и журнал) лежат в tgactions.js: их же использует мини-приложение.
+import { allow, cleanEmail, now, safeEqual } from "./core.js";
+import { CONFIRM_TTL, checkUser, findUser, removePost, runUserAction, sign, togglePost } from "./tgactions.js";
 import { maskEmail, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
-const CONFIRM_TTL = 120; // секунд
 const enc = new TextEncoder();
 const e = tgEscape;
 
 export const MANAGE = new Set(["/hide", "/show", "/delete", "/block", "/unblock", "/logout"]);
-
-// ---------- подпись кнопок ----------
-async function sign(env, act, id, exp) {
-  // Отдельный ключ для подтверждений: тот же секрет, но с меткой, чтобы он не совпадал с заголовком вебхука.
-  const key = await crypto.subtle.importKey("raw", enc.encode(`confirm:${env.TELEGRAM_WEBHOOK_SECRET}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`${act}:${id}:${exp}`)));
-  return [...mac].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
-}
+const USER_ACT = { "/block": "blk", "/unblock": "unb", "/logout": "out" };
 
 async function askConfirm({ env, say }, act, id, text) {
   const exp = now() + CONFIRM_TTL;
@@ -41,48 +35,34 @@ export async function runManage(ctx, cmd, arg) {
   // Статьи.
   if (cmd === "/hide" || cmd === "/show" || cmd === "/delete") {
     if (!SLUG.test(target)) return say(`Укажи адрес статьи: <code>${cmd} slug</code> (список: /posts).`);
-    const p = await env.DB.prepare("SELECT id, title, published, post_date FROM posts WHERE slug = ?1").bind(target).first();
-    if (!p) return say("Статья с таким адресом не найдена. Список: /posts.");
-    const title = e(p.title);
-    if (cmd === "/delete") return askConfirm(ctx, "del", p.id, `<b>Удалить статью?</b>\n${title}\n<code>${e(target)}</code>\nЭто нельзя отменить.`);
-    if (cmd === "/hide") {
-      if (!p.published) return say("Статья уже скрыта.");
-      // updated_at строго больше created_at: так старая кнопка «Опубликовать» под черновиком уже не сработает.
-      await env.DB.prepare("UPDATE posts SET published = 0, updated_at = MAX(?2, created_at + 1) WHERE id = ?1").bind(p.id, now()).run();
-      await audit(env, request, "tg.hide", "telegram", target);
-      return say(`<b>Скрыта</b>\n${title}\nВернуть: <code>/show ${e(target)}</code>`);
+    if (cmd === "/delete") {
+      const p = await env.DB.prepare("SELECT id, title FROM posts WHERE slug = ?1").bind(target).first();
+      if (!p) return say("Статья с таким адресом не найдена. Список: /posts.");
+      return askConfirm(ctx, "del", p.id, `<b>Удалить статью?</b>\n${e(p.title)}\n<code>${e(target)}</code>\nЭто нельзя отменить.`);
     }
-    if (p.published) return say("Статья уже видна на сайте (если дата наступила).");
-    await env.DB.prepare("UPDATE posts SET published = 1, updated_at = MAX(?2, created_at + 1) WHERE id = ?1").bind(p.id, now()).run();
-    await audit(env, request, "tg.show", "telegram", target);
-    const later = p.post_date > tashkentToday() ? `\nПоявится на сайте ${e(p.post_date)}.` : "";
+    const publish = cmd === "/show";
+    const r = await togglePost(env, request, "tg", target, publish);
+    if (r.status === "missing") return say("Статья с таким адресом не найдена. Список: /posts.");
+    if (r.status === "same") return say(publish ? "Статья уже видна на сайте (если дата наступила)." : "Статья уже скрыта.");
+    const title = e(r.post.title);
+    if (!publish) return say(`<b>Скрыта</b>\n${title}\nВернуть: <code>/show ${e(target)}</code>`);
+    const later = r.post.post_date > tashkentToday() ? `\nПоявится на сайте ${e(r.post.post_date)}.` : "";
     return say(`<b>Показана</b>\n${title}${later}`);
   }
 
   // Пользователи.
   const email = cleanEmail(target);
   if (!email) return say(`Укажи почту: <code>${cmd} имя@почта.com</code>`);
-  let u;
-  try {
-    u = await withBlockedColumn((has) => env.DB.prepare(
-      `SELECT id, email, email_verified${has ? ", blocked_at" : ""} FROM users WHERE email = ?1`
-    ).bind(email).first());
-    if (u && cmd !== "/logout" && u.blocked_at === undefined) throw new Error("blocked_at");
-  } catch (err) {
-    if (/blocked_at/.test(String(err && err.message))) return say("Блокировка ещё не включена: примени миграцию 0006 (инструкция в docs/telegram-bot.md).");
-    throw err;
-  }
-  if (!u) return say("Такого пользователя нет.");
-  if (isAdmin(env, u)) return say("Администратора через бота блокировать и разлогинивать нельзя.");
+  const act = USER_ACT[cmd];
+  const u = await findUser(env, "email", email);
+  const chk = checkUser(env, act, u);
+  if (chk === "missing") return say("Такого пользователя нет.");
+  if (chk === "no_column") return say("Блокировка ещё не включена: примени миграцию 0006 (инструкция в docs/telegram-bot.md).");
+  if (chk === "admin") return say("Администратора через бота блокировать и разлогинивать нельзя.");
+  if (chk === "already") return say(act === "blk" ? "Этот пользователь уже заблокирован." : "Этот пользователь не заблокирован.");
   const who = e(maskEmail(u.email));
-  if (cmd === "/block") {
-    if (u.blocked_at) return say("Этот пользователь уже заблокирован.");
-    return askConfirm(ctx, "blk", u.id, `<b>Заблокировать ${who}?</b>\nВход закроется, открытые сессии будут сброшены.`);
-  }
-  if (cmd === "/unblock") {
-    if (!u.blocked_at) return say("Этот пользователь не заблокирован.");
-    return askConfirm(ctx, "unb", u.id, `<b>Разблокировать ${who}?</b>\nОн снова сможет входить.`);
-  }
+  if (act === "blk") return askConfirm(ctx, "blk", u.id, `<b>Заблокировать ${who}?</b>\nВход закроется, открытые сессии будут сброшены.`);
+  if (act === "unb") return askConfirm(ctx, "unb", u.id, `<b>Разблокировать ${who}?</b>\nОн снова сможет входить.`);
   return askConfirm(ctx, "out", u.id, `<b>Завершить все сессии ${who}?</b>\nЕго выкинет со всех устройств, пароль не меняется.`);
 }
 
@@ -110,34 +90,17 @@ export async function onManageButton(ctx, cq) {
 
   const id = Number(idStr);
   if (act === "del") {
-    const p = await env.DB.prepare("SELECT slug, title FROM posts WHERE id = ?1").bind(id).first();
-    if (!p) { await edit("Уже выполнено: такой статьи нет."); return true; }
-    await env.DB.prepare("DELETE FROM posts WHERE id = ?1").bind(id).run();
-    await audit(env, request, "tg.delete", "telegram", p.slug);
-    await edit(`<b>Удалено</b>\n${e(p.title)}`);
+    const r = await removePost(env, request, "tg", id);
+    await edit(r.status === "gone" ? "Уже выполнено: такой статьи нет." : `<b>Удалено</b>\n${e(r.post.title)}`);
     return true;
   }
 
-  const u = await withBlockedColumn((has) => env.DB.prepare(
-    `SELECT id, email, email_verified${has ? ", blocked_at" : ""} FROM users WHERE id = ?1`).bind(id).first());
-  if (!u) { await edit("Уже выполнено: такого пользователя нет."); return true; }
-  if (isAdmin(env, u)) { await edit("Администратора через бота трогать нельзя."); return true; } // повторная проверка в момент действия
-  const who = e(maskEmail(u.email));
-  if (act === "blk") {
-    await env.DB.batch([
-      env.DB.prepare("UPDATE users SET blocked_at = ?2 WHERE id = ?1 AND blocked_at IS NULL").bind(id, now()),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id),
-    ]);
-    await audit(env, request, "tg.block", "telegram", u.email);
-    await edit(`<b>Заблокирован</b>\n${who}\nСессии сброшены. Вернуть: /unblock с той же почтой.`);
-  } else if (act === "unb") {
-    await env.DB.prepare("UPDATE users SET blocked_at = NULL WHERE id = ?1").bind(id).run();
-    await audit(env, request, "tg.unblock", "telegram", u.email);
-    await edit(`<b>Разблокирован</b>\n${who}`);
-  } else {
-    const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id).run();
-    await audit(env, request, "tg.logout", "telegram", u.email);
-    await edit(`<b>Сессии завершены</b>\n${who}\nУдалено сессий: ${r.meta ? r.meta.changes : 0}`);
-  }
+  const r = await runUserAction(env, request, "tg", act, id);
+  if (r.status === "gone") { await edit("Уже выполнено: такого пользователя нет."); return true; }
+  if (r.status === "admin") { await edit("Администратора через бота трогать нельзя."); return true; } // повторная проверка в момент действия
+  const who = e(maskEmail(r.user.email));
+  if (act === "blk") await edit(`<b>Заблокирован</b>\n${who}\nСессии сброшены. Вернуть: /unblock с той же почтой.`);
+  else if (act === "unb") await edit(`<b>Разблокирован</b>\n${who}`);
+  else await edit(`<b>Сессии завершены</b>\n${who}\nУдалено сессий: ${r.count}`);
   return true;
 }
