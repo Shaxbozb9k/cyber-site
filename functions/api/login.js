@@ -1,6 +1,7 @@
 // POST /api/login  { email, password }
 import {
   allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
+  withBlockedColumn,
 } from "../_lib/core.js";
 
 export async function onRequestPost({ request, env }) {
@@ -20,15 +21,21 @@ export async function onRequestPost({ request, env }) {
     return fail("rate", 429, { "Retry-After": "900" });
   }
 
-  const row = await env.DB.prepare(
-    "SELECT id, email, pw_hash, pw_salt, pw_iter, email_verified, totp_enabled FROM users WHERE email = ?1"
-  ).bind(email).first();
+  // blocked_at появляется с миграцией 0006; до неё колонки нет, и блокировок тоже.
+  const row = await withBlockedColumn((has) => env.DB.prepare(
+    `SELECT id, email, pw_hash, pw_salt, pw_iter, email_verified, totp_enabled${has ? ", blocked_at" : ""} FROM users WHERE email = ?1`
+  ).bind(email).first());
 
   // Для несуществующей почты хеш всё равно считается: время ответа одинаковое.
   const passOk = await checkPassword(body.password, row);
   if (!row || !passOk) {
     await audit(env, request, "login.fail", email, row ? "wrong password" : "unknown email");
     return fail("invalid", 401);
+  }
+  // Пароль верный, но владелец заблокировал аккаунт: сессия не выдаётся. Об этом знает только тот, кто угадал пароль.
+  if (row.blocked_at) {
+    await audit(env, request, "login.blocked_user", email);
+    return fail("blocked", 403);
   }
   // Пароль верный, но почта не подтверждена. Говорим об этом только тому, кто знает пароль.
   if (row.email_verified !== 1) {

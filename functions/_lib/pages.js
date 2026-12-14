@@ -1,6 +1,6 @@
 // Публичные страницы, собираемые из базы: главная, блог, статья, советы, портфолио, страницы-разделы.
 // Вёрстка та же, что была в scripts/build.py; общий каркас (шапка, меню, подвал) берётся из shell.js.
-import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize } from "./render.js";
+import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize, VISIBLE_POST } from "./render.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
@@ -20,7 +20,7 @@ const postCard = (p) => `          <a class="post" href="/blog/${esc(p.slug)}" d
 
 const listPosts = (env, limit = 200) =>
   env.DB.prepare(
-    "SELECT slug, title, tag, summary, post_date FROM posts WHERE published = 1 ORDER BY post_date DESC, id DESC LIMIT ?1"
+    `SELECT slug, title, tag, summary, post_date FROM posts WHERE ${VISIBLE_POST} ORDER BY post_date DESC, id DESC LIMIT ?1`
   ).bind(limit).all().then((r) => r.results);
 
 export async function notFound(request, env) {
@@ -135,7 +135,7 @@ export async function postPage({ request, env, params }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
   const p = await env.DB.prepare(
-    "SELECT slug, title, tag, summary, body, post_date FROM posts WHERE slug = ?1 AND published = 1"
+    `SELECT slug, title, tag, summary, body, post_date FROM posts WHERE slug = ?1 AND ${VISIBLE_POST}`
   ).bind(slug).first();
   if (!p) return notFound(request, env);
   const body = `    <section class="page-head">

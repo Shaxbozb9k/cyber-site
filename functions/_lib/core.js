@@ -1,6 +1,8 @@
 // Общие функции для API входа: криптография, ответы, сессии, лимиты, письма.
 // Файлы в папках с подчёркиванием Cloudflare Pages не превращает в адреса API.
 
+import { fmtTime, maskEmail, maskIp, ownerAlertsOn, sendOwner, tgEscape } from "./telegram.js";
+
 const enc = new TextEncoder();
 
 // Cloudflare Workers разрешает PBKDF2 не больше 100 000 итераций.
@@ -137,15 +139,27 @@ export async function createSession(env, request, userId) {
   return { csrf, cookie: sessionCookie(request, token, SESSION_TTL) };
 }
 
+// Колонка users.blocked_at появляется с миграцией 0006. Пока миграция не применена, запрос выполняется без неё:
+// блокировок просто нет, а сайт работает как раньше. Так порядок «сначала деплой, потом миграция» ничего не ломает.
+export async function withBlockedColumn(run) {
+  try {
+    return await run(true);
+  } catch (e) {
+    if (/blocked_at/.test(String(e && e.message))) return run(false);
+    throw e;
+  }
+}
+
 export async function getSession(env, request) {
   const token = readCookie(request, cookieName(request));
   if (!token || token.length > 100) return null;
   const hash = await sha256hex(token);
-  const row = await env.DB.prepare(
+  // Заблокированный владельцем пользователь сессию не получает: ни старую, ни новую.
+  const row = await withBlockedColumn((has) => env.DB.prepare(
     `SELECT s.token_hash, s.csrf, s.mfa_ok, u.id, u.email, u.email_verified, u.totp_enabled
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ?1 AND s.expires_at > ?2`
-  ).bind(hash, now()).first();
+      WHERE s.token_hash = ?1 AND s.expires_at > ?2${has ? " AND u.blocked_at IS NULL" : ""}`
+  ).bind(hash, now()).first());
   if (!row) return null;
   const admin = isAdmin(env, row);
   return {
@@ -356,12 +370,43 @@ export async function cleanup(env) {
   ]);
 }
 
-// Запись в журнал безопасности. Сбой журнала никогда не должен ломать основной запрос.
+// События, о которых бот пишет владельцу сразу. Обычные входы и регистрации сюда не входят.
+const ALERTS = {
+  "login.blocked": "вход заблокирован: слишком много попыток",
+  "signup.blocked": "регистрация заблокирована: слишком много попыток",
+  "reset.blocked": "сброс пароля заблокирован: слишком много попыток",
+  "mfa.blocked": "проверка кода 2FA заблокирована: слишком много попыток",
+  "mfa.fail": "неверный код 2FA",
+  "login.ok.admin": "вход администратора (пароль принят, дальше проверка 2FA)",
+  "login.blocked_user": "попытка входа заблокированного пользователя (пароль верный)",
+};
+const FAIL_SERIES = 5;   // столько неудачных входов с одного IP ...
+const FAIL_WINDOW = 600; // ... за 10 минут считаются подозрительной серией
+
+// Уведомление владельцу в Telegram. Почта и IP показываются только с маской. Не больше 20 уведомлений в час.
+async function alertOwner(env, request, event, actor) {
+  if (!ownerAlertsOn(env)) return;
+  let what = ALERTS[event];
+  const ip = request ? clientIp(request) : null;
+  if (event === "login.fail" && ip) {
+    // Серия считается уже после записи текущей попытки: уведомляем ровно на пятой, а не на каждой следующей.
+    const r = await env.DB.prepare("SELECT count(*) AS n FROM audit_log WHERE event = 'login.fail' AND ip = ?1 AND ts > ?2")
+      .bind(ip, now() - FAIL_WINDOW).first();
+    if (r && r.n === FAIL_SERIES) what = `${FAIL_SERIES} неудачных входов с одного IP за 10 минут`;
+  }
+  if (!what) return;
+  if (!(await allow(env, "tg:notify", 20, 3600))) return;
+  await sendOwner(env,
+    `<b>Подозрительное событие</b>\n${tgEscape(what)}\nПочта: ${tgEscape(maskEmail(actor))}\nIP: ${tgEscape(maskIp(ip))}\nВремя: ${fmtTime(now())} (Ташкент)`);
+}
+
+// Запись в журнал безопасности. Сбой журнала (и уведомления) никогда не должен ломать основной запрос.
 export async function audit(env, request, event, actor = null, detail = null) {
   try {
     await env.DB.prepare("INSERT INTO audit_log (ts, event, actor, ip, detail) VALUES (?1, ?2, ?3, ?4, ?5)")
       .bind(now(), event, actor, request ? clientIp(request) : null, detail === null ? null : String(detail).slice(0, 300))
       .run();
+    await alertOwner(env, request, event, actor);
   } catch (_) { /* ignore */ }
 }
 

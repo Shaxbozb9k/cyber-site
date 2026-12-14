@@ -1,10 +1,10 @@
 // /sitemap.xml — карта сайта из базы: статичные страницы, статьи и страницы-разделы.
-import { esc } from "./_lib/render.js";
+import { esc, VISIBLE_POST } from "./_lib/render.js";
 
 export async function onRequest({ request, env }) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
   const origin = (env.SITE_ORIGIN || new URL(request.url).origin).replace(/\/$/, "");
-  const posts = (await env.DB.prepare("SELECT slug, post_date FROM posts WHERE published = 1 ORDER BY post_date DESC").all()).results;
+  const posts = (await env.DB.prepare(`SELECT slug, post_date FROM posts WHERE ${VISIBLE_POST} ORDER BY post_date DESC`).all()).results;
   const pages = (await env.DB.prepare("SELECT slug FROM pages WHERE published = 1 ORDER BY sort, id").all()).results;
   const urls = [
     ["/", null], ["/blog", null], ["/decode", null], ["/portfolio", null], ["/terms", null],
