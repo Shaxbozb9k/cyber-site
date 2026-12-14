@@ -11,6 +11,7 @@ import { allow, audit, fail, json, now, readJson, safeEqual } from "../_lib/core
 import { buildDraft, forwardSource, tashkentToday, tgApi, tgEscape } from "../_lib/telegram.js";
 import { COMMANDS, runCommand } from "../_lib/tgcommands.js";
 import { MANAGE, onManageButton, runManage } from "../_lib/tgmanage.js";
+import { onLoginButton, unlockAdmin } from "../_lib/tglogin.js";
 
 const enc = new TextEncoder();
 const ok = () => json({ ok: true });
@@ -34,6 +35,7 @@ const HELP = [
   "/block &lt;почта&gt; и /unblock &lt;почта&gt;: заблокировать или разблокировать (с подтверждением)",
   "/logout &lt;почта&gt;: завершить все сессии пользователя (с подтверждением)",
   "Админа блокировать нельзя. Кнопка подтверждения живёт 2 минуты.",
+  "/unlock: открыть вход админа на сайт после «Это не я» (блокировка и так снимается сама через 15 минут)",
   "",
   "Я сам напишу, если случится что-то подозрительное или придёт сообщение с сайта.",
 ].join("\n");
@@ -63,7 +65,7 @@ export async function onRequestPost({ request, env }) {
     const fromOwner = String(cq.from && cq.from.id) === owner && cq.message && cq.message.chat && String(cq.message.chat.id) === owner;
     if (!fromOwner || !(await allow(env, "tg:cmd", 60, 60))) return ok();
     try {
-      if (!(await onManageButton(ctx, cq))) await onDecision(ctx, cq);
+      if (!(await onLoginButton(ctx, cq)) && !(await onManageButton(ctx, cq))) await onDecision(ctx, cq);
     } catch {
       // Сбой базы (например, не применена миграция) не должен давать Telegram код 500: он начнёт повторять запрос.
       await ctx.say("Не получилось выполнить действие. Проверь, применены ли миграции, и попробуй ещё раз.");
@@ -92,6 +94,12 @@ export async function onRequestPost({ request, env }) {
         await ctx.say("Панель владельца: сводка, графики, статьи, люди и события.", {
           reply_markup: { inline_keyboard: [[{ text: "Открыть панель", web_app: { url: `${ctx.origin}/app` } }]] },
         });
+      }
+      else if (cmd === "/unlock") {
+        // Снять блокировку входа админа, которую включила кнопка «Это не я» или неверное число.
+        const was = await unlockAdmin(env);
+        if (was) await audit(env, request, "tg.unlock", "telegram");
+        await ctx.say(was ? "🔓 Вход админа открыт." : "Вход админа и так не закрыт.");
       }
       else if (COMMANDS.has(cmd)) await runCommand(ctx, cmd, rest.join(" "));
       else if (MANAGE.has(cmd)) await runManage(ctx, cmd, rest.join(" "));

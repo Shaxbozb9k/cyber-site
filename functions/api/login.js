@@ -3,6 +3,7 @@ import {
   allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
   withBlockedColumn,
 } from "../_lib/core.js";
+import { adminLockedUntil } from "../_lib/tglogin.js";
 
 export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
@@ -36,6 +37,11 @@ export async function onRequestPost({ request, env }) {
   if (row.blocked_at) {
     await audit(env, request, "login.blocked_user", email);
     return fail("blocked", 403);
+  }
+  // Вход админа закрыт после «Это не я» в Telegram (M8). Отвечаем как при лимите попыток, и только тому, кто знает пароль.
+  if (isAdmin(env, row) && (await adminLockedUntil(env))) {
+    await audit(env, request, "login.locked", email);
+    return fail("rate", 429, { "Retry-After": "900" });
   }
   // Пароль верный, но почта не подтверждена. Говорим об этом только тому, кто знает пароль.
   if (row.email_verified !== 1) {

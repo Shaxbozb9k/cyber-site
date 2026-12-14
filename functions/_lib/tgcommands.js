@@ -2,6 +2,7 @@
 // Ничего не меняют в базе. Почта показывается только с маской, IP здесь не выводится вовсе.
 import { cleanEmail, isAdmin, now, withBlockedColumn } from "./core.js";
 import { VISIBLE_POST } from "./render.js";
+import { adminLockedUntil } from "./tglogin.js";
 import { fmtTime, maskEmail, tashkentToday, tgEscape } from "./telegram.js";
 
 const DAY = 86400;
@@ -40,8 +41,10 @@ export async function siteStats(env) {
 
 async function stats(env) {
   const r = await siteStats(env);
+  const lock = await adminLockedUntil(env);
   return [
     "<b>Статус сайта</b>",
+    ...(lock ? [`🔒 Вход админа закрыт до ${fmtTime(lock)} (Ташкент). Открыть: /unlock`] : []),
     `Пользователей: ${r.users} (подтвердили почту: ${r.verified}, новых за сутки: ${r.new24})`,
     `За 24 часа: входов ${r.logins}, неудачных ${r.fails}, блокировок по лимиту ${r.blocked}`,
     `Статьи: опубликовано ${r.pub}, запланировано ${r.sched}, черновиков ${r.drafts}`,
