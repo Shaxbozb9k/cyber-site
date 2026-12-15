@@ -49,7 +49,7 @@ export async function homePage({ request, env }) {
   const body = `    <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-text">
-          <h1 class="glitch" data-i18n="home.title">Arbaletxon,​neee kayfiyat yo'q? Kayfiyatni ko'taring ❤️❤️❤️</h1>
+          <h1 class="glitch" data-i18n="home.title">Безопасность без лишней магии</h1>
           <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
           <div class="btns">
             <a class="btn primary" href="/decode">Открыть CYPHERN</a>
@@ -91,7 +91,7 @@ ${tiles}
   return htmlResponse(layout(request, env, {
     title: "CyberZen — кибербезопасность",
     desc: "Учебные материалы, разборы задач и инструменты по кибербезопасности.",
-    body, active: "", canonical: "/", scripts: ["home.js", "hearts.js"],
+    body, active: "", canonical: "/", scripts: ["home.js"],
   }), 200, request);
 }
 
