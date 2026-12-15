@@ -123,6 +123,7 @@
     disabled: "Панель выключена владельцем (TELEGRAM_DISABLED).",
     bot_unreachable: "Бот не ответил: кнопка подтверждения в чат не ушла. Ничего не удалено, попробуйте позже.",
     bad_request: "Не удалось обработать запрос.",
+    changed: "Запись уже изменили в другом месте. Обновите и повторите.",
     network: "Нет связи с сервером.",
     server_error: "Ошибка сервера. Попробуйте позже.",
   };
@@ -410,7 +411,20 @@
 
   const STATUS = { published: ["опубликована", "ok"], scheduled: ["запланирована", "warn"], draft: ["черновик", "warn"] };
 
+  // ---------- контент: статьи, советы, страницы ----------
+  let contentSub = "posts";   // "posts" | "tips" | "pages"
+  let editing = null;         // { kind: "tip" | "page", item: объект или null (новый) }
+  const SUBS = [["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"]];
+  const contentSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел контента" },
+    SUBS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(contentSub === id), onclick: () => { contentSub = id; editing = null; load(); } }, label)));
+
   async function viewContent() {
+    if (editing) return editing.kind === "tip" ? tipForm(editing.item) : pageForm(editing.item);
+    const pane = contentSub === "tips" ? await tipsPane() : contentSub === "pages" ? await pagesPane() : await postsPane();
+    return [contentSeg(), pane];
+  }
+
+  async function postsPane() {
     const ps = await api("GET", "posts");
     const posts = ps.posts.length ? ps.posts.map((p) => {
       const [label, cls] = STATUS[p.status] || [p.status, "warn"];
@@ -421,7 +435,138 @@
           h("button", { class: "btn small ghost", type: "button", onclick: () => togglePost(p) }, p.status === "draft" ? "Опубликовать" : "Скрыть"),
           h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("del", p.id)) }, "Удалить")));
     }) : [empty("Статей пока нет.")];
-    return [h("h2", {}, "Статьи"), posts];
+    return posts;
+  }
+
+  // Скрыть или показать совет/страницу (обратимо, без двух шагов).
+  async function setShown(kind, item, show) {
+    try {
+      await api("POST", `${kind}/${show ? "show" : "hide"}`, { id: item.id });
+      toast(show ? "Показано на сайте." : "Скрыто с сайта."); haptic("ok");
+    } catch (e) { toast(errText(e)); haptic("err"); }
+    load();
+  }
+  const pubChip = (on) => h("span", { class: "chip " + (on ? "ok" : "warn") }, on ? "на сайте" : "скрыт");
+
+  async function tipsPane() {
+    const { tips } = await api("GET", "tips");
+    const add = h("button", { class: "btn", type: "button", onclick: () => { editing = { kind: "tip", item: null }; load(); window.scrollTo(0, 0); } }, "+ Новый совет");
+    const list = tips.length ? tips.map((x) => h("div", { class: "card item" },
+      h("div", { class: "title" }, x.title),
+      h("p", { class: "snippet" }, x.body),
+      h("div", { class: "meta" }, pubChip(x.published), ` порядок ${x.sort}`),
+      h("div", { class: "actions" },
+        h("button", { class: "btn small", type: "button", onclick: () => { editing = { kind: "tip", item: x }; load(); window.scrollTo(0, 0); } }, "Править"),
+        h("button", { class: "btn small ghost", type: "button", onclick: () => setShown("tips", x, !x.published) }, x.published ? "Скрыть" : "Показать"),
+        h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("delt", x.id)) }, "Удалить")))) : [empty("Советов пока нет.")];
+    return [h("div", { class: "bar" }, add), h("p", { class: "hint info" }, `Советов: ${tips.length}. Они показываются на главной по порядку.`), list];
+  }
+
+  async function pagesPane() {
+    const { pages } = await api("GET", "pages");
+    const list = pages.length ? pages.map((x) => h("div", { class: "card item" },
+      h("div", { class: "title" }, x.title),
+      h("div", { class: "meta" }, `/p/${x.slug}`),
+      h("div", { class: "meta" }, pubChip(x.published), x.in_menu ? h("span", { class: "chip" }, "в меню") : null, ` порядок ${x.sort} · текст ${x.size} зн.`),
+      h("div", { class: "actions" },
+        h("button", { class: "btn small", type: "button", onclick: () => { editing = { kind: "page", item: x }; load(); window.scrollTo(0, 0); } }, "Править"),
+        h("button", { class: "btn small ghost", type: "button", onclick: () => setShown("pages", x, !x.published) }, x.published ? "Скрыть" : "Показать"),
+        h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("delp", x.id)) }, "Удалить")))) : [empty("Страниц пока нет.")];
+    return [h("p", { class: "hint info" }, "Здесь меняются название, порядок, меню и показ. Текст страницы и новые страницы пока делаются на сайте: полный редактор будет следующим этапом."), list];
+  }
+
+  // Поле формы: подпись, ввод и счётчик знаков.
+  function field(label, input, max) {
+    const counter = max ? h("span", { class: "counter" }) : null;
+    const upd = () => { if (counter) { const n = input.value.length; counter.textContent = `${n}/${max}`; counter.classList.toggle("over", n > max); } };
+    input.addEventListener("input", upd); upd();
+    return h("label", { class: "field" }, h("span", { class: "lab" }, label, counter), input);
+  }
+  const switchRow = (label, get, set) => {
+    const state = h("span", { class: "state" });
+    const paint = () => { state.textContent = get() ? "Вкл" : "Выкл"; b.setAttribute("aria-checked", String(get())); };
+    const b = h("button", { class: "switch", type: "button", role: "switch", "aria-label": label, onclick: () => { set(!get()); paint(); haptic("tap"); } },
+      h("span", { class: "knob", "aria-hidden": "true" }));
+    paint();
+    return h("div", { class: "field row-switch" }, h("span", { class: "lab" }, label), h("span", { class: "swgrp" }, state, b));
+  };
+
+  // Общая обвязка формы: сохранить (с защитой от двойного нажатия и от «затирания»), выйти с вопросом, если есть несохранённое.
+  function formShell(title, fields, save, isDirty) {
+    const err = h("div", { class: "err", role: "alert", hidden: true });
+    const showErr = (txt) => { err.textContent = txt; err.hidden = !txt; };
+    const saveBtn = h("button", { class: "btn", type: "button" }, "Сохранить");
+    let leaving = false;
+    const cancelBtn = h("button", { class: "btn ghost", type: "button" }, "Отмена");
+    const leave = () => { editing = null; load(); window.scrollTo(0, 0); };
+    cancelBtn.addEventListener("click", () => {
+      if (isDirty() && !leaving) { leaving = true; cancelBtn.textContent = "Выйти без сохранения?"; cancelBtn.classList.add("danger"); haptic("tap"); return; }
+      leave();
+    });
+    saveBtn.addEventListener("click", async () => {
+      if (saveBtn.disabled) return;
+      showErr("");
+      saveBtn.disabled = true; saveBtn.textContent = "Сохраняю…";
+      try { const msg = await save(); toast(msg || "Сохранено."); haptic("ok"); leave(); }
+      catch (e) {
+        showErr(e instanceof ApiError || e instanceof Error ? e.message : "Не удалось сохранить.");
+        haptic("err"); saveBtn.disabled = false; saveBtn.textContent = "Сохранить";
+      }
+    });
+    return [h("button", { class: "btn small ghost", type: "button", onclick: () => cancelBtn.click() }, "← Назад"),
+      h("div", { class: "card form" }, h("h2", {}, title), fields, err, h("div", { class: "actions" }, cancelBtn, saveBtn))];
+  }
+  const saveError = (e) => { throw new Error(e instanceof ApiError ? (FIELD_ERR[e.code] || errText(e)) : "Не удалось сохранить."); };
+  const FIELD_ERR = {
+    bad_title: "Заголовок: от 1 до 120 знаков.", bad_body: "Текст: от 1 до 500 знаков.",
+    changed: "Эту запись уже изменили в другом месте (на сайте или с другого телефона). Закройте форму, откройте запись заново и повторите правку, чтобы не затереть чужое.",
+  };
+
+  function tipForm(item) {
+    const isNew = !item;
+    const st = { published: isNew ? true : item.published };
+    const title = h("input", { class: "input", type: "text", maxlength: "120", autocomplete: "off", placeholder: "Например: Включите двухфакторную защиту" });
+    const body = h("textarea", { class: "input", rows: "6", maxlength: "500", placeholder: "Коротко и по делу, до 500 знаков" });
+    const sort = h("input", { class: "input", type: "number", inputmode: "numeric", min: "-999999", max: "999999", step: "1" });
+    title.value = isNew ? "" : item.title; body.value = isNew ? "" : item.body; sort.value = String(isNew ? 0 : item.sort);
+    const was = JSON.stringify([title.value, body.value, sort.value, st.published]);
+    const dirty = () => JSON.stringify([title.value, body.value, sort.value, st.published]) !== was;
+    const save = async () => {
+      const n = Number(sort.value);
+      if (!title.value.trim()) throw new Error(FIELD_ERR.bad_title);
+      if (!body.value.trim()) throw new Error(FIELD_ERR.bad_body);
+      if (sort.value.trim() === "" || !Number.isInteger(n) || Math.abs(n) >= 1e6) throw new Error("Порядок: целое число.");
+      try {
+        await api("POST", "tips/save", { id: isNew ? undefined : item.id, updated_at: isNew ? undefined : item.updated_at, title: title.value, body: body.value, sort: n, published: st.published });
+      } catch (e) { saveError(e); }
+      return isNew ? "Совет добавлен." : "Совет сохранён.";
+    };
+    return formShell(isNew ? "Новый совет" : "Правка совета", [
+      field("Заголовок", title, 120), field("Текст", body, 500), field("Порядок (меньше число, выше в списке)", sort),
+      switchRow("Показывать на сайте", () => st.published, (v) => { st.published = v; })], save, dirty);
+  }
+
+  function pageForm(item) {
+    const st = { published: item.published, in_menu: item.in_menu };
+    const title = h("input", { class: "input", type: "text", maxlength: "120", autocomplete: "off" });
+    const sort = h("input", { class: "input", type: "number", inputmode: "numeric", min: "-999999", max: "999999", step: "1" });
+    title.value = item.title; sort.value = String(item.sort);
+    const was = JSON.stringify([title.value, sort.value, st.published, st.in_menu]);
+    const dirty = () => JSON.stringify([title.value, sort.value, st.published, st.in_menu]) !== was;
+    const save = async () => {
+      const n = Number(sort.value);
+      if (!title.value.trim()) throw new Error(FIELD_ERR.bad_title);
+      if (sort.value.trim() === "" || !Number.isInteger(n) || Math.abs(n) >= 1e6) throw new Error("Порядок: целое число.");
+      try {
+        await api("POST", "pages/save", { id: item.id, updated_at: item.updated_at, title: title.value, sort: n, in_menu: st.in_menu, published: st.published });
+      } catch (e) { saveError(e); }
+      return "Страница сохранена.";
+    };
+    return formShell("Правка страницы", [
+      h("p", { class: "hint" }, `Адрес: /p/${item.slug}. Текст и адрес здесь не меняются.`),
+      field("Название", title, 120), field("Порядок (меньше число, выше в меню)", sort),
+      switchRow("Показывать на сайте", () => st.published, (v) => { st.published = v; }),
+      switchRow("Ссылка в меню", () => st.in_menu, (v) => { st.in_menu = v; })], save, dirty);
   }
 
   function userChips(u) {
@@ -597,7 +742,9 @@
     "tgapp.denied": "Отказ во входе в панель",
   };
   const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик",
-    deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны" };
+    deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны",
+    tipnew: "добавлен совет", tipedit: "изменён совет", tipshow: "показан совет", tiphide: "скрыт совет", deltip: "удалён совет",
+    pageedit: "изменена страница", pageshow: "показана страница", pagehide: "скрыта страница", delpage: "удалена страница" };
   function eventLabel(ev) {
     if (EVENTS[ev]) return EVENTS[ev];
     const m = /^tg\.(app\.)?(\w+)$/.exec(ev);
@@ -668,7 +815,7 @@
       if (my === renderId) viewEl.replaceChildren(errBox(e));
     }
   }
-  function switchTab(t, sub) { tab = t; openUser = null; if (t === "people" && sub) peopleSub = sub; renderNav(); load(); window.scrollTo(0, 0); haptic("tap"); }
+  function switchTab(t, sub) { tab = t; openUser = null; editing = null; if (t === "people" && sub) peopleSub = sub; renderNav(); load(); window.scrollTo(0, 0); haptic("tap"); }
 
   const nav = h("nav", { class: "tabs", role: "tablist", "aria-label": "Разделы" });
   function renderNav() {

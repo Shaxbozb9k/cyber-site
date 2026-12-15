@@ -35,6 +35,60 @@ export async function removePost(env, request, via, id) {
   return { status: "ok", post: p };
 }
 
+// ---------- советы и страницы (мини-приложение) ----------
+// Правка защищена от «затирания»: клиент присылает updated_at, который видел, и при расхождении правка не применяется (changed).
+// Если updated_at не передан, запись не трогаем (stale). Результат: ok | missing | changed.
+const own = (v) => Number.isInteger(v) && v > 0;
+
+export async function saveTip(env, request, via, id, vals, seen) {
+  const t = now();
+  if (id === null) {
+    const res = await env.DB.prepare("INSERT INTO tips (title, body, sort, published, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)")
+      .bind(vals.title, vals.body, vals.sort, vals.published, t).run();
+    await audit(env, request, `${via}.tipnew`, "telegram", `id ${res.meta.last_row_id}`);
+    return { status: "ok", id: res.meta.last_row_id, updated_at: t };
+  }
+  if (!own(seen)) return { status: "changed" };
+  const upd = Math.max(t, seen + 1); // всегда строго больше прежнего: две правки в одну секунду не склеятся
+  const res = await env.DB.prepare("UPDATE tips SET title = ?1, body = ?2, sort = ?3, published = ?4, updated_at = ?5 WHERE id = ?6 AND updated_at = ?7")
+    .bind(vals.title, vals.body, vals.sort, vals.published, upd, id, seen).run();
+  if (res.meta.changes !== 1) return { status: (await env.DB.prepare("SELECT 1 AS x FROM tips WHERE id = ?1").bind(id).first()) ? "changed" : "missing" };
+  await audit(env, request, `${via}.tipedit`, "telegram", `id ${id}`);
+  return { status: "ok", id, updated_at: upd };
+}
+
+export async function savePageMeta(env, request, via, id, vals, seen) {
+  if (!own(seen)) return { status: "changed" };
+  const upd = Math.max(now(), seen + 1);
+  const res = await env.DB.prepare("UPDATE pages SET title = ?1, in_menu = ?2, sort = ?3, published = ?4, updated_at = ?5 WHERE id = ?6 AND updated_at = ?7")
+    .bind(vals.title, vals.in_menu, vals.sort, vals.published, upd, id, seen).run();
+  if (res.meta.changes !== 1) return { status: (await env.DB.prepare("SELECT 1 AS x FROM pages WHERE id = ?1").bind(id).first()) ? "changed" : "missing" };
+  await audit(env, request, `${via}.pageedit`, "telegram", `id ${id}`);
+  return { status: "ok", id, updated_at: upd };
+}
+
+// Скрыть или показать (table: tips | pages). Результат: missing | same | ok (+ updated_at).
+export async function setPublished(env, request, via, table, id, publish) {
+  if (table !== "tips" && table !== "pages") throw new Error("bad table");
+  const row = await env.DB.prepare(`SELECT published, updated_at FROM ${table} WHERE id = ?1`).bind(id).first();
+  if (!row) return { status: "missing" };
+  if (row.published === (publish ? 1 : 0)) return { status: "same", updated_at: row.updated_at };
+  const upd = Math.max(now(), row.updated_at + 1);
+  await env.DB.prepare(`UPDATE ${table} SET published = ?2, updated_at = ?3 WHERE id = ?1`).bind(id, publish ? 1 : 0, upd).run();
+  await audit(env, request, `${via}.${table === "tips" ? "tip" : "page"}${publish ? "show" : "hide"}`, "telegram", `id ${id}`);
+  return { status: "ok", updated_at: upd };
+}
+
+// Удалить совет или страницу. Результат: gone | ok (+ row).
+export async function removeContent(env, request, via, table, id) {
+  if (table !== "tips" && table !== "pages") throw new Error("bad table");
+  const row = await env.DB.prepare(`SELECT id, title FROM ${table} WHERE id = ?1`).bind(id).first();
+  if (!row) return { status: "gone" };
+  await env.DB.prepare(`DELETE FROM ${table} WHERE id = ?1`).bind(id).run();
+  await audit(env, request, `${via}.${table === "tips" ? "deltip" : "delpage"}`, "telegram", `id ${id}`);
+  return { status: "ok", row };
+}
+
 // ---------- пользователи ----------
 // by: "id" или "email". Поле blocked_at есть только после миграции 0006 (без неё будет undefined).
 export const findUser = (env, by, value) => withBlockedColumn((has) => env.DB.prepare(

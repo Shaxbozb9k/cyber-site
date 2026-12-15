@@ -12,11 +12,13 @@
 //    подписанный токен на 2 минуты, «confirm» его проверяет; админа трогать нельзя (проверка и там, и там); лимит 10 в час общий с ботом;
 //  - удаление пользователя в три шага: после «confirm» панель ничего не удаляет, а шлёт владельцу в чат кнопку (подпись бота,
 //    2 минуты); удаляет только нажатие этой кнопки (tgmanage.js);
+//  - советы и страницы: правка с проверкой updated_at (409 changed, если запись изменили в другом месте), удаление в два шага;
 //  - пометки «прочитано» обратимы: без двух шагов, лимит 300 в час, в журнал не пишутся (кроме «прочитать все»);
 //  - всё пишется в журнал как tg.app.<действие>, владельцу в Telegram приходит уведомление о действии;
 //  - TELEGRAM_DISABLED=1 выключает панель так же, как бота.
 import { allow, audit, clientIp, fail, isAdmin, json, now, readJson, safeEqual, withBlockedColumn } from "./core.js";
-import { CONFIRM_TTL, checkUser, findUser, removeMessage, removePost, runUserAction, setMessageRead, sign, togglePost } from "./tgactions.js";
+import { CONFIRM_TTL, checkUser, findUser, removeContent, removeMessage, removePost, runUserAction, savePageMeta, saveTip, setMessageRead, setPublished, sign, togglePost } from "./tgactions.js";
+import { vPageMeta, vTip } from "./content.js";
 import { siteStats } from "./tgcommands.js";
 import { maskEmail, maskIp, sendOwner, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 import { visitorCounts } from "./visits.js";
@@ -223,7 +225,54 @@ async function togglePostRoute(ctx, publish) {
   return json({ ok: true, changed: true, title: cut(r.post.title, 120) });
 }
 
-const ACTIONS = new Set(["del", "delm", "delu", "blk", "unb", "out"]);
+// ---------- советы и страницы ----------
+async function tipsList(env) {
+  const { results } = await env.DB.prepare("SELECT id, title, body, sort, published, updated_at FROM tips ORDER BY sort, id LIMIT 200").all();
+  return json({ ok: true, tips: results.map((r) => ({ id: r.id, title: r.title, body: r.body, sort: r.sort, published: r.published === 1, updated_at: r.updated_at })) });
+}
+async function pagesList(env) {
+  const { results } = await env.DB.prepare("SELECT id, slug, title, in_menu, sort, published, updated_at, length(body) AS len FROM pages ORDER BY sort, id LIMIT 200").all();
+  return json({ ok: true, pages: results.map((r) => ({ id: r.id, slug: r.slug, title: r.title, in_menu: r.in_menu === 1, sort: r.sort, published: r.published === 1, updated_at: r.updated_at, size: r.len })) });
+}
+const idOf = (v) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 2147483647 ? v : null);
+const seenOf = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 1e11 ? v : null);
+const SAVE_ERR = { missing: ["not_found", 404], changed: ["changed", 409] };
+
+async function tipSave(ctx) {
+  const body = await readJson(ctx.request, 4000);
+  if (!body || typeof body !== "object") return fail("bad_json", 400);
+  const isNew = body.id === undefined || body.id === null;
+  const id = isNew ? null : idOf(body.id);
+  if (!isNew && id === null) return fail("bad_request", 400);
+  const { vals, error } = vTip(body);
+  if (error) return fail(error, 400);
+  if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
+  const r = await saveTip(ctx.env, ctx.request, VIA, id, vals, isNew ? null : seenOf(body.updated_at));
+  if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
+  return json({ ok: true, id: r.id, updated_at: r.updated_at }, isNew ? 201 : 200);
+}
+async function pageSave(ctx) {
+  const body = await readJson(ctx.request, 4000);
+  const id = body && idOf(body.id);
+  if (!id) return fail("bad_request", 400);
+  const { vals, error } = vPageMeta(body);
+  if (error) return fail(error, 400);
+  if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
+  const r = await savePageMeta(ctx.env, ctx.request, VIA, id, vals, seenOf(body.updated_at));
+  if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
+  return json({ ok: true, id, updated_at: r.updated_at });
+}
+async function publishRoute(ctx, table, publish) {
+  const body = await readJson(ctx.request, 1000);
+  const id = body && idOf(body.id);
+  if (!id) return fail("bad_request", 400);
+  if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
+  const r = await setPublished(ctx.env, ctx.request, VIA, table, id, publish);
+  if (r.status === "missing") return fail("not_found", 404);
+  return json({ ok: true, changed: r.status === "ok", updated_at: r.updated_at });
+}
+
+const ACTIONS = new Set(["del", "delm", "delu", "blk", "unb", "out", "delt", "delp"]);
 const USER_TEXT = {
   delu: (who) => `Удалить пользователя ${who} насовсем? Аккаунт, сессии и коды восстановления исчезнут. После этого бот пришлёт в чат кнопку: пока вы её не нажмёте, ничего не удалится.`,
   blk: (who) => `Заблокировать ${who}? Вход закроется, открытые сессии будут сброшены.`,
@@ -244,6 +293,12 @@ async function prepare(ctx) {
     const p = await env.DB.prepare("SELECT title FROM posts WHERE id = ?1").bind(id).first();
     if (!p) return fail("not_found", 404);
     text = `Удалить статью «${cut(p.title, 80)}»? Это нельзя отменить.`;
+  } else if (act === "delt" || act === "delp") {
+    const table = act === "delt" ? "tips" : "pages";
+    const row = await env.DB.prepare(`SELECT title FROM ${table} WHERE id = ?1`).bind(id).first();
+    if (!row) return fail("not_found", 404);
+    text = act === "delt" ? `Удалить совет «${cut(row.title, 80)}»? Это нельзя отменить.`
+      : `Удалить страницу «${cut(row.title, 80)}» вместе с текстом? Адрес перестанет открываться. Это нельзя отменить.`;
   } else if (act === "delm") {
     const m = await env.DB.prepare("SELECT name FROM messages WHERE id = ?1").bind(id).first();
     if (!m) return fail("not_found", 404);
@@ -262,7 +317,7 @@ async function prepare(ctx) {
 async function confirm(ctx) {
   const { env, request } = ctx;
   const body = await readJson(request, 1000);
-  const m = /^(delm|delu|del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
+  const m = /^(delm|delu|delt|delp|del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
   if (!m) return fail("bad_token", 400);
   const [, act, idStr, expStr, sig] = m;
   const exp = parseInt(expStr, 36);
@@ -276,6 +331,11 @@ async function confirm(ctx) {
     const r = await removePost(env, request, VIA, id);
     if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такой статьи нет." });
     text = `Удалена статья «${cut(r.post.title, 80)}».`;
+  } else if (act === "delt" || act === "delp") {
+    const r = await removeContent(env, request, VIA, act === "delt" ? "tips" : "pages", id);
+    const what = act === "delt" ? "совета" : "страницы";
+    if (r.status === "gone") return json({ ok: true, done: false, text: `Уже выполнено: такого ${what} нет.` });
+    text = act === "delt" ? `Удалён совет «${cut(r.row.title, 80)}».` : `Удалена страница «${cut(r.row.title, 80)}».`;
   } else if (act === "delm") {
     const r = await removeMessage(env, request, VIA, id);
     if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такого сообщения нет." });
@@ -339,6 +399,14 @@ export async function handleApp(context) {
     if (route === "POST messages/read") return await messageRead(ctx);
     if (route === "POST messages/read_all") return await messageReadAll(ctx);
     if (route === "GET users") return await users(env, url);
+    if (route === "GET tips") return await tipsList(env);
+    if (route === "POST tips/save") return await tipSave(ctx);
+    if (route === "POST tips/show") return await publishRoute(ctx, "tips", true);
+    if (route === "POST tips/hide") return await publishRoute(ctx, "tips", false);
+    if (route === "GET pages") return await pagesList(env);
+    if (route === "POST pages/save") return await pageSave(ctx);
+    if (route === "POST pages/show") return await publishRoute(ctx, "pages", true);
+    if (route === "POST pages/hide") return await publishRoute(ctx, "pages", false);
     const card = /^GET users\/(\d{1,10})$/.exec(route);
     if (card) return await userCard(env, Number(card[1]));
     if (route === "POST action/prepare") return await prepare(ctx);

@@ -11,19 +11,12 @@
 import { audit, checkPost, fail, isAdmin, json, now, readJson, requireAdmin } from "../../_lib/core.js";
 import { safeUrl } from "../../_lib/render.js";
 import { removeUserRows } from "../../_lib/tgactions.js";
+import { CONTROL, flag, int, str, vTip } from "../../_lib/content.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
-// ---------- проверка полей ----------
-const str = (v, min, max) => {
-  if (typeof v !== "string") return null;
-  const s = v.replace(CONTROL, "").trim();
-  return s.length >= min && s.length <= max ? s : null;
-};
-const flag = (v) => (v === true || v === 1 || v === "1" ? 1 : 0);
-const int = (v, d = 0) => (Number.isInteger(v) && Math.abs(v) < 1e6 ? v : d);
+// ---------- проверка полей (общая часть в _lib/content.js) ----------
 const realDate = (s) => DATE.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().startsWith(s);
 
 function vPost(b) {
@@ -36,11 +29,6 @@ function vPost(b) {
   if (!body) return { error: "bad_body" };
   if (typeof b.post_date !== "string" || !realDate(b.post_date)) return { error: "bad_date" };
   return { vals: { slug, title, tag: b.tag, summary, body, post_date: b.post_date, published: flag(b.published) } };
-}
-function vTip(b) {
-  const title = str(b.title, 1, 120); if (!title) return { error: "bad_title" };
-  const body = str(b.body, 1, 500); if (!body) return { error: "bad_body" };
-  return { vals: { title, body, sort: int(b.sort), published: flag(b.published) } };
 }
 function vPage(b) {
   const slug = typeof b.slug === "string" ? b.slug.trim() : "";
