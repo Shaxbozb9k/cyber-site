@@ -1,6 +1,7 @@
 // Публичные страницы, собираемые из базы: главная, блог, статья, советы, портфолио, страницы-разделы.
 // Вёрстка та же, что была в scripts/build.py; общий каркас (шапка, меню, подвал) берётся из shell.js.
 import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize, VISIBLE_POST } from "./render.js";
+import { countPostView, postViews } from "./visits.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
@@ -131,18 +132,22 @@ ${tips}
   }), 200, request);
 }
 
-export async function postPage({ request, env, params }) {
+export async function postPage({ request, env, params, waitUntil }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
   const p = await env.DB.prepare(
     `SELECT slug, title, tag, summary, body, post_date FROM posts WHERE slug = ?1 AND ${VISIBLE_POST}`
   ).bind(slug).first();
   if (!p) return notFound(request, env);
+  // Прочтения: засчитываем в фоне, показываем число, которое было до этого открытия. Ноль и ошибка базы: не показываем.
+  if (request.method === "GET" && waitUntil) waitUntil(countPostView(env, request, p.slug));
+  const views = await postViews(env, p.slug);
+  const viewsHtml = views ? ` <span class="post-views">Прочитали: ${views}</span>` : "";
   const body = `    <section class="page-head">
       <div class="wrap">
         <p class="crumbs"><a href="/blog" data-i18n="back.blog">← все статьи</a></p>
         <h1>${esc(p.title)}</h1>
-        <p class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span></p>
+        <p class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span>${viewsHtml}</p>
       </div>
     </section>
 

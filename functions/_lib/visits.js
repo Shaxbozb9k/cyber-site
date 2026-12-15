@@ -1,7 +1,7 @@
 // Счётчик посетителей и ежедневная сводка владельцу в Telegram (этап M5).
 // Ничего здесь не должно ломать и замедлять сайт: всё идёт в фоне (waitUntil) и обёрнуто в try/catch.
 // IP и браузер в базу не попадают: хранится только обрезанный хеш за день (см. migrations/0007_visits.sql).
-import { now, sha256hex } from "./core.js";
+import { getSession, now, sha256hex } from "./core.js";
 import { ownerAlertsOn, sendOwner, tashkentToday, tgEscape } from "./telegram.js";
 
 const BOT_UA = /bot|crawl|spider|slurp|preview|monitor|uptime|scan|curl|wget|python|http-?client|headless|lighthouse|java\/|go-http|libwww|fetch|facebookexternalhit/i;
@@ -13,6 +13,11 @@ export function isPageView(request, response) {
   if (!(response.headers.get("Content-Type") || "").includes("text/html")) return false;
   const path = new URL(request.url).pathname;
   if (path === "/app" || path.startsWith("/app/") || path.startsWith("/api/")) return false;
+  return isHumanBrowser(request);
+}
+
+// Не предзагрузка и не бот: общее правило для счётчика сайта и счётчика статей.
+function isHumanBrowser(request) {
   const purpose = `${request.headers.get("Purpose") || ""} ${request.headers.get("Sec-Purpose") || ""}`;
   if (/prefetch|prerender/i.test(purpose)) return false;
   const ua = request.headers.get("User-Agent") || "";
@@ -39,6 +44,43 @@ export async function countVisit(env, request) {
     await env.DB.prepare("INSERT OR IGNORE INTO visits (day, vid) VALUES (?1, ?2)").bind(day, vid).run();
   } catch (_) {
     brokenUntil = Date.now() + PAUSE_MS;
+  }
+}
+
+// ---------- прочтения статей (этап M9) ----------
+// Сколько раз прочитана статья. null = таблицы нет (миграция 0009 не применена): тогда число просто не показывается.
+export async function postViews(env, slug) {
+  try {
+    const row = await env.DB.prepare("SELECT n FROM post_views WHERE slug = ?1").bind(slug).first();
+    return row ? row.n : 0;
+  } catch (_) {
+    return null;
+  }
+}
+
+let postBrokenUntil = 0;
+
+// Один человек за день = одно прочтение статьи. Не считаются боты, предзагрузка и сам админ (он открывает свои статьи).
+export async function countPostView(env, request, slug) {
+  if (!env.DB || Date.now() < postBrokenUntil || request.method !== "GET" || !isHumanBrowser(request)) return;
+  try {
+    if (/(?:^|;\s*)(?:__Host-)?sid=/.test(request.headers.get("Cookie") || "")) {
+      const s = await getSession(env, request);
+      if (s && s.user.admin) return;
+    }
+    const day = tashkentToday();
+    const ip = request.headers.get("CF-Connecting-IP") || "local";
+    const ua = request.headers.get("User-Agent") || "";
+    const vid = (await sha256hex(`post:${visitSalt(env)}:${day}:${slug}:${ip}:${ua}`)).slice(0, 16);
+    const [ins] = await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO post_seen (day, slug, vid) VALUES (?1, ?2, ?3)").bind(day, slug, vid),
+    ]);
+    if (!ins.meta || ins.meta.changes !== 1) return;   // сегодня этот читатель уже засчитан
+    await env.DB.prepare(
+      "INSERT INTO post_views (slug, n) VALUES (?1, 1) ON CONFLICT(slug) DO UPDATE SET n = n + 1"
+    ).bind(slug).run();
+  } catch (_) {
+    postBrokenUntil = Date.now() + PAUSE_MS;
   }
 }
 
@@ -112,6 +154,7 @@ export async function maybeSendDigest(env) {
       return;
     }
     try { await env.DB.prepare("DELETE FROM visits WHERE day < ?1").bind(shiftDay(today, -90)).run(); } catch (_) { /* таблицы нет */ }
+    try { await env.DB.prepare("DELETE FROM post_seen WHERE day < ?1").bind(shiftDay(today, -2)).run(); } catch (_) { /* таблицы нет */ }
   } catch (_) {
     checkedDay = "";
     retryAt = Date.now() + PAUSE_MS;
