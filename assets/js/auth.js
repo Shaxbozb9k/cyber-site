@@ -588,6 +588,50 @@
       setStatus(errKey(r, "au.e.mfa."), "bad");
     });
   }
+  // ---------- сводка аккаунта: шапка, плитки, активные входы ----------
+  const DT = { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" };
+  const fmt = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", DT);
+  const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString("ru-RU", { dateStyle: "long", timeZone: "Asia/Tashkent" });
+  async function initSummary() {
+    const name = $("acc-name");
+    if (!name) return;
+    // шапка известна сразу из сессии
+    name.textContent = me.email;
+    $("acc-ava").textContent = (Array.from(me.email.trim())[0] || "?").toUpperCase();
+    const r = await api("account");
+    const d = r.data;
+    if (!d || !d.ok) return; // страница остаётся рабочей без сводки
+    $("acc-since").textContent = d.created_at ? `Аккаунт создан ${fmtDay(d.created_at)}` : "";
+    $("acc-t-sess").textContent = String(d.sessions.length);
+    $("acc-t-prev").textContent = d.previous_login ? fmt(d.previous_login) : "—";
+    $("acc-tiles").hidden = false;
+    const list = $("acc-sess");
+    list.replaceChildren(...d.sessions.map((s) => {
+      const li = document.createElement("li");
+      li.textContent = `${s.current ? "Этот вход" : "Другой вход"}: с ${fmt(s.started)}, действует до ${fmt(s.expires)}`;
+      if (s.current) li.className = "cur";
+      return li;
+    }));
+    const others = d.sessions.filter((s) => !s.current).length;
+    $("acc-sess-note").textContent = others ? `Других входов: ${others}. Если какой-то из них не ваш, закройте их и смените пароль.` : "Других входов нет.";
+    const btn = $("acc-others");
+    btn.hidden = !others;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const st = $("acc-others-state");
+      const res = await api("account", { action: "logout_others" });
+      btn.disabled = false;
+      if (res.data && res.data.ok) {
+        st.dataset.level = "ok";
+        st.textContent = res.data.closed ? t("au.a.others.ok", { n: res.data.closed }) : t("au.a.others.none");
+        initSummary();
+        return;
+      }
+      st.dataset.level = "bad";
+      st.textContent = t(errKey(res));
+    };
+  }
+
   function initAccount() {
     if (!$("acc")) return;
     if (!me) {
@@ -597,6 +641,7 @@
     showRole();
     $("acc").hidden = false;
     setStatus("", "");
+    initSummary();
     initProfile();
     initChange();
   }

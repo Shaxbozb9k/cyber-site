@@ -501,3 +501,24 @@ body.page-term { background: #000; color: var(--phos); }
   .logo .caret { animation: none; }
   .btn, a.post, a.area { transition: none; }
 }
+
+/* ===== Аккаунт: шапка, плитки, карточки ===== */
+.acc-head { display: flex; align-items: center; gap: 1rem; margin: 0 0 1.25rem; min-width: 0; }
+.acc-ava { flex: none; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; background: var(--screen); color: var(--phos); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font: 700 1.6rem var(--mono); }
+.acc-who { min-width: 0; }
+.acc-name { font: 700 1.15rem var(--mono); overflow-wrap: anywhere; }
+.acc-since { color: var(--muted); font-size: .92rem; }
+.acc-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.5rem; max-width: 560px; }
+.acc-tile { background: var(--paper-2); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: .8rem 1rem; min-width: 0; }
+.acc-v { font: 700 1.15rem var(--mono); overflow-wrap: anywhere; }
+.acc-l { color: var(--muted); font-size: .88rem; margin-top: .2rem; }
+.acc-card { border: 3px solid var(--ink); box-shadow: var(--shadow); background: var(--paper-2); padding: 1.1rem 1.25rem 1.4rem; margin: 0 0 1.75rem; max-width: 640px; min-width: 0; }
+.acc-card > h2 { margin-top: 0; }
+.acc-card .form { margin-bottom: 0; }
+.acc-h3 { font: 700 1rem var(--mono); margin: 1.4rem 0 .6rem; }
+.acc-h3:first-of-type { margin-top: .4rem; }
+.acc-sess { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .5rem; }
+.acc-sess li { border: 2px solid var(--ink); background: var(--paper); padding: .5rem .75rem; font-size: .92rem; overflow-wrap: anywhere; }
+.acc-sess li.cur { border-width: 3px; font-weight: 600; }
+#acc-others { margin: .4rem 0 .2rem; }
+@media (max-width: 480px) { .acc-tiles { grid-template-columns: minmax(0, 1fr); } }

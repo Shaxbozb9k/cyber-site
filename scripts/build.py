@@ -368,9 +368,21 @@ def build_verify():
 
 def build_account():
     form = """        <div id="acc" hidden>
+          <div class="acc-head">
+            <span class="acc-ava" id="acc-ava" aria-hidden="true">?</span>
+            <div class="acc-who">
+              <div class="acc-name" id="acc-name"></div>
+              <div class="acc-since" id="acc-since"></div>
+            </div>
+          </div>
+          <div class="acc-tiles" id="acc-tiles" hidden>
+            <div class="acc-tile"><div class="acc-v" id="acc-t-sess">—</div><div class="acc-l">Активных входов</div></div>
+            <div class="acc-tile"><div class="acc-v" id="acc-t-prev">—</div><div class="acc-l">Предыдущий вход</div></div>
+          </div>
           <p class="tool-note" id="acc-role" hidden></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
+          <section class="acc-card" aria-labelledby="p-title">
           <h2 id="p-title">Профиль</h2>
           <p class="tool-note" id="p-admin-note" hidden>Вы администратор. Никнейм закреплён, личные данные необязательны. <a href="/admin">Открыть админ-панель</a></p>
           <form id="profile-form" class="form" novalidate>
@@ -400,7 +412,15 @@ def build_account():
             <input id="p-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
             <button class="btn primary" type="submit">Сохранить профиль</button>
           </form>
-          <h2 data-i18n="au.chg.title">Сменить пароль</h2>
+          </section>
+          <section class="acc-card" aria-labelledby="s-title">
+          <h2 id="s-title">Безопасность</h2>
+          <h3 class="acc-h3">Активные входы</h3>
+          <ul class="acc-sess" id="acc-sess" aria-live="polite"></ul>
+          <p class="tool-note" id="acc-sess-note"></p>
+          <button class="btn" type="button" id="acc-others" hidden>Выйти на других устройствах</button>
+          <p class="result" id="acc-others-state" role="status" aria-live="polite"></p>
+          <h3 class="acc-h3" data-i18n="au.chg.title">Сменить пароль</h3>
           <form id="change-form" class="form" novalidate>
             <label for="c-cur" data-i18n="au.chg.cur">Текущий пароль</label>
             <input id="c-cur" name="current" type="password" maxlength="128" autocomplete="current-password" required>
@@ -409,6 +429,7 @@ def build_account():
             <p class="tool-note" data-i18n="au.chg.note">После смены все остальные входы закроются, а на почту придёт уведомление.</p>
             <button class="btn primary" type="submit" data-i18n="au.chg.btn">Сменить пароль</button>
           </form>
+          </section>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
     return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт")
