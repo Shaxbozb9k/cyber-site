@@ -501,3 +501,15 @@ body.page-term { background: #000; color: var(--phos); }
   .logo .caret { animation: none; }
   .btn, a.post, a.area { transition: none; }
 }
+
+/* ===== сердечки (ВРЕМЕННО, главная; скрипт assets/js/hearts.js) ===== */
+.hearts { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; }
+.heart { position: absolute; left: var(--x, 50%); bottom: -3rem; line-height: 1; opacity: 0; animation: heart-float var(--dur, 9s) ease-in forwards; }
+.heart.s1 { font-size: 1.1rem; } .heart.s2 { font-size: 1.6rem; } .heart.s3 { font-size: 2.2rem; }
+@keyframes heart-float {
+  0% { transform: translate3d(0, 0, 0) scale(.6); opacity: 0; }
+  12% { opacity: .9; }
+  60% { opacity: .85; }
+  100% { transform: translate3d(var(--dx, 0), -115vh, 0) scale(1.15); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hearts { display: none; } }

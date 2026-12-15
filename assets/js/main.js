@@ -14,7 +14,7 @@ const I18N = {
     "nav.portfolio": "портфолио",
     "footer.note": "Тестирую только с разрешения.",
 
-    "home.title": "Безопасность без лишней магии",
+    "home.title": "Arbaletxon,​neee kayfiyat yo'q? Kayfiyatni ko'taring ❤️❤️❤️",
     "home.lead": "Учебные материалы, разборы задач и практические инструменты по кибербезопасности.",
     "home.cta.tools": "Открыть инструменты",
     "home.cta.blog": "Читать блог",
