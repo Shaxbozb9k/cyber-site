@@ -31,21 +31,51 @@
   const fmtDay = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   const fmtDate = (ts) => { const d = new Date((ts + 5 * 3600) * 1000); return `${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`; };
 
-  // ---------- данные запуска и тема ----------
+  // ---------- данные запуска ----------
   const launch = new URLSearchParams(location.hash.replace(/^#/, ""));
   const initData = launch.get("tgWebAppData") || "";
 
-  function applyTheme() {
-    let t = {};
-    try { t = JSON.parse(launch.get("tgWebAppThemeParams") || "{}") || {}; } catch (_) { /* тема по умолчанию */ }
-    const hex = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
-    const set = (name, v) => { if (hex(v)) document.documentElement.style.setProperty(name, v); };
-    set("--bg", t.bg_color); set("--text", t.text_color); set("--hint", t.hint_color);
-    set("--card", t.secondary_bg_color || t.section_bg_color); set("--accent", t.button_color);
-    set("--accent-text", t.button_text_color); set("--danger", t.destructive_text_color);
-    if (hex(t.bg_color)) {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(t.bg_color.slice(i, i + 2), 16) / 255);
-      document.documentElement.dataset.theme = 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? "dark" : "light";
+  // ---------- настройки внешнего вида: хранятся только на этом телефоне (localStorage), на сервер не уходят ----------
+  const STORE_KEY = "cz_app_prefs";
+  const OPTS = { style: ["cz", "tg"], theme: ["auto", "light", "dark"], accent: ["red", "green", "blue", "orange", "purple"], fx: ["off", "css", "full"] };
+  const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const DEFAULTS = { style: "cz", theme: "auto", accent: "red", fx: reduceMotion ? "off" : "full", tilt: false };
+  function loadPrefs() {
+    const p = { ...DEFAULTS };
+    try {
+      const o = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {};
+      for (const k of Object.keys(OPTS)) if (OPTS[k].includes(o[k])) p[k] = o[k];
+      if (typeof o.tilt === "boolean") p.tilt = o.tilt;
+    } catch (_) { /* нет хранилища или в нём мусор: берём значения по умолчанию */ }
+    return p;
+  }
+  const prefs = loadPrefs();
+  function savePrefs() { try { localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch (_) { /* не критично */ } }
+
+  let tgTheme = {};
+  try { tgTheme = JSON.parse(launch.get("tgWebAppThemeParams") || "{}") || {}; } catch (_) { /* тема по умолчанию */ }
+  const isHex = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+  const TG_VARS = [["--bg", "bg_color"], ["--text", "text_color"], ["--hint", "hint_color"], ["--card", "secondary_bg_color"],
+    ["--accent", "button_color"], ["--accent-text", "button_text_color"], ["--danger", "destructive_text_color"]];
+
+  // «Авто»: тема Telegram, а если её нет, то тема системы.
+  function autoTheme() {
+    if (isHex(tgTheme.bg_color)) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(tgTheme.bg_color.slice(i, i + 2), 16) / 255);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? "dark" : "light";
+    }
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  function applyPrefs() {
+    const el = document.documentElement;
+    el.dataset.style = prefs.style; el.dataset.accent = prefs.accent; el.dataset.fx = prefs.fx;
+    el.dataset.theme = prefs.theme === "auto" ? autoTheme() : prefs.theme;
+    // Цвета из Telegram берём только в стиле «Telegram» при теме «Авто»: иначе они спорили бы с выбранной темой.
+    const useTg = prefs.style === "tg" && prefs.theme === "auto";
+    if (useTg) el.dataset.tgc = "1"; else delete el.dataset.tgc;
+    for (const [name, key] of TG_VARS) {
+      const v = key === "secondary_bg_color" ? (tgTheme.secondary_bg_color || tgTheme.section_bg_color) : tgTheme[key];
+      if (useTg && isHex(v)) el.style.setProperty(name, v); else el.style.removeProperty(name);
     }
   }
 
@@ -118,6 +148,85 @@
     });
   }
 
+  // ---------- объём: наклон карточек под пальцем и по датчику, 3D-щит ----------
+  const TILT_SEL = ".card, .stat, .chart, .list-btn, .hero, .set";
+  let tiltEl = null, tiltRaf = 0, tiltEvt = null;
+  function tiltReset() {
+    if (!tiltEl) return;
+    tiltEl.classList.remove("tilting");
+    tiltEl.style.removeProperty("--rx"); tiltEl.style.removeProperty("--ry");
+    tiltEl = null;
+  }
+  function tiltApply() {
+    tiltRaf = 0;
+    const e = tiltEvt;
+    if (!e || prefs.fx === "off" || !e.target.closest) return;
+    const el = e.target.closest(TILT_SEL);
+    if (el !== tiltEl) tiltReset();
+    if (!el || e.target.closest("svg, canvas")) { tiltReset(); return; }   // у графиков и сцены свои касания
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const k = Math.min(1, 150 / r.height);                                 // высокие блоки наклоняем слабее
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 12 * k;
+    const rx = -((e.clientY - r.top) / r.height - 0.5) * 12 * k;
+    tiltEl = el;
+    el.classList.add("tilting");
+    el.style.setProperty("--rx", rx.toFixed(2) + "deg"); el.style.setProperty("--ry", ry.toFixed(2) + "deg");
+  }
+  root.addEventListener("pointermove", (e) => { if (prefs.fx === "off") return; tiltEvt = e; if (!tiltRaf) tiltRaf = requestAnimationFrame(tiltApply); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) root.addEventListener(t, () => { tiltEvt = null; tiltReset(); });
+
+  // Наклон по датчику телефона: все карточки чуть поворачиваются вслед за телефоном. На iOS нужно разрешение (спрашиваем по нажатию).
+  const gyroSupported = "DeviceOrientationEvent" in window;
+  let gyroOn = false, gyroLast = [99, 99];
+  function onGyro(e) {
+    if (e.beta == null || prefs.fx === "off") return;
+    const clamp = (v) => Math.max(-4, Math.min(4, v));
+    const gx = clamp(-(e.beta - 50) * 0.1), gy = clamp((e.gamma || 0) * 0.1);
+    if (Math.abs(gx - gyroLast[0]) < 0.35 && Math.abs(gy - gyroLast[1]) < 0.35) return;
+    gyroLast = [gx, gy];
+    document.documentElement.style.setProperty("--gx", gx.toFixed(1) + "deg");
+    document.documentElement.style.setProperty("--gy", gy.toFixed(1) + "deg");
+  }
+  function setGyro(on) {
+    if (on && !gyroOn) { window.addEventListener("deviceorientation", onGyro); gyroOn = true; }
+    if (!on && gyroOn) {
+      window.removeEventListener("deviceorientation", onGyro); gyroOn = false; gyroLast = [99, 99];
+      document.documentElement.style.removeProperty("--gx"); document.documentElement.style.removeProperty("--gy");
+    }
+  }
+  async function askGyro() {
+    if (!gyroSupported) return false;
+    try {
+      if (typeof window.DeviceOrientationEvent.requestPermission === "function") return (await window.DeviceOrientationEvent.requestPermission()) === "granted";
+    } catch (_) { return false; }
+    return true;
+  }
+  const syncGyro = () => setGyro(prefs.tilt && prefs.fx !== "off");
+
+  // Блок со щитом на «Обзоре». В режиме «Объём» щит на CSS, в режиме «Объём + щит» поверх него рисуется WebGL (если получится).
+  let heroCtl = null;
+  function destroyHero() { if (heroCtl) { heroCtl.destroy(); heroCtl = null; } }
+  function heroEl() {
+    if (prefs.fx === "off") return null;
+    const stage = h("div", { class: "hero-stage" },
+      h("div", { class: "shield3d", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i"), h("i", { class: "pl" }), h("i", { class: "kh" })),
+      prefs.fx === "full" ? h("canvas", { "aria-hidden": "true" }) : null);
+    return h("div", { class: "hero" },
+      h("div", {}, h("div", { class: "hero-title" }, "CyberZen"), h("div", { class: "hero-sub" }, prefs.fx === "full" ? "Панель владельца. Крутите щит пальцем." : "Панель владельца")),
+      stage);
+  }
+  function mountHero() {
+    destroyHero();
+    const hero = viewEl.querySelector(".hero");
+    const canvas = hero && hero.querySelector("canvas");
+    if (!canvas || !window.CZ3D) return;
+    const m = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const rgb = m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255) : [0.84, 0.08, 0.04];
+    const ctl = window.CZ3D.mount(canvas, { accent: rgb, onFail: () => hero.classList.remove("gl") });
+    if (ctl) { heroCtl = ctl; hero.classList.add("gl"); }
+  }
+
   // ---------- графики (SVG без библиотек) ----------
   const W = 320, H = 150, PL = 30, PR = 6, PT = 8, PB = 20;
   const IW = W - PL - PR, IH = H - PT - PB;
@@ -165,10 +274,19 @@
     const max = niceMax(Math.max(1, ...vals));
     const svg = chartBase(days, max);
     const bw = IW / days.length, gap = days.length > 45 ? 0.5 : 2;
+    const solid = prefs.fx !== "off" && days.length <= 45;      // у «выдавленных» столбиков есть верхняя и боковая грани
     const bars = vals.map((v, i) => {
       const hgt = (v / max) * IH;
-      const r = s("rect", { class: "bar", x: PL + i * bw + gap / 2, y: PT + IH - hgt, width: Math.max(bw - gap, 0.5), height: Math.max(hgt, v ? 1 : 0), rx: 2 });
-      svg.append(r); return r;
+      const x0 = PL + i * bw + gap / 2, w = Math.max(bw - gap, 0.5), y0 = PT + IH - hgt;
+      const r = s("rect", { class: "bar", x: x0, y: y0, width: w, height: Math.max(hgt, v ? 1 : 0), rx: solid ? 0 : 2 });
+      svg.append(r);
+      if (solid && v) {
+        const d = Math.min(3, w * 0.35), pt = (...c) => c.map((n) => n.toFixed(1)).join(" ");
+        svg.append(
+          s("polygon", { class: "bar-top", points: `${pt(x0, y0)} ${pt(x0 + d, y0 - d)} ${pt(x0 + w + d, y0 - d)} ${pt(x0 + w, y0)}` }),
+          s("polygon", { class: "bar-side", points: `${pt(x0 + w, y0)} ${pt(x0 + w + d, y0 - d)} ${pt(x0 + w + d, y0 + hgt - d)} ${pt(x0 + w, y0 + hgt)}` }));
+      }
+      return r;
     });
     const readout = h("div", { class: "readout", "aria-live": "polite" }, defaultText);
     attachPointer(svg, days.length, (i) => {
@@ -246,6 +364,7 @@
     const hasV = days.some((d) => d.visitors != null);
     const sumL = days.reduce((a, d) => a + d.logins, 0), sumF = days.reduce((a, d) => a + d.fails, 0);
     return [
+      heroEl(),
       tiles,
       h("div", { class: "top" }, h("h2", {}, "Динамика"), range),
       hasV ? barChart("Посетители в день", days, "visitors", "посет.", `За период: ${sumV}. Коснитесь графика.`)
@@ -351,16 +470,55 @@
         h("div", { class: "meta" }, [e.actor, e.ip ? "IP " + e.ip : null, e.detail].filter(Boolean).join(" · ") || "—")))];
   }
 
-  const VIEWS = { overview: viewOverview, content: viewContent, people: viewPeople, events: viewEvents };
-  const TABS = [["overview", "▦", "Обзор"], ["content", "✎", "Контент"], ["people", "☺", "Люди"], ["events", "⚑", "События"]];
+  // ---------- настройки (пока только внешний вид; уведомления, безопасность и сайт придут следующими этапами) ----------
+  const ACCENT_NAMES = { red: "Красный", green: "Зелёный", blue: "Синий", orange: "Оранжевый", purple: "Фиолетовый" };
+  function setPref(key, value) {
+    prefs[key] = value;
+    savePrefs(); applyPrefs(); syncGyro();
+    renderSettings();
+  }
+  async function toggleTilt() {
+    if (!prefs.tilt && !(await askGyro())) { toast("Телефон не дал доступ к датчику наклона."); return; }
+    setPref("tilt", !prefs.tilt);
+  }
+  function settingsNodes() {
+    const seg = (key, items, label) => h("div", { class: "seg wide", role: "group", "aria-label": label },
+      items.map(([val, text]) => h("button", { type: "button", "aria-pressed": String(prefs[key] === val), onclick: () => setPref(key, val) }, text)));
+    const tgStyle = prefs.style === "tg";
+    const tiltOff = !gyroSupported || prefs.fx === "off";
+    return [
+      h("div", { class: "set" }, h("div", { class: "set-title" }, "Стиль"), seg("style", [["cz", "CyberZen"], ["tg", "Telegram"]], "Стиль"),
+        h("p", { class: "hint" }, "«CyberZen» как на сайте: бумага, чёрные рамки, жёсткие тени. «Telegram» берёт цвета из темы вашего Telegram.")),
+      h("div", { class: "set" }, h("div", { class: "set-title" }, "Тема"), seg("theme", [["auto", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]], "Тема")),
+      h("div", { class: "set" }, h("div", { class: "set-title" }, "Цвет акцента"),
+        h("div", { class: "swatches", role: "group", "aria-label": "Цвет акцента" },
+          OPTS.accent.map((c) => h("button", { class: "sw", type: "button", "data-c": c, "aria-label": ACCENT_NAMES[c], "aria-pressed": String(prefs.accent === c), disabled: tgStyle, onclick: () => setPref("accent", c) }))),
+        tgStyle ? h("p", { class: "hint" }, "В стиле «Telegram» цвет акцента берётся из темы Telegram.") : null),
+      h("div", { class: "set" }, h("div", { class: "set-title" }, "3D-эффекты"), seg("fx", [["off", "Выкл"], ["css", "Объём"], ["full", "Объём + щит"]], "3D-эффекты"),
+        h("p", { class: "hint" }, "«Объём»: карточки с глубиной, наклон под пальцем, плавающая панель вкладок. «Объём + щит» добавляет 3D-сцену на «Обзоре»: она заметнее нагружает телефон и батарею.")),
+      h("div", { class: "set" }, h("div", { class: "set-head" },
+        h("div", {}, h("div", { class: "set-title" }, "Наклон по датчику"), h("div", { class: "hint" }, gyroSupported ? "Карточки слегка поворачиваются вслед за телефоном." : "Этот телефон не отдаёт данные датчика.")),
+        h("button", { class: "switch", type: "button", role: "switch", "aria-checked": String(prefs.tilt && !tiltOff), "aria-label": "Наклон по датчику", disabled: tiltOff, onclick: toggleTilt })),
+        prefs.fx === "off" && gyroSupported ? h("p", { class: "hint" }, "Включите 3D-эффекты, чтобы использовать наклон.") : null),
+      h("div", { class: "set" }, h("button", { class: "btn ghost", type: "button", onclick: () => { Object.assign(prefs, DEFAULTS); savePrefs(); applyPrefs(); syncGyro(); renderSettings(); toast("Настройки сброшены."); } }, "Сбросить внешний вид")),
+      h("p", { class: "hint" }, "Эти настройки хранятся только на этом телефоне. Уведомления бота, безопасность и настройки сайта появятся в следующих обновлениях."),
+    ];
+  }
+  function renderSettings() { if (tab === "settings") viewEl.replaceChildren(...settingsNodes()); }
+  async function viewSettings() { return settingsNodes(); }
+
+  const VIEWS = { overview: viewOverview, content: viewContent, people: viewPeople, events: viewEvents, settings: viewSettings };
+  const TABS = [["overview", "▦", "Обзор"], ["content", "✎", "Контент"], ["people", "☺", "Люди"], ["events", "⚑", "События"], ["settings", "⚙", "Настройки"]];
 
   async function load() {
     const my = ++renderId;
+    destroyHero();
     viewEl.replaceChildren(loading());
     try {
       const out = await VIEWS[tab]();
       if (my !== renderId) return;
       viewEl.replaceChildren(...[out].flat(3).filter(Boolean));
+      if (tab === "overview") mountHero();
     } catch (e) {
       if (my === renderId) viewEl.replaceChildren(errBox(e));
     }
@@ -374,7 +532,8 @@
   }
 
   function start() {
-    applyTheme();
+    applyPrefs();
+    syncGyro();
     if (!initData) {
       root.replaceChildren(h("div", { class: "err", role: "alert" }, "Это панель владельца сайта. Она открывается только из Telegram: отправьте боту команду /app и нажмите кнопку «Открыть панель»."));
       return;

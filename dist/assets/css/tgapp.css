@@ -1,22 +1,49 @@
-/* Мини-приложение владельца (/app). Только системные шрифты и цвета темы Telegram, без внешних ресурсов.
-   Цвета темы приходят из Telegram и подставляются скриптом в переменные ниже; без них работают значения по умолчанию. */
+/* Мини-приложение владельца (/app). Только системные шрифты, без внешних ресурсов (так требует защита страницы).
+   Два стиля, переключаются в «Настройках»: «CyberZen» (как сайт: бумага, чёрные рамки, жёсткие тени) и «Telegram» (цвета из темы Telegram).
+   Скрипт ставит на <html> атрибуты: data-style (cz|tg), data-theme (light|dark), data-accent, data-fx (off|css|full).
+   Цвета темы Telegram подставляются скриптом в переменные ниже только в стиле «Telegram». */
 :root {
   color-scheme: light dark;
-  --bg: #ffffff; --card: #f1f3f5; --text: #191919; --hint: #6b7280; --line: #d9dde2;
-  --accent: #2481cc; --accent-text: #ffffff; --danger: #d14343; --ok: #1a7f37;
+  --bg: #ffffff; --card: #f1f3f5; --text: #191919; --hint: #5b6471; --line: #d9dde2;
+  --accent: #1c6bb0; --accent-text: #ffffff; --accent-ink: var(--accent); --danger: #d14343; --ok: #1a7f37;
   --s1: #257de0; --s2: #f47230; /* ряды графиков: синий и оранжевый из проверенной палитры */
   --radius: 14px;
+  --edgec: var(--line); --sh: rgba(0, 0, 0, .25);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --ab: #D7150B; --al: #B01009; --ad: #FF5A52; /* цвет акцента: заливка, текст на светлом, текст на тёмном */
 }
 :root[data-theme="dark"] {
   --bg: #17212b; --card: #232e3c; --text: #f5f5f5; --hint: #8b98a5; --line: #34414f;
+  --accent: #2b73b8;
   --s1: #338ced; --s2: #e76624; --danger: #ec6a6a; --ok: #4cc26a;
 }
+/* Текст акцентного цвета на тёмном фоне: светлее заливки кнопки (только когда цвета не пришли из Telegram) */
+:root[data-theme="dark"]:not([data-tgc]) { --accent-ink: #5aa9ee; }
 :root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #17212b; --card: #232e3c; --text: #f5f5f5; --hint: #8b98a5; --line: #34414f;
     --s1: #338ced; --s2: #e76624; --danger: #ec6a6a; --ok: #4cc26a;
   }
+}
+
+/* ----- цвета акцента (для стиля «CyberZen») ----- */
+:root[data-accent="green"] { --ab: #0E7A3B; --al: #0B6330; --ad: #4FD27A; }
+:root[data-accent="blue"] { --ab: #1F5FCF; --al: #1A4FB0; --ad: #6BA2FF; }
+:root[data-accent="orange"] { --ab: #B84F00; --al: #9A4200; --ad: #FF9547; }
+:root[data-accent="purple"] { --ab: #6D3FD6; --al: #5A30B8; --ad: #B79CFF; }
+
+/* ----- стиль «CyberZen»: бумага, чёрные рамки, жёсткие «ступенчатые» тени ----- */
+:root[data-style="cz"] {
+  --bg: #CDD1C9; --card: #DDE0D7; --text: #000000; --hint: #4A5048; --line: #9aa095;
+  --edgec: #000000; --sh: #000000; --radius: 4px;
+  --accent: var(--ab); --accent-text: #ffffff; --accent-ink: var(--al);
+  --danger: #B01009; --ok: #08592A;
+}
+:root[data-style="cz"][data-theme="dark"] {
+  --bg: #050A06; --card: #0D150F; --text: #E3EBE0; --hint: #8EA08E; --line: #2A4630;
+  --edgec: #3F9A55; --sh: #1B3A22;
+  --accent-ink: var(--ad); --danger: #FF6B63; --ok: #4CC26A;
 }
 
 * { box-sizing: border-box; }
@@ -40,11 +67,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--accent); color: var(--accent-text); font-weight: 600;
 }
 .btn.ghost { background: var(--card); color: var(--text); }
-.btn.danger { background: var(--danger); color: #fff; }
+.btn.danger { background: #C0261D; color: #fff; }   /* заливка кнопки опасного действия не зависит от цвета текста ошибок: белый на ней читается в любой теме */
 .card .btn.ghost { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
 .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; }
 .btn:disabled { opacity: .5; cursor: default; }
-button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .icon { min-width: 44px; padding: 0; font-size: 20px; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -70,6 +97,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .seg { display: inline-flex; background: var(--card); border-radius: 10px; padding: 2px; }
 .seg button { border: 0; background: transparent; min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.seg.wide { display: flex; width: 100%; margin-top: 10px; }
+.seg.wide button { flex: 1; padding: 0 6px; }
 
 .chart { background: var(--card); border-radius: var(--radius); padding: 10px 10px 8px; margin-bottom: 10px; }
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -82,6 +111,7 @@ svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
 svg .grid-line { stroke: var(--line); stroke-width: 1; }
 svg .axis { fill: var(--hint); font-size: 10px; }
 svg .bar { fill: var(--s1); } svg .bar.sel { fill: var(--text); }
+svg .bar-top { fill: #fff; fill-opacity: .4; pointer-events: none; } svg .bar-side { fill: #000; fill-opacity: .32; pointer-events: none; }
 svg .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 svg .ln.l1 { stroke: var(--s1); } svg .ln.l2 { stroke: var(--s2); }
 svg .dot { stroke: var(--card); stroke-width: 2; } svg .dot.l1 { fill: var(--s1); } svg .dot.l2 { fill: var(--s2); }
@@ -99,9 +129,9 @@ nav.tabs {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--bg); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
-nav.tabs button { flex: 1; background: transparent; border: 0; min-height: 56px; font-size: 12px; color: var(--hint); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+nav.tabs button { flex: 1; background: transparent; border: 0; min-height: 56px; font-size: 11px; color: var(--hint); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
 nav.tabs button .ic { font-size: 20px; line-height: 1; }
-nav.tabs button[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+nav.tabs button[aria-selected="true"] { color: var(--accent-ink); font-weight: 600; }
 
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; padding: 12px; z-index: 10; }
 .modal { background: var(--bg); color: var(--text); border-radius: 18px; padding: 18px; width: 100%; max-width: 480px; margin-bottom: env(safe-area-inset-bottom); }
@@ -111,4 +141,112 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); font-weight: 600; 
 .err { background: var(--card); border-radius: var(--radius); padding: 14px; color: var(--danger); }
 .empty { color: var(--hint); text-align: center; padding: 18px 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ----- блок со щитом на «Обзоре» ----- */
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; min-height: 150px; overflow: hidden; }
+.hero-title { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.hero-sub { color: var(--hint); font-size: 13px; margin-top: 6px; }
+.hero-stage { position: relative; width: 140px; height: 140px; flex: none; perspective: 600px; }
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; touch-action: pan-y; cursor: grab; }
+.hero.gl canvas { display: block; }
+.hero.gl .shield3d { display: none; }
+/* запасной щит на CSS: слои с разной глубиной (работает без WebGL) */
+.shield3d { position: absolute; left: 50%; top: 50%; width: 84px; height: 100px; margin: -50px 0 0 -42px; transform-style: preserve-3d; animation: shield-spin 9s linear infinite; }
+.shield3d i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 38%, 92% 62%, 72% 84%, 50% 100%, 28% 84%, 8% 62%, 0 38%); background: #2b2d2c; }
+.shield3d i:nth-child(1) { transform: translateZ(-8px); background: #161817; }
+.shield3d i:nth-child(2) { transform: translateZ(-4px); }
+.shield3d i:nth-child(3) { transform: translateZ(0); }
+.shield3d i:nth-child(4) { transform: translateZ(4px); }
+.shield3d i:nth-child(5) { transform: translateZ(8px); background: #3a3d3b; }
+.shield3d i.pl { transform: translateZ(10px) scale(.74); background: linear-gradient(145deg, var(--ad), var(--ab) 55%, var(--al)); }
+.shield3d i.kh { transform: translateZ(12px) scale(.2) translateY(-60%); clip-path: circle(50%); background: #0e100f; }
+@keyframes shield-spin { from { transform: rotateX(-10deg) rotateY(0deg); } to { transform: rotateX(-10deg) rotateY(360deg); } }
+
+/* ----- «Настройки» ----- */
+.set { background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.set-title { font-weight: 600; }
+.set .hint { margin: 6px 0 0; }
+.swatches { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.sw { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; padding: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .4); }
+.sw[aria-pressed="true"] { border-color: var(--text); }
+.sw:disabled { opacity: .35; cursor: default; }
+.sw[data-c="red"] { background: #D7150B; } .sw[data-c="green"] { background: #0E7A3B; } .sw[data-c="blue"] { background: #1F5FCF; }
+.sw[data-c="orange"] { background: #B84F00; } .sw[data-c="purple"] { background: #6D3FD6; }
+.switch { width: 52px; height: 32px; border-radius: 999px; border: 0; background: var(--hint); position: relative; flex: none; padding: 0; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(20px); }
+.switch:disabled { opacity: .4; cursor: default; }
+
+/* ===== стиль «CyberZen» ===== */
+:root[data-style="cz"] h1, :root[data-style="cz"] .hero-title { font-family: var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+:root[data-style="cz"] h2 { font-family: var(--mono); color: var(--text); border-bottom: 2px solid var(--edgec); padding-bottom: 4px; letter-spacing: .06em; }
+:root[data-style="cz"] .card, :root[data-style="cz"] .stat, :root[data-style="cz"] .chart, :root[data-style="cz"] .list-btn,
+:root[data-style="cz"] .err, :root[data-style="cz"] .hero, :root[data-style="cz"] .set {
+  border: 2px solid var(--edgec); box-shadow: 4px 4px 0 var(--sh); margin-bottom: 14px;
+}
+:root[data-style="cz"] .grid { gap: 14px; }
+:root[data-style="cz"] .list-btn { margin-bottom: 12px; }
+:root[data-style="cz"] .stat .v { font-family: var(--mono); font-weight: 800; }
+:root[data-style="cz"] .btn, :root[data-style="cz"] .card .btn.ghost {
+  border: 2px solid var(--edgec); border-radius: 4px; box-shadow: 3px 3px 0 var(--sh); font-weight: 700;
+}
+:root[data-style="cz"] .btn.ghost, :root[data-style="cz"] .card .btn.ghost { background: var(--card); color: var(--text); }
+:root[data-style="cz"] .btn.danger { background: #C0261D; color: #fff; }
+:root[data-style="cz"] .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--sh); }
+:root[data-style="cz"] .seg { border: 2px solid var(--edgec); border-radius: 4px; padding: 0; }
+:root[data-style="cz"] .seg button { border-radius: 0; }
+:root[data-style="cz"] .chip { border: 1px solid var(--edgec); border-radius: 2px; background: transparent; }
+:root[data-style="cz"] nav.tabs { border-top: 2px solid var(--edgec); background: var(--card); }
+:root[data-style="cz"] nav.tabs button { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0; font-size: 10px; }
+:root[data-style="cz"] .modal { border: 2px solid var(--edgec); border-radius: 4px; box-shadow: 6px 6px 0 var(--sh); }
+:root[data-style="cz"] .toast { border: 2px solid var(--edgec); border-radius: 4px; box-shadow: 3px 3px 0 var(--sh); }
+:root[data-style="cz"] .sw { border-radius: 4px; }
+:root[data-style="cz"] .switch, :root[data-style="cz"] .switch::after { border-radius: 4px; }
+:root[data-style="cz"] .switch { border: 2px solid var(--edgec); }
+:root[data-style="cz"] .switch::after { top: 2px; left: 2px; width: 24px; height: 24px; }
+:root[data-style="cz"] .switch[aria-checked="true"]::after { transform: translateX(20px); }
+
+/* ===== объём (3D на CSS): включается, когда data-fx не «off» ===== */
+:root:not([data-fx="off"]) .card, :root:not([data-fx="off"]) .stat, :root:not([data-fx="off"]) .chart,
+:root:not([data-fx="off"]) .list-btn, :root:not([data-fx="off"]) .hero, :root:not([data-fx="off"]) .set {
+  transform: perspective(900px) rotateX(calc(var(--rx, 0deg) + var(--gx, 0deg))) rotateY(calc(var(--ry, 0deg) + var(--gy, 0deg)));
+  transition: transform .25s ease-out, box-shadow .25s ease-out;
+}
+:root:not([data-fx="off"]) .tilting { transition: none; }
+/* «Telegram» + объём: мягкая толщина плиты и тень от неё */
+:root[data-style="tg"]:not([data-fx="off"]) .card, :root[data-style="tg"]:not([data-fx="off"]) .stat, :root[data-style="tg"]:not([data-fx="off"]) .chart,
+:root[data-style="tg"]:not([data-fx="off"]) .list-btn, :root[data-style="tg"]:not([data-fx="off"]) .hero, :root[data-style="tg"]:not([data-fx="off"]) .set {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 2px 0 var(--line), 0 4px 0 rgba(0, 0, 0, .14), 0 14px 22px -8px rgba(0, 0, 0, .4);
+}
+:root[data-style="tg"]:not([data-fx="off"]) .btn { box-shadow: 0 4px 0 rgba(0, 0, 0, .28), 0 8px 12px -4px rgba(0, 0, 0, .3); }
+:root[data-style="tg"]:not([data-fx="off"]) .card .btn.ghost { box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 rgba(0, 0, 0, .2); }
+:root[data-style="tg"]:not([data-fx="off"]) .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+/* «CyberZen» + объём: к жёсткой тени добавляется блик по верхней грани и мягкая тень под плитой */
+:root[data-style="cz"]:not([data-fx="off"]) .card, :root[data-style="cz"]:not([data-fx="off"]) .stat, :root[data-style="cz"]:not([data-fx="off"]) .chart,
+:root[data-style="cz"]:not([data-fx="off"]) .list-btn, :root[data-style="cz"]:not([data-fx="off"]) .hero, :root[data-style="cz"]:not([data-fx="off"]) .set {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), 1px 1px 0 var(--sh), 2px 2px 0 var(--sh), 3px 3px 0 var(--sh), 4px 4px 0 var(--sh), 8px 14px 16px -6px rgba(0, 0, 0, .45);
+}
+:root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .card, :root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .stat,
+:root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .chart, :root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .list-btn,
+:root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .hero, :root[data-style="cz"][data-theme="dark"]:not([data-fx="off"]) .set {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .06), 1px 1px 0 var(--sh), 2px 2px 0 var(--sh), 3px 3px 0 var(--sh), 4px 4px 0 var(--sh), 8px 14px 16px -6px rgba(0, 0, 0, .8);
+}
+:root[data-style="cz"]:not([data-fx="off"]) .btn:active, :root[data-style="cz"]:not([data-fx="off"]) .card .btn.ghost:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--sh); }
+/* нижняя панель вкладок как плавающая 3D-плита */
+:root:not([data-fx="off"]) body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+:root:not([data-fx="off"]) nav.tabs {
+  left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding-bottom: 0; border: 0; border-radius: 18px;
+  background: var(--card); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 0 rgba(0, 0, 0, .25), 0 16px 26px -6px rgba(0, 0, 0, .5);
+}
+:root:not([data-fx="off"]) nav.tabs button { border-radius: 16px; transition: transform .18s ease-out; }
+:root:not([data-fx="off"]) nav.tabs button[aria-selected="true"] { transform: translateY(-5px) scale(1.06); }
+:root:not([data-fx="off"]) nav.tabs button[aria-selected="true"] .ic { text-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+:root[data-style="cz"]:not([data-fx="off"]) nav.tabs { border: 2px solid var(--edgec); border-radius: 6px; box-shadow: 4px 4px 0 var(--sh), 8px 14px 16px -6px rgba(0, 0, 0, .5); }
+
 @media (prefers-reduced-motion: no-preference) { .btn { transition: opacity .15s; } }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  .shield3d { transform: rotateX(-10deg) rotateY(-28deg); }
+}

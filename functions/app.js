@@ -16,11 +16,13 @@ const HTML = `<!doctype html>
   <meta name="robots" content="noindex, nofollow">
   <meta name="color-scheme" content="light dark">
   <title>CyberZen: панель</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/css/tgapp.css?v=${ASSET_V}">
 </head>
 <body>
   <div id="app"><p class="boot">Загрузка…</p></div>
   <noscript><p class="boot">Нужен JavaScript.</p></noscript>
+  <script src="/assets/js/tgapp3d.js?v=${ASSET_V}" defer></script>
   <script src="/assets/js/tgapp.js?v=${ASSET_V}" defer></script>
 </body>
 </html>
