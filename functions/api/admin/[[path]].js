@@ -10,6 +10,7 @@
 //   GET    /api/admin/log
 import { audit, checkPost, fail, isAdmin, json, now, readJson, requireAdmin } from "../../_lib/core.js";
 import { safeUrl } from "../../_lib/render.js";
+import { removeUserRows } from "../../_lib/tgactions.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -183,12 +184,7 @@ async function users(env, request, id, actor, self) {
   if (!u) return fail("not_found", 404);
   // Админа и себя удалить нельзя: иначе одной ошибкой можно закрыть себе доступ к панели.
   if (isAdmin(env, u) || u.id === self) return fail("cannot_delete_admin", 409);
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id),
-    env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(id),
-    env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?1").bind(id),
-    env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(id),
-  ]);
+  await removeUserRows(env, id); // тот же код использует бот и мини-приложение (tgactions.js)
   await audit(env, request, "admin.users.delete", actor, u.email);
   return json({ ok: true });
 }

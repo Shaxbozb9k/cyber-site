@@ -9,7 +9,7 @@
 //  - на подтверждённые действия лимит 10 в час; каждое действие пишется в журнал как tg.<действие>.
 // Сами действия (запись в базу и журнал) лежат в tgactions.js: их же использует мини-приложение.
 import { allow, cleanEmail, now, safeEqual } from "./core.js";
-import { CONFIRM_TTL, checkUser, findUser, removePost, runUserAction, sign, togglePost } from "./tgactions.js";
+import { CONFIRM_TTL, checkUser, findUser, removePost, removeUser, runUserAction, sign, togglePost } from "./tgactions.js";
 import { maskEmail, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -79,7 +79,7 @@ export async function onManageButton(ctx, cq) {
   });
   if (data === "x") { await edit("Отменено."); return true; }
 
-  const m = /^c:(del|blk|unb|out):(\d{1,10}):([0-9a-z]{1,8}):([0-9a-f]{16})$/.exec(data);
+  const m = /^c:(delu|del|blk|unb|out):(\d{1,10}):([0-9a-z]{1,8}):([0-9a-f]{16})$/.exec(data);
   if (!m) { await edit("Кнопка недействительна."); return true; }
   const [, act, idStr, expStr, sig] = m;
   const exp = parseInt(expStr, 36);
@@ -92,6 +92,15 @@ export async function onManageButton(ctx, cq) {
   if (act === "del") {
     const r = await removePost(env, request, "tg", id);
     await edit(r.status === "gone" ? "Уже выполнено: такой статьи нет." : `<b>Удалено</b>\n${e(r.post.title)}`);
+    return true;
+  }
+
+  // Удаление пользователя: кнопку присылает мини-приложение после своего подтверждения (третий шаг), см. tgapp.js.
+  if (act === "delu") {
+    const d = await removeUser(env, request, "tg", id);
+    if (d.status === "gone") { await edit("Уже выполнено: такого пользователя нет."); return true; }
+    if (d.status === "admin") { await edit("Администратора удалять нельзя."); return true; }
+    await edit(`<b>Пользователь удалён</b>\n${e(maskEmail(d.user.email))}\nАккаунт, сессии и коды восстановления удалены насовсем.`);
     return true;
   }
 

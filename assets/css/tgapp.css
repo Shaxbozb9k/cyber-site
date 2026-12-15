@@ -250,3 +250,53 @@ nav.tabs button[aria-selected="true"] { color: var(--accent-ink); font-weight: 6
   * { transition: none !important; animation: none !important; }
   .shield3d { transform: rotateX(-10deg) rotateY(-28deg); }
 }
+
+/* ===== M11, этап 1: люди и сообщения ===== */
+/* Аватар с первой буквой. Цвета тёмные, чтобы белая буква читалась в любой теме. */
+.ava { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: #fff; background: #B01009; user-select: none; }
+.ava.big { width: 56px; height: 56px; font-size: 24px; }
+.ava[data-h="1"] { background: #0B6330; } .ava[data-h="2"] { background: #1A4FB0; } .ava[data-h="3"] { background: #9A4200; }
+.ava[data-h="4"] { background: #5A30B8; } .ava[data-h="5"] { background: #00677F; }
+:root[data-style="cz"] .ava { border-radius: 4px; border: 2px solid var(--edgec); }
+
+.person { display: flex; align-items: center; gap: 12px; }
+.row.who { align-items: center; gap: 14px; }
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.mini { background: var(--bg); border-radius: 10px; padding: 8px 10px; box-shadow: inset 0 0 0 1px var(--line); }
+.mini .v { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.mini .l { font-size: 12px; color: var(--hint); }
+:root[data-style="cz"] .mini { border-radius: 2px; box-shadow: inset 0 0 0 2px var(--edgec); }
+.card.zone { background: transparent; box-shadow: inset 0 0 0 1px var(--danger); }
+:root[data-style="cz"] .card.zone { box-shadow: inset 0 0 0 2px var(--danger); }
+.card.zone .hint { margin: 4px 0 10px; }
+
+.searchbox { margin: 10px 0 4px; }
+.search { width: 100%; min-height: 46px; border: 0; border-radius: 12px; padding: 0 14px; font: inherit; color: var(--text); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); -webkit-appearance: none; appearance: none; }
+.search::placeholder { color: var(--hint); }
+.search:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+:root[data-style="cz"] .search { border-radius: 4px; box-shadow: inset 0 0 0 2px var(--edgec); }
+#view > .seg.wide:first-child { margin-top: 2px; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+.list { margin-top: 6px; }
+.more { display: flex; margin: 4px 0 10px; }
+.more .btn { width: 100%; }
+
+.msg { border-left: 4px solid transparent; }
+.msg.unread { border-left-color: var(--accent); }
+.msg .row { align-items: center; gap: 12px; }
+.msg .when { white-space: nowrap; align-self: flex-start; }
+.msg-body { margin-top: 10px; }
+.msg-body.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.link { background: none; border: 0; padding: 8px 0 0; min-height: 36px; color: var(--accent-ink); font-weight: 600; font-size: 14px; text-decoration: underline; }
+
+nav.tabs button { position: relative; }
+.badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #C0261D; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* Скелетон вместо надписи «Загрузка…»: видно, где появится содержимое. */
+.skels { padding-top: 6px; }
+.skel { height: 74px; border-radius: var(--radius); background: var(--card); margin-bottom: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .skel { background: linear-gradient(90deg, var(--card) 0%, var(--line) 50%, var(--card) 100%); background-size: 200% 100%; animation: skel 1.3s ease-in-out infinite; }
+}
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }

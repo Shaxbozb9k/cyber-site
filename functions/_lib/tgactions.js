@@ -50,6 +50,42 @@ export function checkUser(env, act, u) {
   return "ok";
 }
 
+// Удаление пользователя: строки таблиц, которые держат user_id. Эту функцию вызывают и сайт (админка), и бот, и панель:
+// список таблиц лежит в одном месте, чтобы при появлении новой таблицы его не пришлось править в трёх.
+export const removeUserRows = (env, id) => env.DB.batch([
+  env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id),
+  env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(id),
+  env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?1").bind(id),
+  env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(id),
+]);
+
+// Удалить пользователя насовсем (для бота и панели). Администратора проверяем заново в момент удаления.
+// Результат: gone | admin | ok (+ user).
+export async function removeUser(env, request, via, id) {
+  const u = await findUser(env, "id", id);
+  if (!u) return { status: "gone" };
+  if (isAdmin(env, u)) return { status: "admin", user: u };
+  await removeUserRows(env, id);
+  await audit(env, request, `${via}.deluser`, "telegram", u.email);
+  return { status: "ok", user: u };
+}
+
+// ---------- сообщения с формы контактов ----------
+// Прочитано / не прочитано. Возвращает true, если сообщение нашлось.
+export async function setMessageRead(env, id, read) {
+  const r = await env.DB.prepare("UPDATE messages SET is_read = ?1 WHERE id = ?2").bind(read ? 1 : 0, id).run();
+  return !!(r.meta && r.meta.changes === 1);
+}
+
+// Удалить сообщение. Результат: gone | ok (+ message).
+export async function removeMessage(env, request, via, id) {
+  const m = await env.DB.prepare("SELECT id, name FROM messages WHERE id = ?1").bind(id).first();
+  if (!m) return { status: "gone" };
+  await env.DB.prepare("DELETE FROM messages WHERE id = ?1").bind(id).run();
+  await audit(env, request, `${via}.delmsg`, "telegram", `id ${id}`);
+  return { status: "ok", message: m };
+}
+
 // Выполнить действие. Администратора проверяем заново в момент действия. Результат: gone | admin | ok (+ user, count).
 export async function runUserAction(env, request, via, act, id) {
   const u = await findUser(env, "id", id);

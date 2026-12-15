@@ -30,6 +30,9 @@
   const fmtTime = (ts) => { const d = new Date((ts + 5 * 3600) * 1000); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)}`; };
   const fmtDay = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   const fmtDate = (ts) => { const d = new Date((ts + 5 * 3600) * 1000); return `${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`; };
+  // Круглый «аватар» с первой буквой: цвет зависит от номера, чтобы люди различались с первого взгляда.
+  const initial = (t) => (Array.from(String(t || "?").trim())[0] || "?").toUpperCase();
+  const ava = (label, id, big) => h("span", { class: "ava" + (big ? " big" : ""), "data-h": String((Math.abs(Number(id) || 0) * 7 + 3) % 6), "aria-hidden": "true" }, initial(label));
 
   // ---------- данные запуска ----------
   const launch = new URLSearchParams(location.hash.replace(/^#/, ""));
@@ -89,6 +92,11 @@
     } catch (_) { /* не критично */ }
   }
 
+  // Лёгкая вибрация на действия, если клиент Telegram это умеет: "tap" (нажатие), "ok" (готово), "err" (ошибка).
+  function haptic(kind) {
+    tgEvent("web_app_trigger_haptic_feedback", kind === "tap" ? { type: "impact", impact_style: "light" } : { type: "notification", notification_type: kind === "ok" ? "success" : "error" });
+  }
+
   // ---------- запросы к серверу ----------
   class ApiError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
   async function api(method, path, body) {
@@ -113,6 +121,8 @@
     expired: "Время подтверждения вышло. Повторите действие.",
     bad_token: "Подтверждение недействительно. Повторите действие.",
     disabled: "Панель выключена владельцем (TELEGRAM_DISABLED).",
+    bot_unreachable: "Бот не ответил: кнопка подтверждения в чат не ушла. Ничего не удалено, попробуйте позже.",
+    bad_request: "Не удалось обработать запрос.",
     network: "Нет связи с сервером.",
     server_error: "Ошибка сервера. Попробуйте позже.",
   };
@@ -120,12 +130,12 @@
 
   // ---------- подсказки и подтверждение ----------
   let toastTimer = 0;
-  function toast(text) {
+  function toast(text, ms) {
     document.querySelectorAll(".toast").forEach((t) => t.remove());
     const t = h("div", { class: "toast", role: "status" }, text);
     document.body.append(t);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.remove(), 3500);
+    toastTimer = setTimeout(() => t.remove(), ms || 3500);
   }
 
   // Окно подтверждения опасного действия. Возвращает true, только если нажали «Подтвердить» до конца отсчёта.
@@ -336,7 +346,7 @@
   let renderId = 0;
   const viewEl = h("div", { id: "view" });
 
-  const loading = () => h("p", { class: "boot" }, "Загрузка…");
+  const loading = () => h("div", { class: "skels", "aria-busy": "true" }, h("span", { class: "sr" }, "Загрузка…"), h("div", { class: "skel" }), h("div", { class: "skel" }), h("div", { class: "skel" }));
   const errBox = (e) => h("div", { class: "err", role: "alert" }, errText(e));
   const empty = (t) => h("p", { class: "empty" }, t);
 
@@ -351,13 +361,14 @@
     const [sum, ser] = await Promise.all([api("GET", "summary"), api("GET", "series?days=" + rangeDays)]);
     const st = sum.stats, v = sum.visitors;
     const days = ser.days;
+    setUnread(st.unread);
     const tiles = h("div", { class: "grid" },
       stat(v ? v.today : "—", "Посетителей сегодня", v ? `вчера ${v.yesterday}` : "счётчик не включён (миграция 0007)"),
       stat(st.users, "Пользователей", `новых за сутки: ${st.new24}`),
       stat(st.logins, "Входов за 24 ч"),
       stat(st.fails, "Неудачных входов", st.blocked ? `блокировок по лимиту: ${st.blocked}` : "за 24 часа", { bad: st.fails > 0 }),
       stat(st.pub, "Статей на сайте", `запланировано ${st.sched}, черновиков ${st.drafts}`),
-      stat(st.unread, "Непрочитанных сообщений", "открыть список", { onclick: () => switchTab("content"), bad: st.unread > 0 }));
+      stat(st.unread, "Непрочитанных сообщений", "открыть список", { onclick: () => switchTab("people", "messages"), bad: st.unread > 0 }));
     const range = h("div", { class: "seg", role: "group", "aria-label": "Период" },
       [7, 30, 90].map((d) => h("button", { type: "button", "aria-pressed": String(d === rangeDays), onclick: () => { rangeDays = d; load(); } }, `${d} дн.`)));
     const sumV = days.reduce((a, d) => a + (d.visitors || 0), 0);
@@ -384,18 +395,23 @@
     load();
   }
 
+  // Опасное действие в два шага (подготовка, окно подтверждения, выполнение). Возвращает ответ сервера или null, если не вышло или отменили.
   async function dangerous(act, id) {
     let prep;
-    try { prep = await api("POST", "action/prepare", { action: act, id }); } catch (e) { toast(errText(e)); return; }
-    if (!(await confirmModal(prep.text, prep.expires_in, act !== "unb"))) return;
-    try { const r = await api("POST", "action/confirm", { token: prep.token }); toast(r.text); } catch (e) { toast(errText(e)); }
-    load();
+    try { prep = await api("POST", "action/prepare", { action: act, id }); } catch (e) { toast(errText(e)); haptic("err"); return null; }
+    if (!(await confirmModal(prep.text, prep.expires_in, act !== "unb"))) return null;
+    try {
+      const r = await api("POST", "action/confirm", { token: prep.token });
+      toast(r.text, r.pending ? 9000 : 3500); haptic(r.done ? "ok" : "tap");
+      return r;
+    } catch (e) { toast(errText(e)); haptic("err"); return null; }
   }
+  const afterDanger = (promise) => promise.then((r) => { if (r) load(); });
 
   const STATUS = { published: ["опубликована", "ok"], scheduled: ["запланирована", "warn"], draft: ["черновик", "warn"] };
 
   async function viewContent() {
-    const [ps, ms] = await Promise.all([api("GET", "posts"), api("GET", "messages")]);
+    const ps = await api("GET", "posts");
     const posts = ps.posts.length ? ps.posts.map((p) => {
       const [label, cls] = STATUS[p.status] || [p.status, "warn"];
       return h("div", { class: "card" },
@@ -403,13 +419,9 @@
         h("div", { class: "meta" }, p.post_date, " · ", h("span", { class: "chip " + cls }, label), " ", p.slug),
         h("div", { class: "actions" },
           h("button", { class: "btn small ghost", type: "button", onclick: () => togglePost(p) }, p.status === "draft" ? "Опубликовать" : "Скрыть"),
-          h("button", { class: "btn small danger", type: "button", onclick: () => dangerous("del", p.id) }, "Удалить")));
+          h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("del", p.id)) }, "Удалить")));
     }) : [empty("Статей пока нет.")];
-    const msgs = ms.messages.length ? ms.messages.map((m) => h("div", { class: "card" },
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "title" }, m.name), h("div", { class: "meta" }, m.email)), h("div", { class: "meta" }, fmtTime(m.created_at))),
-      h("div", { class: "body" }, m.body))) : [empty("Непрочитанных сообщений нет.")];
-    return [h("h2", {}, "Статьи"), posts, h("h2", {}, `Сообщения (непрочитанных: ${ms.total})`), msgs,
-      ms.total ? h("p", { class: "hint" }, "Сообщения остаются непрочитанными, пока вы не откроете их в админке сайта.") : null];
+    return [h("h2", {}, "Статьи"), posts];
   }
 
   function userChips(u) {
@@ -417,31 +429,163 @@
       u.verified ? null : h("span", { class: "chip warn" }, "почта не подтверждена")];
   }
 
-  async function viewPeople() {
-    if (openUser != null) {
-      const { user: u } = await api("GET", "users/" + openUser);
-      const back = h("button", { class: "btn small ghost", type: "button", onclick: () => { openUser = null; load(); } }, "← К списку");
-      const actions = u.admin
-        ? [h("p", { class: "hint" }, "Администратора через панель блокировать и разлогинивать нельзя.")]
-        : [u.blocked ? h("button", { class: "btn small", type: "button", onclick: () => dangerous("unb", u.id) }, "Разблокировать")
-            : h("button", { class: "btn small danger", type: "button", onclick: () => dangerous("blk", u.id) }, "Заблокировать"),
-          h("button", { class: "btn small ghost", type: "button", onclick: () => dangerous("out", u.id) }, "Завершить все сессии")];
-      return [back, h("div", { class: "card" },
-        h("div", { class: "title" }, u.email), h("div", {}, userChips(u)),
-        h("div", { class: "row" }, h("span", { class: "meta" }, "Никнейм"), h("span", {}, u.username || "—")),
-        h("div", { class: "row" }, h("span", { class: "meta" }, "Зарегистрирован"), h("span", {}, fmtDate(u.created_at))),
-        h("div", { class: "row" }, h("span", { class: "meta" }, "Последний вход"), h("span", {}, u.last_login ? fmtTime(u.last_login) : "нет данных")),
-        h("div", { class: "row" }, h("span", { class: "meta" }, "Неудачных входов за 24 ч"), h("span", {}, u.fails_24h)),
-        h("div", { class: "row" }, h("span", { class: "meta" }, "Активных сессий"), h("span", {}, u.sessions)),
-        u.blocked && u.blocked_at ? h("div", { class: "row" }, h("span", { class: "meta" }, "Заблокирован с"), h("span", {}, fmtTime(u.blocked_at))) : null,
-        h("div", { class: "actions" }, actions))];
+  // ---------- люди: пользователи и сообщения ----------
+  let peopleSub = "users";    // "users" | "messages"
+  let unreadCount = 0;
+  let userQuery = "";
+  let msgFilter = "all";      // "all" | "unread"
+
+  // Число непрочитанных: бейдж на вкладке и подпись в переключателе раздела.
+  function setUnread(n) {
+    unreadCount = Math.max(0, Number(n) || 0);
+    renderNav();
+    const b = viewEl.querySelector(".seg-msg");
+    if (b) b.textContent = unreadCount ? `Сообщения · ${unreadCount}` : "Сообщения";
+  }
+  const peopleSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел" },
+    h("button", { type: "button", "aria-pressed": String(peopleSub === "users"), onclick: () => { peopleSub = "users"; load(); } }, "Пользователи"),
+    h("button", { class: "seg-msg", type: "button", "aria-pressed": String(peopleSub === "messages"), onclick: () => { peopleSub = "messages"; load(); } },
+      unreadCount ? `Сообщения · ${unreadCount}` : "Сообщения"));
+
+  const userRow = (u) => h("button", { class: "list-btn person", type: "button", onclick: () => { openUser = u.id; load(); } },
+    ava(u.email, u.id),
+    h("div", { class: "grow" }, h("div", { class: "title" }, u.email), h("div", {}, userChips(u)),
+      h("div", { class: "meta" }, `№${u.id} · регистрация ${fmtDate(u.created_at)}`, u.username ? ` · ${u.username}` : "")));
+
+  async function usersPane() {
+    const info = h("p", { class: "hint", "aria-live": "polite" });
+    const list = h("div", { class: "list" });
+    let seq = 0, timer = 0;
+    async function fill() {
+      const my = ++seq;
+      try {
+        const r = await api("GET", "users" + (userQuery ? "?q=" + encodeURIComponent(userQuery) : ""));
+        if (my !== seq) return;
+        setUnread(r.unread);
+        info.textContent = userQuery ? `Найдено: ${r.users.length}` : `Показаны последние ${r.users.length} из ${r.total}. Почты скрыты маской.`;
+        list.replaceChildren(...(r.users.length ? r.users.map(userRow)
+          : [empty(userQuery ? "Никого не нашли. Ищите по номеру, никнейму или части почты." : "Пользователей пока нет.")]));
+      } catch (e) { if (my === seq) list.replaceChildren(errBox(e)); }
     }
-    const { users } = await api("GET", "users");
-    if (!users.length) return [empty("Пользователей пока нет.")];
-    return [h("p", { class: "hint" }, "Почты скрыты маской. Нажмите на человека, чтобы открыть карточку."),
-      users.map((u) => h("button", { class: "list-btn", type: "button", onclick: () => { openUser = u.id; load(); } },
-        h("div", { class: "title" }, u.email), h("div", {}, userChips(u)),
-        h("div", { class: "meta" }, `регистрация ${fmtDate(u.created_at)}`, u.username ? ` · ${u.username}` : "")))];
+    const input = h("input", {
+      class: "search", type: "search", inputmode: "search", placeholder: "Поиск: номер, никнейм, часть почты", "aria-label": "Поиск пользователей",
+      maxlength: "60", autocomplete: "off", autocapitalize: "off", spellcheck: "false", value: userQuery,
+      oninput: () => { userQuery = input.value.trim(); clearTimeout(timer); timer = setTimeout(fill, 350); },
+    });
+    await fill();
+    return [h("div", { class: "searchbox" }, input), info, list];
+  }
+
+  async function userCard() {
+    const { user: u } = await api("GET", "users/" + openUser);
+    const mini = (v, l) => h("div", { class: "mini" }, h("div", { class: "v" }, v), h("div", { class: "l" }, l));
+    const actions = u.admin
+      ? [h("p", { class: "hint" }, "Администратора через панель трогать нельзя: ни блокировать, ни удалять.")]
+      : [u.blocked ? h("button", { class: "btn small", type: "button", onclick: () => afterDanger(dangerous("unb", u.id)) }, "Разблокировать")
+          : h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("blk", u.id)) }, "Заблокировать"),
+        h("button", { class: "btn small ghost", type: "button", onclick: () => afterDanger(dangerous("out", u.id)) }, "Завершить все сессии")];
+    return [
+      h("button", { class: "btn small ghost", type: "button", onclick: () => { openUser = null; load(); } }, "← К списку"),
+      h("div", { class: "card profile" },
+        h("div", { class: "row who" }, ava(u.email, u.id, true),
+          h("div", { class: "grow" }, h("div", { class: "title" }, u.email),
+            h("div", { class: "meta" }, `№${u.id}`, u.username ? ` · ${u.username}` : ""), h("div", {}, userChips(u)))),
+        h("div", { class: "minis" }, mini(fmtDate(u.created_at), "Регистрация"), mini(u.last_login ? fmtTime(u.last_login) : "—", "Последний вход"),
+          mini(String(u.sessions), "Сессий"), mini(String(u.fails_24h), "Неудач за 24 ч")),
+        u.blocked && u.blocked_at ? h("p", { class: "meta" }, "Заблокирован с " + fmtTime(u.blocked_at)) : null,
+        h("div", { class: "actions" }, actions)),
+      u.admin ? null : h("div", { class: "card zone" },
+        h("div", { class: "title" }, "Опасная зона"),
+        h("p", { class: "hint" }, "Удаление нельзя отменить. Сначала подтвердите здесь, потом нажмите кнопку в чате с ботом."),
+        h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("delu", u.id)) }, "Удалить пользователя")),
+    ];
+  }
+
+  async function messagesPane() {
+    let items = [], hasMore = false, total = 0;
+    const bar = h("div", { class: "bar" });
+    const info = h("p", { class: "hint", "aria-live": "polite" });
+    const list = h("div", { class: "list" });
+    const more = h("div", { class: "more" });
+
+    function paintBar() {
+      bar.replaceChildren(
+        h("div", { class: "seg", role: "group", "aria-label": "Фильтр" },
+          [["all", "Все"], ["unread", "Непрочитанные"]].map(([v, t]) =>
+            h("button", { type: "button", "aria-pressed": String(msgFilter === v), onclick: () => { msgFilter = v; fetchPage(true); } }, t))),
+        unreadCount ? h("button", { class: "btn small ghost", type: "button", onclick: readAll }, "Прочитать все") : null);
+    }
+    function paintList() {
+      info.textContent = total ? (msgFilter === "unread" ? `Непрочитанных: ${total}` : `Всего сообщений: ${total}. Почты скрыты маской.`) : "";
+      list.replaceChildren(...(items.length ? items.map(msgCard) : [empty(msgFilter === "unread" ? "Непрочитанных сообщений нет." : "Сообщений пока нет.")]));
+      more.replaceChildren(...(hasMore ? [h("button", { class: "btn ghost", type: "button", onclick: () => fetchPage(false) }, "Показать ещё")] : []));
+    }
+    async function fetchPage(reset) {
+      const before = reset || !items.length ? "" : "&before=" + items[items.length - 1].id;
+      try {
+        const r = await api("GET", `messages?filter=${msgFilter}${before}`);
+        setUnread(r.unread);
+        items = reset ? r.messages : items.concat(r.messages);
+        hasMore = r.has_more; total = r.total;
+        paintBar(); paintList();
+      } catch (e) { if (reset) list.replaceChildren(errBox(e)); else toast(errText(e)); }
+    }
+    async function readAll() {
+      try {
+        const r = await api("POST", "messages/read_all", {});
+        items.forEach((m) => { m.read = true; });
+        setUnread(0); paintBar(); paintList();
+        toast(r.changed ? `Прочитано: ${r.changed}` : "Всё уже прочитано."); haptic("ok");
+      } catch (e) { toast(errText(e)); haptic("err"); }
+    }
+
+    // Карточка сообщения: длинный текст сворачивается, при раскрытии сообщение помечается прочитанным.
+    function msgCard(m) {
+      const long = m.body.length > 220 || m.body.split("\n").length > 4;
+      let open = !long;
+      const body = h("div", { class: "body msg-body" });
+      const toggle = long ? h("button", { class: "link", type: "button", "aria-expanded": "false", onclick: flip }) : null;
+      const readBtn = h("button", { class: "btn small ghost", type: "button", onclick: () => setRead(!m.read) });
+      const card = h("div", { class: "card msg" },
+        h("div", { class: "row" }, ava(m.name, m.id),
+          h("div", { class: "grow" }, h("div", { class: "title" }, m.name), h("div", { class: "meta" }, m.email)),
+          h("div", { class: "meta when" }, fmtTime(m.created_at))),
+        body, toggle,
+        h("div", { class: "actions" }, readBtn, h("button", { class: "btn small danger", type: "button", onclick: remove }, "Удалить")));
+      function paint() {
+        card.classList.toggle("unread", !m.read);
+        body.classList.toggle("clamp", !open);
+        body.textContent = m.body;
+        if (toggle) { toggle.textContent = open ? "Свернуть" : "Показать полностью"; toggle.setAttribute("aria-expanded", String(open)); }
+        readBtn.textContent = m.read ? "Отметить непрочитанным" : "Прочитано";
+      }
+      function flip() { open = !open; paint(); if (open && !m.read) setRead(true); }
+      async function setRead(read) {
+        try {
+          const r = await api("POST", "messages/read", { id: m.id, read });
+          m.read = read; setUnread(r.unread); paint(); paintBar(); haptic("tap");
+        } catch (e) { toast(errText(e)); haptic("err"); }
+      }
+      async function remove() {
+        const r = await dangerous("delm", m.id);
+        if (!r) return;
+        items = items.filter((x) => x.id !== m.id);
+        total = Math.max(0, total - 1);
+        if (!m.read) setUnread(unreadCount - 1);
+        paintBar(); paintList();
+      }
+      paint();
+      return card;
+    }
+
+    await fetchPage(true);
+    return [bar, info, list, more];
+  }
+
+  async function viewPeople() {
+    if (openUser != null) return userCard();
+    const pane = peopleSub === "messages" ? await messagesPane() : await usersPane();   // сначала данные: они обновляют число непрочитанных
+    return [peopleSeg(), pane];
   }
 
   const EVENTS = {
@@ -452,7 +596,8 @@
     "password.blocked": "Смена пароля заблокирована (лимит)", "mfa.enabled": "2FA включена", "mfa.enable.fail": "Неудачное включение 2FA",
     "tgapp.denied": "Отказ во входе в панель",
   };
-  const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик" };
+  const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик",
+    deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны" };
   function eventLabel(ev) {
     if (EVENTS[ev]) return EVENTS[ev];
     const m = /^tg\.(app\.)?(\w+)$/.exec(ev);
@@ -523,12 +668,13 @@
       if (my === renderId) viewEl.replaceChildren(errBox(e));
     }
   }
-  function switchTab(t) { tab = t; openUser = null; renderNav(); load(); window.scrollTo(0, 0); }
+  function switchTab(t, sub) { tab = t; openUser = null; if (t === "people" && sub) peopleSub = sub; renderNav(); load(); window.scrollTo(0, 0); haptic("tap"); }
 
   const nav = h("nav", { class: "tabs", role: "tablist", "aria-label": "Разделы" });
   function renderNav() {
     nav.replaceChildren(...TABS.map(([id, ic, label]) =>
-      h("button", { type: "button", role: "tab", "aria-selected": String(id === tab), onclick: () => switchTab(id) }, h("span", { class: "ic", "aria-hidden": "true" }, ic), label)));
+      h("button", { type: "button", role: "tab", "aria-selected": String(id === tab), onclick: () => switchTab(id) }, h("span", { class: "ic", "aria-hidden": "true" }, ic), label,
+        id === "people" && unreadCount ? h("span", { class: "badge", role: "img", "aria-label": `непрочитанных сообщений: ${unreadCount}` }, unreadCount > 99 ? "99+" : String(unreadCount)) : null)));
   }
 
   function start() {

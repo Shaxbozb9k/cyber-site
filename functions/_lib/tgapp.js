@@ -8,14 +8,17 @@
 //  - без верной подписи и без владельца в данных: только 401, никаких данных;
 //  - неудачные попытки ограничены по IP (30 в минуту), общий лимит запросов владельца 120 в минуту;
 //  - почта и IP в ответах только в виде масок; действия над людьми адресуются по id, а не по почте;
-//  - опасное (удалить, заблокировать, разблокировать, разлогинить) только в два шага: «prepare» выдаёт подписанный токен
-//    на 2 минуты, «confirm» его проверяет; админа трогать нельзя (проверка и там, и там); лимит 10 в час общий с ботом;
+//  - опасное (удалить статью или сообщение, заблокировать, разблокировать, разлогинить) только в два шага: «prepare» выдаёт
+//    подписанный токен на 2 минуты, «confirm» его проверяет; админа трогать нельзя (проверка и там, и там); лимит 10 в час общий с ботом;
+//  - удаление пользователя в три шага: после «confirm» панель ничего не удаляет, а шлёт владельцу в чат кнопку (подпись бота,
+//    2 минуты); удаляет только нажатие этой кнопки (tgmanage.js);
+//  - пометки «прочитано» обратимы: без двух шагов, лимит 300 в час, в журнал не пишутся (кроме «прочитать все»);
 //  - всё пишется в журнал как tg.app.<действие>, владельцу в Telegram приходит уведомление о действии;
 //  - TELEGRAM_DISABLED=1 выключает панель так же, как бота.
 import { allow, audit, clientIp, fail, isAdmin, json, now, readJson, safeEqual, withBlockedColumn } from "./core.js";
-import { CONFIRM_TTL, checkUser, findUser, removePost, runUserAction, sign, togglePost } from "./tgactions.js";
+import { CONFIRM_TTL, checkUser, findUser, removeMessage, removePost, runUserAction, setMessageRead, sign, togglePost } from "./tgactions.js";
 import { siteStats } from "./tgcommands.js";
-import { maskEmail, maskIp, sendOwner, tashkentToday } from "./telegram.js";
+import { maskEmail, maskIp, sendOwner, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 import { visitorCounts } from "./visits.js";
 
 const enc = new TextEncoder();
@@ -124,20 +127,64 @@ async function posts(env) {
   return json({ ok: true, posts: results.map((p) => ({ id: p.id, slug: p.slug, title: cut(p.title, 120), post_date: p.post_date, status: postStatus(p, today) })) });
 }
 
-async function messages(env) {
-  const total = (await env.DB.prepare("SELECT count(*) AS n FROM messages WHERE is_read = 0").first()).n;
-  const { results } = await env.DB.prepare("SELECT id, name, email, body, created_at FROM messages WHERE is_read = 0 ORDER BY created_at DESC LIMIT 20").all();
+const PAGE = 30;
+const count = async (env, sql) => (await env.DB.prepare(sql).first()).n;
+
+// Сообщения с формы контактов: все или только непрочитанные, постранично (before = id последнего показанного).
+// Текст отдаётся целиком (до 4000 знаков, переносы строк сохраняются), почта автора только в маске.
+async function messages(env, url) {
+  const filter = url.searchParams.get("filter") === "unread" ? "unread" : "all";
+  const before = Number(url.searchParams.get("before"));
+  const useBefore = Number.isInteger(before) && before > 0 && before <= 2147483647;
+  const unread = await count(env, "SELECT count(*) AS n FROM messages WHERE is_read = 0");
+  const total = filter === "unread" ? unread : await count(env, "SELECT count(*) AS n FROM messages");
+  const where = (filter === "unread" ? "is_read = 0" : "1 = 1") + (useBefore ? " AND id < ?1" : "");
+  const stmt = env.DB.prepare(`SELECT id, name, email, body, created_at, is_read FROM messages WHERE ${where} ORDER BY id DESC LIMIT ${PAGE + 1}`);
+  const { results } = await (useBefore ? stmt.bind(before) : stmt).all();
   return json({
-    ok: true, total,
-    messages: results.map((m) => ({ id: m.id, name: cut(m.name, 60), email: maskEmail(m.email), body: cut(String(m.body).replace(/\s+/g, " "), 400), created_at: m.created_at })),
+    ok: true, filter, total, unread, has_more: results.length > PAGE,
+    messages: results.slice(0, PAGE).map((m) => ({
+      id: m.id, name: cut(m.name, 60), email: maskEmail(m.email), body: cut(String(m.body), 4000), created_at: m.created_at, read: m.is_read === 1,
+    })),
   });
 }
 
-async function users(env) {
-  const { results } = await withBlockedColumn((has) => env.DB.prepare(
-    `SELECT id, email, email_verified, created_at, username${has ? ", blocked_at" : ""} FROM users ORDER BY id DESC LIMIT 50`).all());
+async function messageRead(ctx) {
+  const body = await readJson(ctx.request, 1000);
+  const id = body && body.id;
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 1 || id > 2147483647 || typeof body.read !== "boolean") return fail("bad_request", 400);
+  if (!(await allow(ctx.env, "tgapp:read", 300, 3600))) return fail("rate_limited", 429);
+  if (!(await setMessageRead(ctx.env, id, body.read))) return fail("not_found", 404);
+  return json({ ok: true, unread: await count(ctx.env, "SELECT count(*) AS n FROM messages WHERE is_read = 0") });
+}
+
+async function messageReadAll(ctx) {
+  const { env, request } = ctx;
+  if (!(await allow(env, "tgapp:read", 300, 3600))) return fail("rate_limited", 429);
+  const r = await env.DB.prepare("UPDATE messages SET is_read = 1 WHERE is_read = 0").run();
+  const n = (r.meta && r.meta.changes) || 0;
+  if (n) await audit(env, request, `${VIA}.readall`, "telegram", `сообщений: ${n}`);
+  return json({ ok: true, changed: n, unread: 0 });
+}
+
+// Список пользователей: последние 50 или поиск (id, никнейм или часть почты). Почта в ответе только в маске.
+const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => "\\" + c);
+async function users(env, url) {
+  let q = String(url.searchParams.get("q") || "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 60);
+  // D1 принимает шаблон LIKE не длиннее 50 байт (иначе ошибка): укорачиваем запрос так, чтобы шаблон «%…%» влез.
+  const fits = (s) => enc.encode(`%${likeEscape(s)}%`).length <= 50;
+  while (q && !fits(q)) q = Array.from(q).slice(0, -1).join("");
+  const { results } = await withBlockedColumn((has) => {
+    const cols = `id, email, email_verified, created_at, username${has ? ", blocked_at" : ""}`;
+    if (!q) return env.DB.prepare(`SELECT ${cols} FROM users ORDER BY id DESC LIMIT 50`).all();
+    if (/^\d{1,10}$/.test(q)) return env.DB.prepare(`SELECT ${cols} FROM users WHERE id = ?1`).bind(Number(q)).all();
+    return env.DB.prepare(`SELECT ${cols} FROM users WHERE email LIKE ?1 ESCAPE '\\' OR username LIKE ?1 ESCAPE '\\' ORDER BY id DESC LIMIT 50`)
+      .bind(`%${likeEscape(q)}%`).all();
+  });
   return json({
-    ok: true,
+    ok: true, q,
+    total: await count(env, "SELECT count(*) AS n FROM users"),
+    unread: await count(env, "SELECT count(*) AS n FROM messages WHERE is_read = 0"),
     users: results.map((u) => ({
       id: u.id, email: maskEmail(u.email), verified: u.email_verified === 1, blocked: !!u.blocked_at,
       admin: isAdmin(env, u), username: u.username || null, created_at: u.created_at,
@@ -176,8 +223,9 @@ async function togglePostRoute(ctx, publish) {
   return json({ ok: true, changed: true, title: cut(r.post.title, 120) });
 }
 
-const ACTIONS = new Set(["del", "blk", "unb", "out"]);
+const ACTIONS = new Set(["del", "delm", "delu", "blk", "unb", "out"]);
 const USER_TEXT = {
+  delu: (who) => `Удалить пользователя ${who} насовсем? Аккаунт, сессии и коды восстановления исчезнут. После этого бот пришлёт в чат кнопку: пока вы её не нажмёте, ничего не удалится.`,
   blk: (who) => `Заблокировать ${who}? Вход закроется, открытые сессии будут сброшены.`,
   unb: (who) => `Разблокировать ${who}? Он снова сможет входить.`,
   out: (who) => `Завершить все сессии ${who}? Его выкинет со всех устройств, пароль не меняется.`,
@@ -196,6 +244,10 @@ async function prepare(ctx) {
     const p = await env.DB.prepare("SELECT title FROM posts WHERE id = ?1").bind(id).first();
     if (!p) return fail("not_found", 404);
     text = `Удалить статью «${cut(p.title, 80)}»? Это нельзя отменить.`;
+  } else if (act === "delm") {
+    const m = await env.DB.prepare("SELECT name FROM messages WHERE id = ?1").bind(id).first();
+    if (!m) return fail("not_found", 404);
+    text = `Удалить сообщение от «${cut(m.name, 60)}»? Это нельзя отменить.`;
   } else {
     const u = await findUser(env, "id", id);
     const chk = checkUser(env, act, u);
@@ -210,7 +262,7 @@ async function prepare(ctx) {
 async function confirm(ctx) {
   const { env, request } = ctx;
   const body = await readJson(request, 1000);
-  const m = /^(del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
+  const m = /^(delm|delu|del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
   if (!m) return fail("bad_token", 400);
   const [, act, idStr, expStr, sig] = m;
   const exp = parseInt(expStr, 36);
@@ -224,6 +276,25 @@ async function confirm(ctx) {
     const r = await removePost(env, request, VIA, id);
     if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такой статьи нет." });
     text = `Удалена статья «${cut(r.post.title, 80)}».`;
+  } else if (act === "delm") {
+    const r = await removeMessage(env, request, VIA, id);
+    if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такого сообщения нет." });
+    text = `Удалено сообщение от «${cut(r.message.name, 60)}».`;
+  } else if (act === "delu") {
+    // Третий шаг: удаляет не панель, а кнопка в чате с ботом (её разбирает tgmanage.js). Здесь только проверка и отправка кнопки.
+    const u = await findUser(env, "id", id);
+    const chk = checkUser(env, "delu", u);
+    if (chk === "missing") return json({ ok: true, done: false, text: "Уже выполнено: такого пользователя нет." });
+    if (chk === "admin") return fail("admin_protected", 403);
+    const exp = now() + CONFIRM_TTL;
+    const data = `c:delu:${id}:${exp.toString(36)}:${await sign(env, "delu", id, exp)}`;
+    const sent = await tgApi(env, "sendMessage", {
+      chat_id: String(env.OWNER_CHAT_ID).trim(), parse_mode: "HTML", disable_web_page_preview: true,
+      text: `<b>Удалить пользователя насовсем?</b>\n${tgEscape(maskEmail(u.email))}\nАккаунт, сессии и коды восстановления будут удалены. Отменить нельзя.\n\nКнопка действует 2 минуты.`,
+      reply_markup: { inline_keyboard: [[{ text: "Да, удалить", callback_data: data }, { text: "Отмена", callback_data: "x" }]] },
+    }, 3000);
+    if (!sent || sent.ok !== true) return fail("bot_unreachable", 502);
+    return json({ ok: true, done: false, pending: true, text: "Бот прислал кнопку в чат. Нажмите «Да, удалить» там в течение 2 минут, иначе ничего не будет удалено." });
   } else {
     const r = await runUserAction(env, request, VIA, act, id);
     if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такого пользователя нет." });
@@ -264,8 +335,10 @@ export async function handleApp(context) {
     if (route === "GET posts") return await posts(env);
     if (route === "POST posts/hide") return await togglePostRoute(ctx, false);
     if (route === "POST posts/show") return await togglePostRoute(ctx, true);
-    if (route === "GET messages") return await messages(env);
-    if (route === "GET users") return await users(env);
+    if (route === "GET messages") return await messages(env, url);
+    if (route === "POST messages/read") return await messageRead(ctx);
+    if (route === "POST messages/read_all") return await messageReadAll(ctx);
+    if (route === "GET users") return await users(env, url);
     const card = /^GET users\/(\d{1,10})$/.exec(route);
     if (card) return await userCard(env, Number(card[1]));
     if (route === "POST action/prepare") return await prepare(ctx);
