@@ -59,6 +59,7 @@ export async function postViews(env, slug) {
 }
 
 let postBrokenUntil = 0;
+const POST_PAUSE_MS = 60 * 1000;   // после сбоя счётчик статей молчит минуту (счётчик сайта: 10 минут)
 
 // Один человек за день = одно прочтение статьи. Не считаются боты, предзагрузка и сам админ (он открывает свои статьи).
 export async function countPostView(env, request, slug) {
@@ -79,8 +80,15 @@ export async function countPostView(env, request, slug) {
     await env.DB.prepare(
       "INSERT INTO post_views (slug, n) VALUES (?1, 1) ON CONFLICT(slug) DO UPDATE SET n = n + 1"
     ).bind(slug).run();
-  } catch (_) {
-    postBrokenUntil = Date.now() + PAUSE_MS;
+  } catch (e) {
+    postBrokenUntil = Date.now() + POST_PAUSE_MS;
+    console.error("countPostView", e && e.message);
+    // Причину сбоя кладём в базу, чтобы её можно было прочитать одним запросом (best effort).
+    try {
+      await env.DB.prepare(
+        "INSERT INTO settings (key, value, updated_at) VALUES ('post_views_error', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2"
+      ).bind(String((e && e.message) || e).slice(0, 300), now()).run();
+    } catch (_) { /* не получилось: ничего страшного */ }
   }
 }
 

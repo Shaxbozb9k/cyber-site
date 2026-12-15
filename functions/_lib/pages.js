@@ -132,15 +132,16 @@ ${tips}
   }), 200, request);
 }
 
-export async function postPage({ request, env, params, waitUntil }) {
+export async function postPage({ request, env, params }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
   const p = await env.DB.prepare(
     `SELECT slug, title, tag, summary, body, post_date FROM posts WHERE slug = ?1 AND ${VISIBLE_POST}`
   ).bind(slug).first();
   if (!p) return notFound(request, env);
-  // Прочтения: засчитываем в фоне, показываем число, которое было до этого открытия. Ноль и ошибка базы: не показываем.
-  if (request.method === "GET" && waitUntil) waitUntil(countPostView(env, request, p.slug));
+  // Прочтения: сначала засчитываем (функция сама ловит ошибки), потом показываем число вместе с этим читателем.
+  // Ноль и ошибка базы: число не показываем.
+  if (request.method === "GET") await countPostView(env, request, p.slug);
   const views = await postViews(env, p.slug);
   const viewsHtml = views ? ` <span class="post-views">Прочитали: ${views}</span>` : "";
   const body = `    <section class="page-head">
