@@ -156,7 +156,8 @@ export async function getSession(env, request) {
   const hash = await sha256hex(token);
   // Заблокированный владельцем пользователь сессию не получает: ни старую, ни новую.
   const row = await withBlockedColumn((has) => env.DB.prepare(
-    `SELECT s.token_hash, s.csrf, s.mfa_ok, u.id, u.email, u.email_verified, u.totp_enabled
+    `SELECT s.token_hash, s.csrf, s.mfa_ok, u.id, u.email, u.email_verified, u.totp_enabled,
+            (SELECT value FROM settings WHERE key = 'mfa_tg') AS mfa_tg
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?1 AND s.expires_at > ?2${has ? " AND u.blocked_at IS NULL" : ""}`
   ).bind(hash, now()).first());
@@ -165,15 +166,26 @@ export async function getSession(env, request) {
   return {
     tokenHash: row.token_hash,
     csrf: row.csrf,
-    user: { id: row.id, email: row.email, verified: row.email_verified === 1, admin, mfa: mfaState(admin, row) },
+    user: { id: row.id, email: row.email, verified: row.email_verified === 1, admin, mfa: mfaState(admin, row), totp: row.totp_enabled === 1, tg: row.mfa_tg === "1" },
   };
 }
 
+// Включён ли Telegram как способ второго шага. Сбой чтения даёт false: тогда админ видит только способ «приложение».
+export async function tgFactorOn(env) {
+  try {
+    const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'mfa_tg'").first();
+    return !!r && r.value === "1";
+  } catch {
+    return false;
+  }
+}
+
 // Состояние второго шага. У обычных посетителей его нет ("none").
-// Админ: "enroll" — 2FA ещё не настроена, "required" — надо ввести код, "ok" — код введён в этой сессии.
+// Админ: "enroll" — ни один способ ещё не включён, "required" — надо подтвердить вход, "ok" — подтверждено в этой сессии.
+// Способов два: приложение-аутентификатор (users.totp_enabled) и Telegram (settings.mfa_tg = '1'). Достаточно любого.
 export function mfaState(admin, row) {
   if (!admin) return "none";
-  if (row.totp_enabled !== 1) return "enroll";
+  if (row.totp_enabled !== 1 && row.mfa_tg !== "1") return "enroll";
   return row.mfa_ok === 1 ? "ok" : "required";
 }
 
@@ -380,6 +392,11 @@ const ALERTS = {
   "login.ok.admin": "вход администратора (пароль принят, дальше проверка 2FA)",
   "login.blocked_user": "попытка входа заблокированного пользователя (пароль верный)",
   "login.locked": "попытка входа админа при закрытом входе (пароль верный)",
+  "mfa.tg.enabled": "включено подтверждение входа через Telegram",
+  "mfa.tg.disabled": "ВЫКЛЮЧЕНО подтверждение входа через Telegram",
+  "mfa.totp.disabled": "ВЫКЛЮЧЕНА защита приложением-аутентификатором",
+  "mfa.recovery.new": "выпущены новые резервные коды 2FA",
+  "mfa.enabled": "включена защита приложением-аутентификатором",
 };
 const FAIL_SERIES = 5;   // столько неудачных входов с одного IP ...
 const FAIL_WINDOW = 600; // ... за 10 минут считаются подозрительной серией

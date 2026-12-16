@@ -1,5 +1,6 @@
 // POST /api/mfa/tg/start — второй шаг входа админа через Telegram: бот присылает кнопки с числами,
-// сайт получает число, которое нужно нажать. Нужны: сессия админа после пароля, настроенный TOTP (запасной способ), CSRF.
+// сайт получает число, которое нужно нажать. Нужны: сессия админа после пароля, хотя бы один включённый способ
+// второго шага (запасной способ входа всегда есть: резервные коды), CSRF.
 import { audit, checkPost, fail, json, requireAdmin } from "../../../_lib/core.js";
 import { startChallenge } from "../../../_lib/tglogin.js";
 
@@ -9,7 +10,7 @@ export async function onRequestPost({ request, env }) {
   const a = await requireAdmin(env, request, { needMfa: false });
   if (a.res) return a.res;
   if (a.s.user.mfa === "ok") return json({ ok: true, done: true });
-  // Без настроенного TOTP через Telegram не пускаем: запасной способ входа обязан существовать.
+  // Пока ни один способ не включён ("enroll"), Telegram включается отдельной кнопкой: /api/mfa/tg/enable.
   if (a.s.user.mfa !== "required") return fail("not_enabled", 409);
 
   const r = await startChallenge(env, request, a.s);

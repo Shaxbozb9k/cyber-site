@@ -34,6 +34,7 @@ export async function lockAdmin(env) {
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
     ).bind(LOCK_KEY, String(until), now()),
     env.DB.prepare("UPDATE tg_challenges SET status = 'denied' WHERE status = 'pending'"),
+    env.DB.prepare("DELETE FROM settings WHERE key = 'mfa_tg_intent'"), // отложенное «включить Telegram» отменяется
   ];
   if (admin) stmts.push(env.DB.prepare("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = ?1)").bind(admin));
   await env.DB.batch(stmts);
@@ -130,7 +131,7 @@ export async function startChallenge(env, request, session) {
   const mid = sent.result && Number.isSafeInteger(sent.result.message_id) ? sent.result.message_id : null;
   if (mid) await env.DB.prepare("UPDATE tg_challenges SET msg_id = ?2 WHERE id = ?1").bind(id, mid).run();
   await audit(env, request, "mfa.tg.start", session.user.email);
-  return { status: "ok", code: answer, left: TTL };
+  return { status: "ok", code: answer, left: TTL, id };
 }
 
 // Состояние последнего запроса этой сессии: { status: none|pending|approved|denied|expired, code?, left? }.
@@ -202,17 +203,26 @@ export async function onLoginButton(ctx, cq) {
   }
 
   // Верное число: запрос и сессия меняются одной транзакцией.
+  // Если этот запрос создан кнопкой «Включить Telegram» (settings.mfa_tg_intent = id запроса), то верное число
+  // заодно включает способ. Всё в одной транзакции: или запрос подтверждён, сессия открыта и способ включён, или ничего.
+  const approved = "EXISTS (SELECT 1 FROM tg_challenges WHERE id = ?3 AND status = 'approved')";
   const t = now();
   const res = await env.DB.batch([
     env.DB.prepare("UPDATE tg_challenges SET status = 'approved' WHERE id = ?1 AND status = 'pending' AND expires_at > ?2 AND answer = ?3").bind(id, t, n),
+    env.DB.prepare(`UPDATE sessions SET mfa_ok = 1 WHERE token_hash = ?1 AND expires_at > ?2 AND ${approved}`).bind(row.session_hash, t, id),
     env.DB.prepare(
-      `UPDATE sessions SET mfa_ok = 1 WHERE token_hash = ?1 AND expires_at > ?2
-         AND EXISTS (SELECT 1 FROM tg_challenges WHERE id = ?3 AND status = 'approved')`
-    ).bind(row.session_hash, t, id),
+      `INSERT INTO settings (key, value, updated_at)
+       SELECT 'mfa_tg', '1', ?2 WHERE ${approved.replace("?3", "?1")}
+         AND EXISTS (SELECT 1 FROM settings WHERE key = 'mfa_tg_intent' AND value = ?1)
+         AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?3 AND expires_at > ?2)
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at`
+    ).bind(id, t, row.session_hash),
+    env.DB.prepare("DELETE FROM settings WHERE key = 'mfa_tg_intent' AND value = ?1").bind(id),
   ]);
   if (!res[0].meta || res[0].meta.changes !== 1) { await edit("Уже обработано."); return true; }
   if (!res[1].meta || res[1].meta.changes !== 1) { await edit("Сессия входа уже закрыта. Начни вход на сайте заново."); return true; }
-  await audit(env, request, "mfa.tg.ok", row.email);
-  await edit("✅ <b>Вход подтверждён</b>\nМожно возвращаться на сайт.");
+  const enabled = res[2].meta && res[2].meta.changes === 1;
+  await audit(env, request, enabled ? "mfa.tg.enabled" : "mfa.tg.ok", row.email);
+  await edit(enabled ? "✅ <b>Telegram включён как второй шаг входа</b>\nМожно возвращаться на сайт." : "✅ <b>Вход подтверждён</b>\nМожно возвращаться на сайт.");
   return true;
 }

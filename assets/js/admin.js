@@ -49,6 +49,7 @@
     cannot_delete_admin: "Админа и себя удалить нельзя.",
     not_found: "Запись не найдена: возможно, её уже удалили.",
     rate: "Слишком много запросов. Подожди немного.",
+    placeholder_body: "Текст статьи ещё заглушка: допиши его и потом публикуй.",
   };
 
   async function api(method, path, body) {
@@ -347,8 +348,100 @@
   }
   const fmtLong = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" });
 
+  // ---------- вход и безопасность: способы второго шага (приложение и Telegram) ----------
+  const MFA_ERR = {
+    invalid: "Неверный пароль или код.", rate: "Слишком много попыток. Подожди 15 минут.",
+    last_factor: "Это единственный способ подтверждения. Сначала включи другой.", not_enabled: "Этот способ сейчас не включён.",
+    already_enabled: "Этот способ уже включён.", locked: "Вход админа временно закрыт: подожди 15 минут или напиши боту /unlock.",
+    tg_unavailable: "Telegram сейчас недоступен.", mfa_unavailable: "На сервере нет ключа TOTP_KEY: резервные коды выпустить нельзя.", net: "Нет связи с сервером.",
+  };
+  function securityCard(me) {
+    const f = me.factors || {};
+    const msg = h("p", { class: "result", role: "status", "aria-live": "polite" });
+    const say = (level, text) => { msg.dataset.level = level; msg.textContent = text; };
+    const pw = h("input", { type: "password", id: "sec-pw", maxlength: "128", autocomplete: "current-password" });
+    const extra = h("div", { class: "sec-extra" });
+    const need = () => { if (pw.value) return true; say("bad", "Введи пароль для подтверждения."); pw.focus(); return false; };
+    const fail = (r) => say("bad", MFA_ERR[r.error] || `Не получилось (${r.error || r.status}).`);
+    const showCodes = (codes) => extra.replaceChildren(
+      h("p", { class: "result", "data-level": "warn" }, "Сохрани эти 8 кодов в надёжном месте (менеджер паролей или бумага). Каждый подходит один раз и заменяет код 2FA. Больше они не покажутся."),
+      h("pre", { class: "map", id: "sec-codes" }, codes.join("\n")), button("Готово", () => openTab("profile"), "btn primary"));
+
+    async function addApp() {
+      if (!need()) return;
+      const r = await own("POST", "mfa/setup", { password: pw.value });
+      if (!r.ok) return fail(r);
+      pw.value = "";
+      const code = h("input", { type: "text", id: "sec-code", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" });
+      extra.replaceChildren(h("p", {}, "Ключ для приложения (добавь вручную, тип «по времени»):"), h("p", {}, h("code", { id: "sec-secret" }, r.data.secret)),
+        h("label", { for: "sec-code" }, "Код из приложения (6 цифр)"), code,
+        button("Включить приложение", async () => {
+          const e = await own("POST", "mfa/enable", { code: code.value.trim() });
+          if (!e.ok) return say("bad", e.error === "invalid" ? "Неверный код или он уже использован. Подожди следующий код." : MFA_ERR[e.error] || `Не получилось (${e.error || e.status}).`);
+          say("ok", "Приложение включено. Остальные входы закрыты."); showCodes(e.data.recovery);
+        }, "btn primary"));
+    }
+
+    let poll = null;
+    async function addTg() {
+      if (!need()) return;
+      const r = await own("POST", "mfa/tg/enable", { password: pw.value });
+      if (!r.ok) return fail(r);
+      pw.value = "";
+      const num = h("output", { id: "sec-tgcode", class: "sec-num" }, String(r.data.code));
+      extra.replaceChildren(h("p", {}, "Бот прислал шесть чисел. Нажми в Telegram это число (2 минуты):"), num);
+      say("warn", "Жду подтверждения в Telegram…");
+      clearInterval(poll);
+      poll = setInterval(async () => {
+        if (!extra.isConnected) return clearInterval(poll);
+        const s = await own("GET", "mfa/tg/status");
+        const st = s.data && s.data.status;
+        if (st === "approved") {
+          clearInterval(poll);
+          const fin = await own("POST", "mfa/tg/finish", {});
+          say("ok", "Telegram включён как способ подтверждения входа.");
+          if (fin.ok && Array.isArray(fin.data.recovery)) showCodes(fin.data.recovery); else setTimeout(() => openTab("profile"), 900);
+        } else if (st === "denied") { clearInterval(poll); extra.replaceChildren(); say("bad", "Подтверждение отклонено, вход админа закрыт на 15 минут (или напиши боту /unlock)."); }
+        else if (st === "expired" || st === "none") { clearInterval(poll); extra.replaceChildren(); say("warn", "Время вышло. Нажми «Включить» ещё раз."); }
+      }, 2000);
+    }
+
+    const turnOff = (path, okText) => async () => {
+      if (!need()) return;
+      const r = await own("POST", path, { password: pw.value });
+      pw.value = "";
+      if (!r.ok) return fail(r);
+      say("ok", okText); setTimeout(() => openTab("profile"), 900);
+    };
+    async function newCodes() {
+      if (!need()) return;
+      const r = await own("POST", "mfa/recovery/new", { password: pw.value });
+      pw.value = "";
+      if (!r.ok) return fail(r);
+      say("ok", "Новые коды выпущены, старые больше не работают."); showCodes(r.data.recovery);
+    }
+    const row = (id, title, on, actions, note) => h("div", { class: "sec-row", id },
+      h("div", { class: "sec-main" }, h("strong", {}, on === null ? title : title + ": "), on === null ? null : h("span", { class: "sec-st", "data-on": on ? "1" : "0" }, on ? "включено" : "выключено"),
+        note ? h("p", { class: "tool-note" }, note) : null),
+      h("div", { class: "sec-act" }, actions));
+    const dis = (b) => { b.disabled = true; return b; };
+    const appBtn = f.app ? button("Выключить", turnOff("mfa/totp/disable", "Приложение выключено. Остальные входы закрыты."), "btn small") : button("Подключить", addApp, "btn small");
+    if (f.app && !f.tg) dis(appBtn);
+    const tgBtn = f.tg ? button("Выключить", turnOff("mfa/tg/disable", "Telegram выключен. Остальные входы закрыты."), "btn small") : button("Включить", addTg, "btn small");
+    if (f.tg && !f.app) dis(tgBtn);
+    if (!f.tg && !me.tgBot) dis(tgBtn);
+    const left = Number.isFinite(me.recoveryLeft) ? me.recoveryLeft : null;
+    return h("section", { class: "acc-card", id: "sec-card" }, h("h2", {}, "Вход и безопасность"),
+      h("p", { class: "tool-note" }, "Второй шаг при входе админа: достаточно любого из включённых способов. Хотя бы один должен остаться."),
+      row("sec-app", "Приложение-аутентификатор", !!f.app, appBtn, f.app && !f.tg ? "Единственный способ: чтобы выключить, сначала включи Telegram." : null),
+      row("sec-tg", "Telegram", !!f.tg, tgBtn, !me.tgBot && !f.tg ? "Бот на сервере не настроен." : f.tg && !f.app ? "Единственный способ: чтобы выключить, сначала подключи приложение." : null),
+      row("sec-rec", "Резервные коды", null, button("Выпустить новые", newCodes, "btn small"),
+        left === null ? null : left === 0 ? "Кодов не осталось. Выпусти новые и сохрани." : `Осталось: ${left}.${left <= 2 ? " Мало: выпусти новые." : ""}`),
+      h("label", { for: "sec-pw" }, "Пароль для подтверждения изменений"), pw, msg, extra);
+  }
+
   async function profileView() {
-    const [acc, prof] = await Promise.all([own("GET", "account"), own("GET", "profile")]);
+    const [acc, prof, meR] = await Promise.all([own("GET", "account"), own("GET", "profile"), own("GET", "me")]);
     clear(root);
     if (!acc.ok) return root.append(bad(acc));
     const d = acc.data;
@@ -393,6 +486,7 @@
         h("div", { class: "acc-tile" }, h("div", { class: "acc-v" }, d.previous_login ? fmtLong(d.previous_login) : "—"), h("div", { class: "acc-l" }, "Предыдущий вход"))),
       h("section", { class: "acc-card" }, h("h2", {}, "Активные входы"), list,
         h("p", { class: "tool-note" }, others ? `Других входов: ${others}. Если какой-то из них не твой, закрой их и смени пароль.` : "Других входов нет."), outBtn, state),
+      meR.ok && meR.data.user ? securityCard(meR.data.user) : null,
       h("section", { class: "acc-card" }, h("h2", {}, "Смена пароля"), pwForm, pwState),
       h("p", { class: "tool-note" }, "Личные данные (ФИО, дата рождения, город) правятся на странице ", h("a", { href: "/account" }, "аккаунта"), ". Никнейм администратора закреплён."));
   }

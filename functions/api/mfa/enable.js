@@ -11,7 +11,8 @@ export async function onRequestPost({ request, env }) {
   if (!mfaConfigured(env)) return fail("mfa_unavailable", 503);
   const a = await requireAdmin(env, request, { needMfa: false });
   if (a.res) return a.res;
-  if (a.s.user.mfa !== "enroll") return fail("already_enabled", 409);
+  // Первый способ или добавление приложения к включённому Telegram (код из приложения доказывает, что оно настроено).
+  if (a.s.user.mfa !== "enroll" && !(a.s.user.mfa === "ok" && !a.s.user.totp)) return fail("already_enabled", 409);
 
   if (!(await allow(env, `mfa:user:${a.s.user.id}`, 5, 900))) {
     await audit(env, request, "mfa.blocked", a.s.user.email);

@@ -522,3 +522,14 @@ body.page-term { background: #000; color: var(--phos); }
 .acc-sess li.cur { border-width: 3px; font-weight: 600; }
 #acc-others { margin: .4rem 0 .2rem; }
 @media (max-width: 480px) { .acc-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* Вход и безопасность: способы второго шага */
+.sec-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 2px solid var(--ink); }
+.sec-main { flex: 1; min-width: 0; }
+.sec-main .tool-note { margin: 4px 0 0; }
+.sec-act { flex: none; }
+.sec-st[data-on="1"] { font-weight: 700; }
+.sec-extra { margin-top: 12px; }
+.sec-num { display: inline-block; font: 700 40px/1 var(--mono, monospace); padding: 8px 16px; border: 2px solid var(--ink); background: var(--paper-2); }
+#sec-card .map { word-break: break-all; white-space: pre-wrap; }
+@media (max-width: 420px) { .sec-row { flex-direction: column; } }

@@ -1,6 +1,6 @@
 // POST /api/login  { email, password }
 import {
-  allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson,
+  allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson, tgFactorOn,
   withBlockedColumn,
 } from "../_lib/core.js";
 import { adminLockedUntil } from "../_lib/tglogin.js";
@@ -55,7 +55,7 @@ export async function onRequestPost({ request, env }) {
   await audit(env, request, admin ? "login.ok.admin" : "login.ok", email);
   // Для админа вход по паролю — только первый шаг: до ввода кода из приложения админские запросы закрыты.
   return json(
-    { ok: true, csrf: s.csrf, user: { email: row.email, admin, mfa: mfaState(admin, { ...row, mfa_ok: 0 }) } },
+    { ok: true, csrf: s.csrf, user: { email: row.email, admin, mfa: mfaState(admin, { ...row, mfa_ok: 0, mfa_tg: admin && (await tgFactorOn(env)) ? "1" : null }) } },
     200,
     { "Set-Cookie": s.cookie }
   );

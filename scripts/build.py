@@ -439,6 +439,14 @@ def build_mfa():
     form = """        <p class="result" id="a-status" role="status"></p>
 
         <div id="mfa-enroll" hidden>
+          <div id="mfa-choice" hidden>
+            <p data-i18n="au.mfa.choice.intro">Выбери, чем подтверждать вход. Позже способ можно добавить или сменить в админке.</p>
+            <p class="mfa-pick">
+              <button class="btn primary" type="button" id="mfa-pick-app" data-i18n="au.mfa.choice.app">Приложение-аутентификатор</button>
+              <button class="btn" type="button" id="mfa-pick-tg" data-i18n="au.mfa.choice.tg">Telegram</button>
+            </p>
+          </div>
+          <div id="mfa-app">
           <p data-i18n="au.mfa.intro">Установи приложение-аутентификатор (Google Authenticator, Aegis, Authy, 2FAS и подобные) и добавь в него этот сайт.</p>
           <p><button class="btn primary" type="button" id="mfa-start" data-i18n="au.mfa.start">Начать настройку</button></p>
           <div id="mfa-setup" hidden>
@@ -450,6 +458,7 @@ def build_mfa():
               <input id="m-code1" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
               <button class="btn primary" type="submit" data-i18n="au.mfa.enable">Включить защиту</button>
             </form>
+          </div>
           </div>
           <div id="mfa-codes-box" hidden>
             <h2 data-i18n="au.mfa.codes.title">Резервные коды</h2>

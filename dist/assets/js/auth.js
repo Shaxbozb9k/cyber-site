@@ -423,7 +423,10 @@
 
   // ---------- вход админа через Telegram (M8) ----------
   // Сайт показывает число, бот присылает кнопки с числами. Состояние запроса хранит сервер, страница только опрашивает.
-  function initTelegram(form) {
+  // opts.startPath: куда слать запрос (по умолчанию обычный вход); opts.onApproved: что делать после подтверждения;
+  // form может быть null (режим включения: поля для кода рядом нет).
+  function initTelegram(form, opts = {}) {
+    const startPath = opts.startPath || "mfa/tg/start";
     const box = $("mfa-tg"), idle = $("tg-idle"), wait = $("tg-wait"), startBtn = $("tg-start");
     const card = box.querySelector(".tg-card"), prog = $("tg-prog"), left = $("tg-left"), toggleWrap = $("mfa-toggle-wrap");
     const LEN = 2 * Math.PI * 54, TOTAL = 120;
@@ -431,7 +434,7 @@
 
     const stop = () => { clearInterval(timer); clearInterval(poller); timer = poller = null; };
     const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-    const showForm = () => { form.hidden = false; toggleWrap.hidden = true; };
+    const showForm = () => { if (form) form.hidden = false; toggleWrap.hidden = true; };
 
     function showIdle(labelKey) {
       stop();
@@ -467,7 +470,7 @@
       idle.hidden = true;
       wait.hidden = true;
       toggleWrap.hidden = true;
-      form.hidden = true;
+      if (form) form.hidden = true;
       card.dataset.state = "denied";
       $("tg-relogin").hidden = false;
       setStatus("au.mfa.tg.denied", "bad");
@@ -479,7 +482,7 @@
       prog.setAttribute("stroke-dashoffset", "0");
       left.textContent = "";
       setStatus("au.mfa.tg.ok", "ok");
-      setTimeout(() => { location.href = "account.html"; }, 700);
+      setTimeout(() => { if (opts.onApproved) opts.onApproved(); else location.href = "account.html"; }, 700);
     }
     async function check() {
       if (busy) return;
@@ -504,7 +507,7 @@
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       setStatus("au.s.wait", "warn");
-      const r = await api("mfa/tg/start", {});
+      const r = await api(startPath, {});
       const d = r.data || {};
       if (d.ok && d.done) { location.href = "account.html"; return; }
       if (d.ok && Number.isFinite(d.code)) return showWait(d.code, d.left || TOTAL);
@@ -513,7 +516,8 @@
       setStatus(errKey(r, "au.e.mfa."), "bad");
       if (d.error === "tg_unavailable") showForm();
     });
-    $("mfa-toggle").addEventListener("click", () => { showForm(); form.elements.code.focus(); });
+    if (form) $("mfa-toggle").addEventListener("click", () => { showForm(); form.elements.code.focus(); });
+    else toggleWrap.hidden = true;
     window.addEventListener("pagehide", stop);
     // Страницу перезагрузили, пока запрос жив: показываем то же число и остаток времени.
     api("mfa/tg/status").then((r) => {
@@ -549,8 +553,29 @@
       return;
     }
 
-    // me.mfa === "enroll": настройка
+    // me.mfa === "enroll": настройка. Если бот включён, сначала выбор способа: приложение или Telegram.
     $("mfa-enroll").hidden = false;
+    if (me.tgBot) {
+      $("mfa-choice").hidden = false;
+      $("mfa-app").hidden = true;
+      $("mfa-pick-app").addEventListener("click", () => { $("mfa-choice").hidden = true; $("mfa-app").hidden = false; });
+      $("mfa-pick-tg").addEventListener("click", () => {
+        $("mfa-choice").hidden = true;
+        // После подтверждения в Telegram сервер выдаёт резервные коды: показываем их так же, как после приложения.
+        initTelegram(null, {
+          startPath: "mfa/tg/enable",
+          onApproved: async () => {
+            const r = await api("mfa/tg/finish", {});
+            $("mfa-tg").hidden = true;
+            if (r.data && r.data.ok && Array.isArray(r.data.recovery)) {
+              setStatus("", "");
+              $("mfa-codes").textContent = r.data.recovery.join("\n");
+              $("mfa-codes-box").hidden = false;
+            } else location.href = "account.html";
+          },
+        });
+      });
+    }
     $("mfa-start").addEventListener("click", async () => {
       $("mfa-start").disabled = true;
       setStatus("au.s.wait", "warn");

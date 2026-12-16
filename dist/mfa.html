@@ -13,9 +13,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=95e990f690">
-  <script src="/assets/js/main.js?v=95e990f690" defer></script>
-  <script src="/assets/js/auth.js?v=95e990f690" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=a020f6612e">
+  <script src="/assets/js/main.js?v=a020f6612e" defer></script>
+  <script src="/assets/js/auth.js?v=a020f6612e" defer></script>
 </head>
 <body>
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -51,6 +51,14 @@
         <p class="result" id="a-status" role="status"></p>
 
         <div id="mfa-enroll" hidden>
+          <div id="mfa-choice" hidden>
+            <p data-i18n="au.mfa.choice.intro">Выбери, чем подтверждать вход. Позже способ можно добавить или сменить в админке.</p>
+            <p class="mfa-pick">
+              <button class="btn primary" type="button" id="mfa-pick-app" data-i18n="au.mfa.choice.app">Приложение-аутентификатор</button>
+              <button class="btn" type="button" id="mfa-pick-tg" data-i18n="au.mfa.choice.tg">Telegram</button>
+            </p>
+          </div>
+          <div id="mfa-app">
           <p data-i18n="au.mfa.intro">Установи приложение-аутентификатор (Google Authenticator, Aegis, Authy, 2FAS и подобные) и добавь в него этот сайт.</p>
           <p><button class="btn primary" type="button" id="mfa-start" data-i18n="au.mfa.start">Начать настройку</button></p>
           <div id="mfa-setup" hidden>
@@ -62,6 +70,7 @@
               <input id="m-code1" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
               <button class="btn primary" type="submit" data-i18n="au.mfa.enable">Включить защиту</button>
             </form>
+          </div>
           </div>
           <div id="mfa-codes-box" hidden>
             <h2 data-i18n="au.mfa.codes.title">Резервные коды</h2>
