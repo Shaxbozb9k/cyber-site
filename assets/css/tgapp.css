@@ -392,3 +392,28 @@ nav.k-tabbar .k-badge { position: absolute; top: 4px; left: calc(50% + 6px); min
 .k-spark .area { fill: var(--k-tint); stroke: none; }
 .k-gap-s { height: 8px; }
 .k-seg.k-tall button { min-width: 0; padding: 0 3px; font-size: 13px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
+
+/* ===== этап 4: Контент, Люди, События, формы, шторки ===== */
+:root[data-style="k"] [data-back] { display: none; }          /* вместо неё кнопка «Назад» в шапке и нативная кнопка Telegram; в коде она остаётся как цель для нажатия */
+.k-segwrap { margin: 0 0 16px; }
+.k-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }
+.k-text { padding: 12px var(--k-pad); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.k-text.k-chips { justify-content: flex-start; white-space: normal; }
+.k-pad { padding: 10px var(--k-pad) 12px; }
+.k-cell-sub { white-space: pre-line; }
+.k-msglist { display: grid; gap: 10px; }
+.k-msgcard.unread { box-shadow: inset 3px 0 0 var(--k-link); }
+.k-msgcard .msg-body { margin: 0; padding: 4px var(--k-pad) 0; font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.k-link-btn { display: block; background: none; border: 0; padding: 6px var(--k-pad); min-height: 36px; color: var(--k-link); font-weight: 600; font-size: 14px; text-align: left; }
+.k-formerr { padding: 0 var(--k-pad); margin: 0 0 8px; }
+.k-formbtns { margin-top: 8px; }
+:root[data-style="k"] h3.sub { font-size: 13px; font-weight: 500; letter-spacing: .02em; text-transform: uppercase; color: var(--k-hint); padding: 0 16px; margin: 22px 0 6px; }
+:root[data-style="k"] .hint { padding: 0 16px; margin: 6px 0 10px; color: var(--k-hint); }
+.k-sheet-timer { margin: 0 0 12px; }
+.k-label .counter { float: right; font-size: 12px; }
+.k-label .counter.over { color: var(--k-danger); }
+:root[data-style="k"] .search { background: var(--k-seg); box-shadow: none; border-radius: 10px; min-height: 40px; }
+:root[data-style="k"] .searchbox { margin: 0 0 8px; }
+:root[data-style="k"] .bar { margin: 0 0 12px; }
+:root[data-style="k"] .bar .k-seg { flex: 1; }
+:root[data-style="k"] .more { margin: 12px 0; }

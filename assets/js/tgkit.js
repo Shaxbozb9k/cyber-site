@@ -85,7 +85,7 @@
   // Строка. o: icon, color, title, sub, value, strong, chevron, danger, link, onClick, href, extra (узел справа, например переключатель).
   function cell(o) {
     const inner = [
-      o.icon ? ic(o.icon, o.color) : null,
+      o.lead || (o.icon ? ic(o.icon, o.color) : null),
       h("span", { class: "k-cell-main" }, h("span", { class: "k-cell-title" }, o.title), o.sub ? h("span", { class: "k-cell-sub" }, o.sub) : null),
       o.value !== undefined && o.value !== null ? h("span", { class: "k-cell-val" + (o.strong ? " k-strong" : "") }, String(o.value)) : null,
       o.extra || null,

@@ -179,7 +179,23 @@
   }
 
   // Окно подтверждения опасного действия. Возвращает true, только если нажали «Подтвердить» до конца отсчёта.
+  // В новом стиле подтверждение опасного действия открывается нижней шторкой, правила те же: окно действует ограниченное время.
+  function confirmSheet(text, seconds, danger) {
+    return new Promise((resolve) => {
+      document.querySelectorAll(".toast, .k-toast").forEach((t) => t.remove());
+      let left = Math.max(1, Number(seconds) || 120), finished = false;
+      const left$ = h("span", {}, String(left));
+      const done = (v) => { if (finished) return; finished = true; clearInterval(timer); sh.close(); resolve(v); };
+      const cancel = KIT.button("Отмена", () => done(false), "soft", { block: true });
+      const ok = KIT.button("Подтвердить", () => done(true), danger ? "danger" : "primary", { block: true });
+      const sh = KIT.sheet({ title: "Подтвердите действие", text, actions: [ok, cancel], onClose: () => done(false) });
+      sh.el.querySelector(".k-btns").before(h("p", { class: "k-sheet-d k-sheet-timer" }, "Подтверждение действует ", left$, " с."));
+      const timer = setInterval(() => { left -= 1; left$.textContent = String(Math.max(left, 0)); if (left <= 0) { toast("Время подтверждения вышло."); done(false); } }, 1000);
+      cancel.focus();
+    });
+  }
   function confirmModal(text, seconds, danger) {
+    if (useKit()) return confirmSheet(text, seconds, danger);
     return new Promise((resolve) => {
       document.querySelectorAll(".toast").forEach((t) => t.remove());
       let left = Math.max(1, Number(seconds) || 120);
@@ -388,7 +404,13 @@
 
   const loading = () => h("div", { class: "skels", "aria-busy": "true" }, h("span", { class: "sr" }, "Загрузка…"), h("div", { class: "skel" }), h("div", { class: "skel" }), h("div", { class: "skel" }));
   const errBox = (e) => h("div", { class: "err", role: "alert" }, errText(e));
-  const empty = (t) => h("p", { class: "empty" }, t);
+  const empty = (t, icon) => (useKit() ? KIT.placeholder({ icon: icon || "file", title: t }) : h("p", { class: "empty" }, t));
+  // Шторка действий над строкой списка: items = [[подпись, вид кнопки, действие], ...]
+  function actionSheet(title, items) {
+    const sh = KIT.sheet({ title, actions: items.map(([label, kind, fn]) => KIT.button(label, () => { sh.close(); fn(); }, kind, { block: true })).concat([KIT.button("Отмена", () => sh.close(), "plain", { block: true })]) });
+    return sh;
+  }
+  const clip = (t, n) => (t.length > n ? t.slice(0, n).trimEnd() + "…" : t);
 
   function stat(value, label, note, opts = {}) {
     const inner = [h("div", { class: "v" }, value), h("div", { class: "l" }, label), note ? h("div", { class: "n" }, note) : null];
@@ -524,7 +546,9 @@
   let contentSub = "posts";   // "posts" | "tips" | "pages"
   let editing = null;         // { kind: "post" | "tip" | "page", item: объект или null (новый) }
   const SUBS = [["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"], ["portfolio", "Портфолио"]];
-  const contentSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел контента" },
+  const contentSeg = () => useKit()
+    ? h("div", { class: "k-segwrap" }, KIT.seg(SUBS.map(([id, label]) => ({ id, label })), contentSub, (id) => { contentSub = id; editing = null; load(); }, { tall: true }))
+    : h("div", { class: "seg wide", role: "group", "aria-label": "Раздел контента" },
     SUBS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(contentSub === id), onclick: () => { contentSub = id; editing = null; load(); } }, label)));
 
   async function viewContent() {
@@ -536,6 +560,17 @@
   async function postsPane() {
     const ps = await api("GET", "posts");
     const open = (item) => { editing = { kind: "post", item }; load(); window.scrollTo(0, 0); };
+    if (useKit()) {
+      const rows = ps.posts.map((p) => {
+        const [label, tone] = STATUS[p.status] || [p.status, "warn"];
+        const acts = [["Править", "soft", () => open(p)]];
+        if (!(p.stub && p.status === "draft")) acts.push([p.status === "draft" ? "Опубликовать" : "Скрыть", "soft", () => togglePost(p)]);
+        acts.push(["Удалить", "danger-soft", () => afterDanger(dangerous("del", p.id))]);
+        return KIT.cell({ title: p.title, sub: `${p.post_date} · ${p.tag === "writeup" ? "разбор" : "статья"}${p.stub ? " · нет текста" : ""} · ${p.slug}`, extra: KIT.chip(label, tone), chevron: true, onClick: () => actionSheet(p.title, acts) });
+      });
+      return [KIT.section(null, KIT.group([KIT.cell({ icon: "plus", color: "blue", title: "Новый черновик", chevron: true, onClick: () => open(null) })], { icons: true })),
+        rows.length ? KIT.section(`Статьи: ${rows.length}`, KIT.group(rows), "Текст статей пишется и правится на сайте в админке, здесь данные, дата и показ.") : empty("Статей пока нет.")];
+    }
     const cards = ps.posts.length ? ps.posts.map((p) => {
       const [label, cls] = STATUS[p.status] || [p.status, "warn"];
       return h("div", { class: "card item" },
@@ -564,7 +599,15 @@
 
   async function tipsPane() {
     const { tips } = await api("GET", "tips");
-    const add = h("button", { class: "btn", type: "button", onclick: () => { editing = { kind: "tip", item: null }; load(); window.scrollTo(0, 0); } }, "+ Новый совет");
+    const newTip = () => { editing = { kind: "tip", item: null }; load(); window.scrollTo(0, 0); };
+    if (useKit()) {
+      const rows = tips.map((x) => KIT.cell({ title: x.title, sub: clip(x.body, 90), extra: KIT.chip(x.published ? "на сайте" : "скрыт", x.published ? "ok" : "warn"), chevron: true,
+        onClick: () => actionSheet(x.title, [["Править", "soft", () => { editing = { kind: "tip", item: x }; load(); window.scrollTo(0, 0); }],
+          [x.published ? "Скрыть" : "Показать", "soft", () => setShown("tips", x, !x.published)], ["Удалить", "danger-soft", () => afterDanger(dangerous("delt", x.id))]]) }));
+      return [KIT.section(null, KIT.group([KIT.cell({ icon: "plus", color: "blue", title: "Новый совет", chevron: true, onClick: newTip })], { icons: true })),
+        rows.length ? KIT.section(`Советы: ${rows.length}`, KIT.group(rows), "Они показываются на главной по порядку.") : empty("Советов пока нет.", "bulb")];
+    }
+    const add = h("button", { class: "btn", type: "button", onclick: newTip }, "+ Новый совет");
     const list = tips.length ? tips.map((x) => h("div", { class: "card item" },
       h("div", { class: "title" }, x.title),
       h("p", { class: "snippet" }, x.body),
@@ -578,6 +621,13 @@
 
   async function pagesPane() {
     const { pages } = await api("GET", "pages");
+    if (useKit()) {
+      const rows = pages.map((x) => KIT.cell({ title: x.title, sub: `/p/${x.slug} · порядок ${x.sort} · текст ${x.size} зн.`,
+        extra: h("span", { class: "k-chips" }, KIT.chip(x.published ? "на сайте" : "скрыт", x.published ? "ok" : "warn"), x.in_menu ? KIT.chip("в меню") : null), chevron: true,
+        onClick: () => actionSheet(x.title, [["Править", "soft", () => { editing = { kind: "page", item: x }; load(); window.scrollTo(0, 0); }],
+          [x.published ? "Скрыть" : "Показать", "soft", () => setShown("pages", x, !x.published)], ["Удалить", "danger-soft", () => afterDanger(dangerous("delp", x.id))]]) }));
+      return rows.length ? KIT.section(`Страницы: ${rows.length}`, KIT.group(rows), "Здесь меняются название, порядок, меню и показ. Текст страницы и новые страницы пока делаются на сайте.") : empty("Страниц пока нет.", "file");
+    }
     const list = pages.length ? pages.map((x) => h("div", { class: "card item" },
       h("div", { class: "title" }, x.title),
       h("div", { class: "meta" }, `/p/${x.slug}`),
@@ -594,9 +644,17 @@
     const counter = max ? h("span", { class: "counter" }) : null;
     const upd = () => { if (counter) { const n = input.value.length; counter.textContent = `${n}/${max}`; counter.classList.toggle("over", n > max); } };
     input.addEventListener("input", upd); upd();
+    if (useKit()) {
+      input.className = input.tagName === "TEXTAREA" ? "k-textarea" : "k-input";
+      return h("label", { class: "k-field" }, h("span", { class: "k-label" }, label, counter), input);
+    }
     return h("label", { class: "field" }, h("span", { class: "lab" }, label, counter), input);
   }
   const switchRow = (label, get, set) => {
+    if (useKit()) {
+      const sw = KIT.toggle(!!get(), label, (v) => { set(v); sw.setAttribute("aria-checked", String(!!get())); haptic("tap"); });
+      return KIT.cell({ title: label, extra: sw });
+    }
     const state = h("span", { class: "state" });
     const paint = () => { state.textContent = get() ? "Вкл" : "Выкл"; b.setAttribute("aria-checked", String(get())); };
     const b = h("button", { class: "switch", type: "button", role: "switch", "aria-label": label, onclick: () => { set(!get()); paint(); haptic("tap"); } },
@@ -607,14 +665,15 @@
 
   // Общая обвязка формы: сохранить (с защитой от двойного нажатия и от «затирания»), выйти с вопросом, если есть несохранённое.
   function formShell(title, fields, save, isDirty) {
-    const err = h("div", { class: "err", role: "alert", hidden: true });
+    const K = useKit();
+    const err = h(K ? "p" : "div", { class: K ? "k-err k-formerr" : "err", role: "alert", hidden: true });
     const showErr = (txt) => { err.textContent = txt; err.hidden = !txt; };
-    const saveBtn = h("button", { class: "btn", type: "button" }, "Сохранить");
+    const saveBtn = h("button", { class: K ? "k-btn k-block" : "btn", type: "button" }, "Сохранить");
     let leaving = false;
-    const cancelBtn = h("button", { class: "btn ghost", type: "button" }, "Отмена");
+    const cancelBtn = h("button", { class: K ? "k-btn k-soft k-block" : "btn ghost", type: "button" }, "Отмена");
     const leave = () => { editing = null; load(); window.scrollTo(0, 0); };
     cancelBtn.addEventListener("click", () => {
-      if (isDirty() && !leaving) { leaving = true; cancelBtn.textContent = "Выйти без сохранения?"; cancelBtn.classList.add("danger"); haptic("tap"); return; }
+      if (isDirty() && !leaving) { leaving = true; cancelBtn.textContent = "Выйти без сохранения?"; if (K) cancelBtn.classList.remove("k-soft"); cancelBtn.classList.add(K ? "k-danger-soft" : "danger"); haptic("tap"); return; }
       leave();
     });
     saveBtn.addEventListener("click", async () => {
@@ -627,7 +686,20 @@
         haptic("err"); saveBtn.disabled = false; saveBtn.textContent = "Сохранить";
       }
     });
-    return [h("button", { class: "btn small ghost", type: "button", "data-back": "1", onclick: () => cancelBtn.click() }, "← Назад"),
+    const back = h("button", { class: "btn small ghost", type: "button", "data-back": "1", onclick: () => cancelBtn.click() }, "← Назад");
+    if (K) {
+      // Поля собираются в группы со скруглением; подсказки, подзаголовки и блоки проектов остаются между группами.
+      const out = [back, h("h2", { class: "k-form-t" }, title)];
+      let run = [];
+      const flush = () => { if (run.length) { out.push(KIT.group(run)); out.push(h("div", { class: "k-gap-s" })); run = []; } };
+      for (const n of [fields].flat(3).filter(Boolean)) {
+        if (n.classList && (n.classList.contains("k-field") || n.classList.contains("k-cell"))) run.push(n); else { flush(); out.push(n); }
+      }
+      flush();
+      out.push(err, h("div", { class: "k-btns k-formbtns" }, saveBtn, cancelBtn));
+      return out;
+    }
+    return [back,
       h("div", { class: "card form" }, h("h2", {}, title), fields, err, h("div", { class: "actions" }, cancelBtn, saveBtn))];
   }
   const saveError = (e) => { throw new Error(e instanceof ApiError ? (FIELD_ERR[e.code] || errText(e)) : "Не удалось сохранить."); };
@@ -639,6 +711,12 @@
   async function portfolioPane() {
     const pf = await api("GET", "portfolio");
     const edit = () => { editing = { kind: "portfolio", item: pf }; load(); window.scrollTo(0, 0); };
+    if (useKit()) {
+      return [KIT.section(null, KIT.group([KIT.cell({ icon: "edit", color: "blue", title: "Править портфолио", chevron: true, onClick: edit })], { icons: true }), "Так это видно на странице /portfolio."),
+        KIT.section("О себе", KIT.group([h("div", { class: "k-text" }, pf.about || "Пока пусто.")])),
+        KIT.section(`Навыки: ${pf.skills.length}`, KIT.group([pf.skills.length ? h("div", { class: "k-text k-chips" }, pf.skills.map((x) => KIT.chip(x))) : h("div", { class: "k-text" }, "Пока пусто.")])),
+        pf.projects.length ? KIT.section(`Проекты: ${pf.projects.length}`, KIT.group(pf.projects.map((p) => KIT.cell({ title: p.title, sub: [p.desc, [p.label || "без метки", p.url].filter(Boolean).join(" · ")].filter(Boolean).join("\n") })))) : empty("Проектов пока нет.", "briefcase")];
+    }
     return [h("div", { class: "bar" }, h("button", { class: "btn", type: "button", onclick: edit }, "Править портфолио")),
       h("p", { class: "hint info" }, `Так это видно на странице /portfolio: «О себе», навыки (${pf.skills.length}) и проекты (${pf.projects.length}).`),
       h("div", { class: "card item" }, h("div", { class: "title" }, "О себе"), h("p", { class: "snippet" }, pf.about || "Пока пусто.")),
@@ -666,6 +744,20 @@
     };
     const move = (i, d) => { const j = i + d; if (j < 0 || j >= st.projects.length) return; [st.projects[i], st.projects[j]] = [st.projects[j], st.projects[i]]; haptic("tap"); draw(); };
     function draw() {
+      if (useKit()) {
+        const kcards = st.projects.map((p, i) => {
+          const mvUp = KIT.button("Выше", () => move(i, -1), "soft", { small: true }), mvDn = KIT.button("Ниже", () => move(i, 1), "soft", { small: true });
+          mvUp.disabled = i === 0; mvDn.disabled = i === st.projects.length - 1;
+          return KIT.section(`Проект ${i + 1}`, KIT.group([mk("Название", p.title, 120, "title", i), mk("Метка (например: GitHub)", p.label, 30, "label", i),
+            mk("Описание", p.desc, 500, "desc", i, true), mk("Ссылка (https://…)", p.url, 500, "url", i),
+            h("div", { class: "k-row k-pad" }, mvUp, mvDn, KIT.button("Убрать", () => { st.projects.splice(i, 1); haptic("tap"); draw(); }, "danger-soft", { small: true }))]));
+        });
+        const fullK = st.projects.length >= 20;
+        const addK = KIT.button(fullK ? "Максимум 20 проектов" : "Добавить проект", () => { st.projects.push({ title: "", label: "", desc: "", url: "" }); haptic("tap"); draw(); }, "soft", { block: true, icon: fullK ? null : "plus" });
+        addK.disabled = fullK;
+        box.replaceChildren(...kcards, addK);
+        return;
+      }
       const cards = st.projects.map((p, i) => h("div", { class: "card item" },
         h("div", { class: "title" }, `Проект ${i + 1}`),
         mk("Название", p.title, 120, "title", i), mk("Метка (например: GitHub)", p.label, 30, "label", i),
@@ -726,7 +818,8 @@
       catch (e) { throw new Error(e instanceof ApiError ? (POST_ERR[e.code] || errText(e)) : "Не удалось сохранить."); }
       return isNew ? "Черновик создан." : "Статья сохранена.";
     };
-    const tagSeg = h("div", { class: "seg wide", role: "group", "aria-label": "Тип" }, [["article", "Статья"], ["writeup", "Разбор"]].map(([id, label]) =>
+    const tagSeg = useKit() ? KIT.seg([{ id: "article", label: "Статья" }, { id: "writeup", label: "Разбор" }], st.tag, (id) => { st.tag = id; haptic("tap"); })
+      : h("div", { class: "seg wide", role: "group", "aria-label": "Тип" }, [["article", "Статья"], ["writeup", "Разбор"]].map(([id, label]) =>
       h("button", { type: "button", "aria-pressed": String(st.tag === id), onclick: (ev) => {
         st.tag = id; haptic("tap");
         [...ev.currentTarget.parentNode.children].forEach((b) => b.setAttribute("aria-pressed", String(b === ev.currentTarget)));
@@ -738,7 +831,7 @@
         : `Адрес: /blog/${item.slug} (не меняется). Текст здесь не правится: его меняют на сайте в админке.`),
       isNew ? field("Адрес (латиница, цифры, дефис)", slug, 60) : null,
       field("Заголовок", title, 200), field("Описание", summary, 400),
-      h("div", { class: "field" }, h("span", { class: "lab" }, "Тип"), tagSeg),
+      useKit() ? KIT.cell({ title: "Тип", extra: tagSeg }) : h("div", { class: "field" }, h("span", { class: "lab" }, "Тип"), tagSeg),
       field("Дата публикации", date),
       isNew ? null : switchRow("Показывать на сайте", () => (locked ? false : st.published), (v) => { if (!locked) st.published = v; }),
       locked ? h("p", { class: "hint info" }, "Текст ещё не написан (заглушка), публиковать нельзя. Допишите статью на сайте в админке.") : null,
@@ -793,8 +886,8 @@
   }
 
   function userChips(u) {
-    return [u.admin ? h("span", { class: "chip" }, "админ") : null, u.blocked ? h("span", { class: "chip bad" }, "заблокирован") : null,
-      u.verified ? null : h("span", { class: "chip warn" }, "почта не подтверждена")];
+    const chip = (t, tone) => (useKit() ? KIT.chip(t, tone) : h("span", { class: "chip" + (tone ? " " + tone : "") }, t));
+    return [u.admin ? chip("админ") : null, u.blocked ? chip("заблокирован", "bad") : null, u.verified ? null : chip("почта не подтверждена", "warn")];
   }
 
   // ---------- люди: пользователи и сообщения ----------
@@ -810,19 +903,30 @@
     const b = viewEl.querySelector(".seg-msg");
     if (b) b.textContent = unreadCount ? `Сообщения · ${unreadCount}` : "Сообщения";
   }
-  const peopleSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел" },
+  function peopleSegKit() {
+    const box = KIT.seg([{ id: "users", label: "Пользователи" }, { id: "messages", label: unreadCount ? `Сообщения · ${unreadCount}` : "Сообщения" }], peopleSub, (id) => { peopleSub = id; load(); });
+    box.children[1].classList.add("seg-msg");
+    return h("div", { class: "k-segwrap" }, box);
+  }
+  const peopleSeg = () => useKit() ? peopleSegKit() : h("div", { class: "seg wide", role: "group", "aria-label": "Раздел" },
     h("button", { type: "button", "aria-pressed": String(peopleSub === "users"), onclick: () => { peopleSub = "users"; load(); } }, "Пользователи"),
     h("button", { class: "seg-msg", type: "button", "aria-pressed": String(peopleSub === "messages"), onclick: () => { peopleSub = "messages"; load(); } },
       unreadCount ? `Сообщения · ${unreadCount}` : "Сообщения"));
 
-  const userRow = (u) => h("button", { class: "list-btn person", type: "button", onclick: () => { openUser = u.id; load(); } },
+  const userRowKit = (u) => {
+    const el = KIT.cell({ lead: ava(u.email, u.id), title: u.email, sub: `№${u.id} · регистрация ${fmtDate(u.created_at)}${u.username ? ` · ${u.username}` : ""}`,
+      extra: userChips(u).some(Boolean) ? h("span", { class: "k-chips" }, userChips(u)) : null, chevron: true, onClick: () => { openUser = u.id; load(); } });
+    el.classList.add("person");
+    return el;
+  };
+  const userRow = (u) => useKit() ? userRowKit(u) : h("button", { class: "list-btn person", type: "button", onclick: () => { openUser = u.id; load(); } },
     ava(u.email, u.id),
     h("div", { class: "grow" }, h("div", { class: "title" }, u.email), h("div", {}, userChips(u)),
       h("div", { class: "meta" }, `№${u.id} · регистрация ${fmtDate(u.created_at)}`, u.username ? ` · ${u.username}` : "")));
 
   async function usersPane() {
     const info = h("p", { class: "hint", "aria-live": "polite" });
-    const list = h("div", { class: "list" });
+    const list = h("div", { class: useKit() ? "k-group" : "list" });
     let seq = 0, timer = 0;
     async function fill() {
       const my = ++seq;
@@ -852,8 +956,26 @@
       : [u.blocked ? h("button", { class: "btn small", type: "button", onclick: () => afterDanger(dangerous("unb", u.id)) }, "Разблокировать")
           : h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("blk", u.id)) }, "Заблокировать"),
         h("button", { class: "btn small ghost", type: "button", onclick: () => afterDanger(dangerous("out", u.id)) }, "Завершить все сессии")];
+    const backBtn = h("button", { class: "btn small ghost", type: "button", "data-back": "1", onclick: () => { openUser = null; load(); } }, "← К списку");
+    if (useKit()) {
+      const K = KIT, run = (act) => () => afterDanger(dangerous(act, u.id));
+      return [backBtn,
+        K.group([K.cell({ lead: ava(u.email, u.id, true), title: u.email, sub: `№${u.id}${u.username ? ` · ${u.username}` : ""}` }),
+          userChips(u).some(Boolean) ? h("div", { class: "k-text k-chips" }, userChips(u)) : null]),
+        h("div", { class: "k-gap-s" }),
+        K.stats([K.stat({ value: fmtDate(u.created_at), label: "Регистрация" }), K.stat({ value: u.last_login ? fmtTime(u.last_login) : "—", label: "Последний вход" }),
+          K.stat({ value: String(u.sessions), label: "Сессий" }), K.stat({ value: String(u.fails_24h), label: "Неудач за 24 ч", bad: u.fails_24h > 0 })]),
+        u.blocked && u.blocked_at ? h("p", { class: "k-section-f" }, "Заблокирован с " + fmtTime(u.blocked_at)) : null,
+        h("div", { class: "k-gap" }),
+        u.admin ? K.section(null, K.group([]), "Администратора через панель трогать нельзя: ни блокировать, ни удалять.")
+          : [K.section("Действия", K.group([
+              u.blocked ? K.cell({ icon: "check", color: "green", title: "Разблокировать", chevron: true, onClick: run("unb") }) : K.cell({ icon: "lock", color: "red", title: "Заблокировать", danger: true, chevron: true, onClick: run("blk") }),
+              K.cell({ icon: "clock", color: "gray", title: "Завершить все сессии", chevron: true, onClick: run("out") })], { icons: true })),
+            K.section("Опасная зона", K.group([K.cell({ icon: "trash", color: "red", title: "Удалить пользователя", danger: true, onClick: run("delu") })], { icons: true }),
+              "Удаление нельзя отменить. Сначала подтвердите здесь, потом нажмите кнопку в чате с ботом.")]];
+    }
     return [
-      h("button", { class: "btn small ghost", type: "button", "data-back": "1", onclick: () => { openUser = null; load(); } }, "← К списку"),
+      backBtn,
       h("div", { class: "card profile" },
         h("div", { class: "row who" }, ava(u.email, u.id, true),
           h("div", { class: "grow" }, h("div", { class: "title" }, u.email),
@@ -873,10 +995,15 @@
     let items = [], hasMore = false, total = 0;
     const bar = h("div", { class: "bar" });
     const info = h("p", { class: "hint", "aria-live": "polite" });
-    const list = h("div", { class: "list" });
+    const list = h("div", { class: useKit() ? "k-msglist" : "list" });
     const more = h("div", { class: "more" });
 
     function paintBar() {
+      if (useKit()) {
+        bar.replaceChildren(KIT.seg([{ id: "all", label: "Все" }, { id: "unread", label: "Непрочитанные" }], msgFilter, (id) => { msgFilter = id; fetchPage(true); }),
+          unreadCount ? KIT.button("Прочитать все", readAll, "soft", { small: true }) : null);
+        return;
+      }
       bar.replaceChildren(
         h("div", { class: "seg", role: "group", "aria-label": "Фильтр" },
           [["all", "Все"], ["unread", "Непрочитанные"]].map(([v, t]) =>
@@ -886,7 +1013,7 @@
     function paintList() {
       info.textContent = total ? (msgFilter === "unread" ? `Непрочитанных: ${total}` : `Всего сообщений: ${total}. Почты скрыты маской.`) : "";
       list.replaceChildren(...(items.length ? items.map(msgCard) : [empty(msgFilter === "unread" ? "Непрочитанных сообщений нет." : "Сообщений пока нет.")]));
-      more.replaceChildren(...(hasMore ? [h("button", { class: "btn ghost", type: "button", onclick: () => fetchPage(false) }, "Показать ещё")] : []));
+      more.replaceChildren(...(hasMore ? [useKit() ? KIT.button("Показать ещё", () => fetchPage(false), "soft", { block: true }) : h("button", { class: "btn ghost", type: "button", onclick: () => fetchPage(false) }, "Показать ещё")] : []));
     }
     async function fetchPage(reset) {
       const before = reset || !items.length ? "" : "&before=" + items[items.length - 1].id;
@@ -912,9 +1039,13 @@
       const long = m.body.length > 220 || m.body.split("\n").length > 4;
       let open = !long;
       const body = h("div", { class: "body msg-body" });
-      const toggle = long ? h("button", { class: "link", type: "button", "aria-expanded": "false", onclick: flip }) : null;
-      const readBtn = h("button", { class: "btn small ghost", type: "button", onclick: () => setRead(!m.read) });
-      const card = h("div", { class: "card msg" },
+      const toggle = long ? h("button", { class: useKit() ? "k-link-btn" : "link", type: "button", "aria-expanded": "false", onclick: flip }) : null;
+      const K = useKit();
+      const readBtn = K ? KIT.button("", () => setRead(!m.read), "soft", { small: true }) : h("button", { class: "btn small ghost", type: "button", onclick: () => setRead(!m.read) });
+      const card = K ? h("div", { class: "k-group k-msgcard" },
+        KIT.cell({ lead: ava(m.name, m.id), title: m.name, sub: m.email, value: fmtTime(m.created_at) }), body, toggle,
+        h("div", { class: "k-row k-pad" }, readBtn, KIT.button("Удалить", remove, "danger-soft", { small: true })))
+        : h("div", { class: "card msg" },
         h("div", { class: "row" }, ava(m.name, m.id),
           h("div", { class: "grow" }, h("div", { class: "title" }, m.name), h("div", { class: "meta" }, m.email)),
           h("div", { class: "meta when" }, fmtTime(m.created_at))),
@@ -984,17 +1115,18 @@
 
   let eventKind = "all";
   const EVENT_KINDS = [["all", "Все"], ["logins", "Входы"], ["problems", "Сбои"], ["actions", "Действия"]];
-  const eventCard = (e) => h("div", { class: "card" },
+  const eventCard = (e) => useKit() ? KIT.cell({ title: eventLabel(e.event), sub: [e.actor, e.ip ? "IP " + e.ip : null, e.detail].filter(Boolean).join(" · ") || "—", value: fmtTime(e.ts) }) : h("div", { class: "card" },
     h("div", { class: "row" }, h("div", { class: "title grow" }, eventLabel(e.event)), h("div", { class: "meta" }, fmtTime(e.ts))),
     h("div", { class: "meta" }, [e.actor, e.ip ? "IP " + e.ip : null, e.detail].filter(Boolean).join(" · ") || "—"));
 
   async function viewEvents() {
     const first = await api("GET", "events?kind=" + eventKind);
-    const kinds = h("div", { class: "seg wide", role: "group", "aria-label": "Тип событий" },
+    const kinds = useKit() ? h("div", { class: "k-segwrap" }, KIT.seg(EVENT_KINDS.map(([id, label]) => ({ id, label })), eventKind, (id) => { eventKind = id; load(); }, { tall: true }))
+      : h("div", { class: "seg wide", role: "group", "aria-label": "Тип событий" },
       EVENT_KINDS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(eventKind === id), onclick: () => { eventKind = id; load(); } }, label)));
-    const list = h("div", { class: "evlist" }, first.events.map(eventCard));
+    const list = h("div", { class: useKit() ? "k-group" : "evlist" }, first.events.map(eventCard));
     let cursor = first.events.length ? first.events[first.events.length - 1].id : null;
-    const moreBtn = h("button", { class: "btn ghost", type: "button" }, "Показать ещё");
+    const moreBtn = h("button", { class: useKit() ? "k-btn k-soft k-block" : "btn ghost", type: "button" }, "Показать ещё");
     moreBtn.hidden = !first.more;
     moreBtn.addEventListener("click", async () => {
       if (moreBtn.disabled) return;
