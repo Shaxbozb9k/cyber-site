@@ -71,7 +71,7 @@
   // ---------- общий каркас ----------
   const TABS = [
     ["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"], ["portfolio", "Портфолио"],
-    ["messages", "Сообщения"], ["users", "Пользователи"], ["log", "Журнал"],
+    ["messages", "Сообщения"], ["users", "Пользователи"], ["log", "Журнал"], ["profile", "Профиль"],
   ];
   let current = "posts";
   let counts = { unread: 0, users: 0, failed24h: 0 };
@@ -105,7 +105,7 @@
       clear(root);
       root.append(h("p", { class: "tool-note" }, "Загрузка…"));
       const view = { posts: () => listView("posts"), tips: () => listView("tips"), pages: () => listView("pages"),
-        portfolio: portfolioView, messages: messagesView, users: usersView, log: logView }[key];
+        portfolio: portfolioView, messages: messagesView, users: usersView, log: logView, profile: profileView }[key];
       await view();
     } finally {
       busy = false;
@@ -330,6 +330,71 @@
       h("thead", {}, h("tr", {}, ["Время", "Событие", "Кто", "IP", "Подробности"].map((c) => h("th", {}, c)))),
       h("tbody", {}, r.data.items.map((e) => h("tr", { class: /\.(fail|blocked)$/.test(e.event) ? "warn" : "" },
         h("td", {}, fmtTs(e.ts)), h("td", {}, e.event), h("td", {}, e.actor || ""), h("td", {}, e.ip || ""), h("td", {}, e.detail || "")))))));
+  }
+
+  // ---------- профиль админа ----------
+  // Свои данные берутся из /api/account и /api/password: идентификатор всегда из сессии, не из запроса.
+  async function own(method, path, body) {
+    const init = { method, credentials: "same-origin", headers: {} };
+    if (method !== "GET") { init.headers["Content-Type"] = "application/json"; init.headers["X-CSRF"] = csrf || ""; init.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(`/api/${path}`, init); } catch { return { ok: false, error: "net" }; }
+    let data = null;
+    try { data = await res.json(); } catch { /* пусто */ }
+    if (res.status === 401) { location.href = "/login"; return { ok: false, error: "auth" }; }
+    if (res.status === 403 && data && data.error === "mfa") { location.href = "/mfa"; return { ok: false, error: "mfa" }; }
+    return { ok: res.ok && data && data.ok !== false, status: res.status, data: data || {}, error: data && data.error };
+  }
+  const fmtLong = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" });
+
+  async function profileView() {
+    const [acc, prof] = await Promise.all([own("GET", "account"), own("GET", "profile")]);
+    clear(root);
+    if (!acc.ok) return root.append(bad(acc));
+    const d = acc.data;
+    const email = (prof.ok && prof.data.profile && prof.data.profile.email) || "";
+    const others = d.sessions.filter((s) => !s.current).length;
+    const state = h("p", { class: "result", role: "status", "aria-live": "polite" });
+    const list = h("ul", { class: "acc-sess" }, d.sessions.map((s) => h("li", { class: s.current ? "cur" : "" },
+      `${s.current ? "Этот вход" : "Другой вход"}: с ${fmtLong(s.started)}, действует до ${fmtLong(s.expires)}`)));
+    const outBtn = others ? button("Выйти на других устройствах", async () => {
+      outBtn.disabled = true;
+      const r = await own("POST", "account", { action: "logout_others" });
+      if (r.ok) { state.dataset.level = "ok"; state.textContent = `Закрыто входов на других устройствах: ${r.data.closed}.`; setTimeout(() => openTab("profile"), 900); return; }
+      outBtn.disabled = false; state.dataset.level = "bad"; state.textContent = ERRORS[r.error] || `Не получилось (${r.error || r.status}).`;
+    }, "btn") : null;
+
+    const pwState = h("p", { class: "result", role: "status", "aria-live": "polite" });
+    const cur = h("input", { type: "password", id: "pf-cur", maxlength: "128", autocomplete: "current-password" });
+    const nw = h("input", { type: "password", id: "pf-new", maxlength: "128", minlength: "12", autocomplete: "new-password" });
+    const pwForm = h("form", { class: "form", novalidate: true, on: { submit: async (e) => {
+      e.preventDefault();
+      pwState.dataset.level = "warn";
+      if (!cur.value) { pwState.dataset.level = "bad"; return (pwState.textContent = "Введи текущий пароль."); }
+      if (nw.value.length < 12) { pwState.dataset.level = "bad"; return (pwState.textContent = "Новый пароль: не короче 12 знаков."); }
+      pwState.textContent = "Меняю…";
+      const r = await own("POST", "password", { current: cur.value, password: nw.value });
+      cur.value = ""; nw.value = "";
+      if (r.ok) { pwState.dataset.level = "ok"; pwState.textContent = "Пароль изменён. Остальные входы закрыты, на почту отправлено уведомление."; return; }
+      pwState.dataset.level = "bad";
+      pwState.textContent = r.error === "invalid" ? "Текущий пароль неверный." : r.error === "rate" ? "Слишком много попыток. Подожди 15 минут." : (ERRORS[r.error] || `Не получилось (${r.error || r.status}).`);
+    } } },
+      h("label", { for: "pf-cur" }, "Текущий пароль"), cur,
+      h("label", { for: "pf-new" }, "Новый пароль (не короче 12 знаков)"), nw,
+      h("button", { class: "btn primary", type: "submit" }, "Сменить пароль"));
+
+    root.append(
+      h("div", { class: "acc-head" },
+        h("span", { class: "acc-ava", "aria-hidden": "true" }, (Array.from(email.trim())[0] || "A").toUpperCase()),
+        h("div", { class: "acc-who" }, h("div", { class: "acc-name" }, email || "Администратор"),
+          h("div", { class: "acc-since" }, "Роль: администратор" + (d.created_at ? `. Аккаунт создан ${new Date(d.created_at * 1000).toLocaleDateString("ru-RU", { dateStyle: "long", timeZone: "Asia/Tashkent" })}` : "")))),
+      h("div", { class: "acc-tiles" },
+        h("div", { class: "acc-tile" }, h("div", { class: "acc-v" }, String(d.sessions.length)), h("div", { class: "acc-l" }, "Активных входов")),
+        h("div", { class: "acc-tile" }, h("div", { class: "acc-v" }, d.previous_login ? fmtLong(d.previous_login) : "—"), h("div", { class: "acc-l" }, "Предыдущий вход"))),
+      h("section", { class: "acc-card" }, h("h2", {}, "Активные входы"), list,
+        h("p", { class: "tool-note" }, others ? `Других входов: ${others}. Если какой-то из них не твой, закрой их и смени пароль.` : "Других входов нет."), outBtn, state),
+      h("section", { class: "acc-card" }, h("h2", {}, "Смена пароля"), pwForm, pwState),
+      h("p", { class: "tool-note" }, "Личные данные (ФИО, дата рождения, город) правятся на странице ", h("a", { href: "/account" }, "аккаунта"), ". Никнейм администратора закреплён."));
   }
 
   // ---------- запуск ----------
