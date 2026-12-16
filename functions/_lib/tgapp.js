@@ -77,31 +77,39 @@ async function series(env, daysRaw) {
   const days = Math.min(90, Math.max(7, Math.floor(Number(daysRaw)) || 30));
   const today = tashkentToday();
   const first = shiftDay(today, -(days - 1));
-  const from = Math.floor(Date.parse(`${first}T00:00:00Z`) / 1000) - 5 * 3600; // начало первого дня по Ташкенту
+  const prevFirst = shiftDay(first, -days);                  // такой же по длине период перед этим
+  const dayStart = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 1000) - 5 * 3600; // начало дня по Ташкенту
+  const from = dayStart(first), prevFrom = dayStart(prevFirst);
+  // Один запрос на оба периода: текущий и предыдущий (для сравнения «к прошлым N дням»).
   const a = await env.DB.prepare(
     `SELECT date(ts + 18000, 'unixepoch') AS d,
             sum(event IN ('login.ok', 'login.ok.admin')) AS logins,
             sum(event = 'login.fail') AS fails,
             sum(event LIKE '%.blocked') AS blocked
-     FROM audit_log WHERE ts >= ?1 GROUP BY d`).bind(from).all();
+     FROM audit_log WHERE ts >= ?1 GROUP BY d`).bind(prevFrom).all();
   const u = await env.DB.prepare(
-    "SELECT date(created_at + 18000, 'unixepoch') AS d, count(*) AS n FROM users WHERE created_at >= ?1 GROUP BY d").bind(from).all();
+    "SELECT date(created_at + 18000, 'unixepoch') AS d, count(*) AS n FROM users WHERE created_at >= ?1 GROUP BY d").bind(prevFrom).all();
+  const m = await env.DB.prepare(
+    "SELECT date(created_at + 18000, 'unixepoch') AS d, count(*) AS n FROM messages WHERE created_at >= ?1 GROUP BY d").bind(prevFrom).all();
   const A = Object.fromEntries(a.results.map((r) => [r.d, r]));
   const U = Object.fromEntries(u.results.map((r) => [r.d, r.n]));
-  const v = await visitorCounts(env, first);
-  const list = [];
-  for (let i = 0; i < days; i++) {
-    const day = shiftDay(first, i);
-    list.push({
-      day,
-      logins: (A[day] && A[day].logins) || 0,
-      fails: (A[day] && A[day].fails) || 0,
-      blocked: (A[day] && A[day].blocked) || 0,
-      newUsers: U[day] || 0,
-      visitors: v === null ? null : v[day] || 0,
-    });
-  }
-  return json({ ok: true, days: list });
+  const M = Object.fromEntries(m.results.map((r) => [r.d, r.n]));
+  const v = await visitorCounts(env, prevFirst);
+  const row = (day) => ({
+    day,
+    logins: (A[day] && A[day].logins) || 0,
+    fails: (A[day] && A[day].fails) || 0,
+    blocked: (A[day] && A[day].blocked) || 0,
+    newUsers: U[day] || 0,
+    messages: M[day] || 0,
+    visitors: v === null ? null : v[day] || 0,
+  });
+  const list = [], prevRows = [];
+  for (let i = 0; i < days; i++) { prevRows.push(row(shiftDay(prevFirst, i))); list.push(row(shiftDay(first, i))); }
+  const sum = (rows, k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
+  const prev = {};
+  for (const k of ["logins", "fails", "newUsers", "messages", "visitors"]) prev[k] = v === null && k === "visitors" ? null : sum(prevRows, k);
+  return json({ ok: true, days: list, prev });
 }
 
 async function events(env) {

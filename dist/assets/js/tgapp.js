@@ -28,6 +28,8 @@
   }
   const p2 = (n) => String(n).padStart(2, "0");
   const fmtTime = (ts) => { const d = new Date((ts + 5 * 3600) * 1000); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)}`; };
+  const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+  const weekday = (iso) => WD[new Date(`${iso}T00:00:00Z`).getUTCDay()];
   const fmtDay = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   const fmtDate = (ts) => { const d = new Date((ts + 5 * 3600) * 1000); return `${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`; };
   // Круглый «аватар» с первой буквой: цвет зависит от номера, чтобы люди различались с первого взгляда.
@@ -302,7 +304,7 @@
     const readout = h("div", { class: "readout", "aria-live": "polite" }, defaultText);
     attachPointer(svg, days.length, (i) => {
       bars.forEach((b, j) => b.classList.toggle("sel", j === i));
-      readout.textContent = `${fmtDay(days[i].day)}: ${vals[i]} ${unit}`;
+      readout.textContent = `${fmtDay(days[i].day)} (${weekday(days[i].day)}): ${vals[i]} ${unit}`;
     });
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${title}: за ${days.length} дн. всего ${vals.reduce((a, b) => a + b, 0)} ${unit}. Таблица данных ниже.`);
@@ -325,7 +327,7 @@
     attachPointer(svg, n, (i) => {
       cursor.setAttribute("x1", xAt(i)); cursor.setAttribute("x2", xAt(i)); cursor.setAttribute("visibility", "visible");
       dots.forEach((c, k) => { c.setAttribute("cx", xAt(i)); c.setAttribute("cy", yAt(days[i][series[k].key] || 0)); });
-      readout.textContent = `${fmtDay(days[i].day)}: ` + series.map((x) => `${x.label} ${days[i][x.key] || 0}`).join(", ");
+      readout.textContent = `${fmtDay(days[i].day)} (${weekday(days[i].day)}): ` + series.map((x) => `${x.label} ${days[i][x.key] || 0}`).join(", ");
     });
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", `${title}. Таблица данных ниже.`);
@@ -334,7 +336,7 @@
   }
 
   function dataTable(days) {
-    const cols = [["day", "День"], ["visitors", "Посет."], ["logins", "Входы"], ["fails", "Неудачи"], ["blocked", "Лимит"], ["newUsers", "Новые"]];
+    const cols = [["day", "День"], ["visitors", "Посет."], ["logins", "Входы"], ["fails", "Неудачи"], ["blocked", "Лимит"], ["newUsers", "Регистр."], ["messages", "Сообщ."]];
     const head = h("tr", {}, cols.map(([, t]) => h("th", { scope: "col" }, t)));
     const rows = days.slice().reverse().map((d) => h("tr", {}, cols.map(([k]) => h("td", {}, k === "day" ? fmtDay(d.day) : d[k] == null ? "—" : d[k]))));
     return h("details", {}, h("summary", {}, "Таблица данных"), h("table", {}, h("thead", {}, head), h("tbody", {}, rows)));
@@ -358,6 +360,7 @@
       : h("div", { class: "stat" + (opts.bad ? " bad" : "") }, inner);
   }
 
+  let chartMetric = "visitors";
   async function viewOverview() {
     const [sum, ser] = await Promise.all([api("GET", "summary"), api("GET", "series?days=" + rangeDays)]);
     const st = sum.stats, v = sum.visitors;
@@ -372,16 +375,38 @@
       stat(st.unread, "Непрочитанных сообщений", "открыть список", { onclick: () => switchTab("people", "messages"), bad: st.unread > 0 }));
     const range = h("div", { class: "seg", role: "group", "aria-label": "Период" },
       [7, 30, 90].map((d) => h("button", { type: "button", "aria-pressed": String(d === rangeDays), onclick: () => { rangeDays = d; load(); } }, `${d} дн.`)));
-    const sumV = days.reduce((a, d) => a + (d.visitors || 0), 0);
+    const sumOf = (k) => days.reduce((a, d) => a + (d[k] || 0), 0);
     const hasV = days.some((d) => d.visitors != null);
-    const sumL = days.reduce((a, d) => a + d.logins, 0), sumF = days.reduce((a, d) => a + d.fails, 0);
+    // «+12% к прошлым 30 дн. (было 40)»: сравнение с таким же по длине периодом перед этим
+    const cmp = (k) => {
+      const now = sumOf(k), was = ser.prev ? ser.prev[k] : null;
+      if (was == null) return "";
+      if (was === 0) return now === 0 ? ` Прошлые ${rangeDays} дн.: тоже 0.` : ` Прошлые ${rangeDays} дн.: было 0.`;
+      const pct = Math.round(((now - was) / was) * 100);
+      return ` ${pct > 0 ? "+" : ""}${pct}% к прошлым ${rangeDays} дн. (было ${was}).`;
+    };
+    const METRICS = [
+      ["visitors", "Посетители", hasV],
+      ["logins", "Входы", true],
+      ["users", "Регистрации", true],
+      ["messages", "Сообщения", true],
+    ].filter((m) => m[2]);
+    if (!METRICS.some((m) => m[0] === chartMetric)) chartMetric = "logins";
+    const picker = h("div", { class: "seg wide", role: "group", "aria-label": "Показатель" },
+      METRICS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(chartMetric === id), onclick: () => { chartMetric = id; haptic("tap"); load(); } }, label)));
+    const chartFor = {
+      visitors: () => barChart("Посетители в день", days, "visitors", "посет.", `За период: ${sumOf("visitors")}.${cmp("visitors")} Коснитесь графика.`),
+      logins: () => lineChart("Входы и неудачные входы", days, [{ key: "logins", cls: "l1", label: "входы" }, { key: "fails", cls: "l2", label: "неудачи" }],
+        `За период: входов ${sumOf("logins")}, неудач ${sumOf("fails")}.${cmp("logins")} Коснитесь графика.`),
+      users: () => barChart("Новые регистрации в день", days, "newUsers", "регистр.", `За период: ${sumOf("newUsers")}.${cmp("newUsers")} Коснитесь графика.`),
+      messages: () => barChart("Сообщения с сайта в день", days, "messages", "сообщ.", `За период: ${sumOf("messages")}.${cmp("messages")} Коснитесь графика.`),
+    };
     return [
       heroEl(),
       tiles,
       h("div", { class: "top" }, h("h2", {}, "Динамика"), range),
-      hasV ? barChart("Посетители в день", days, "visitors", "посет.", `За период: ${sumV}. Коснитесь графика.`)
-        : h("div", { class: "card hint" }, "Посетители не считаются: примените миграцию 0007."),
-      lineChart("Входы и неудачные входы", days, [{ key: "logins", cls: "l1", label: "входы" }, { key: "fails", cls: "l2", label: "неудачи" }], `За период: входов ${sumL}, неудач ${sumF}. Коснитесь графика.`),
+      picker,
+      chartFor[chartMetric](),
       dataTable(days),
       h("p", { class: "hint" }, "Посетители считаются примерно: уникальные за день, IP не хранится."),
     ];

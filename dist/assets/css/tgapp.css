@@ -330,3 +330,9 @@ textarea.input { min-height: 140px; line-height: 1.45; }
 :root[data-style="cz"] .switch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--edgec); }
 :root[data-style="cz"] .switch .knob { border-radius: 2px; }
 @media (prefers-reduced-motion: no-preference) { .switch, .switch .knob { transition: left .15s, background .15s; } }
+
+/* M11: график с выбором показателя */
+#view > .seg.wide + .chart, .top + .seg.wide { margin-top: 2px; }
+.top + .seg.wide { margin-bottom: 10px; }
+details { overflow-x: auto; }
+details table { min-width: 100%; }
