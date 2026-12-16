@@ -343,3 +343,45 @@ h3.sub { margin: 14px 0 6px; font-size: 15px; }
 .pf-projects { display: grid; gap: 10px; }
 .pf-projects .card.item { margin: 0; }
 .evlist { display: contents; }
+
+/* ===== новый стиль «Telegram» (редизайн, этап 2): старые элементы берут цвета и формы из tgkit.css ===== */
+:root[data-style="k"], :root[data-style="k"][data-theme="dark"], :root[data-style="k"][data-theme="light"] {
+  --bg: var(--k-page); --card: var(--k-group); --text: var(--k-text); --hint: var(--k-hint); --line: var(--k-sep);
+  --accent: var(--k-accent); --accent-text: var(--k-accent-text); --accent-ink: var(--k-link); --danger: var(--k-danger); --ok: var(--k-ok);
+  --radius: 12px; --s1: #2f7fe0; --s2: #e8742c;
+}
+:root[data-style="k"][data-theme="dark"] { --s1: #4a9af2; --s2: #f08a45; }
+:root[data-style="k"] body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+:root[data-style="k"] h2 { font-size: 13px; font-weight: 500; letter-spacing: .02em; padding: 0 16px; margin: 22px 0 6px; }
+:root[data-style="k"] .card, :root[data-style="k"] .stat, :root[data-style="k"] .chart, :root[data-style="k"] .list-btn, :root[data-style="k"] .set { box-shadow: none; }
+:root[data-style="k"] .card .btn.ghost { box-shadow: none; background: var(--k-tint); color: var(--k-link); }
+:root[data-style="k"] .btn.ghost { background: var(--k-tint); color: var(--k-link); }
+:root[data-style="k"] .stat .v { font-size: 24px; }
+:root[data-style="k"] .seg { background: var(--k-seg); border-radius: 10px; }
+:root[data-style="k"] .seg button { color: var(--k-text); font-weight: 500; }
+:root[data-style="k"] .seg button[aria-pressed="true"] { background: var(--k-seg-on); color: var(--k-text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+:root[data-style="k"] .chip.warn { color: var(--k-warn); }
+:root[data-style="k"] .switch { background: var(--k-track); }
+:root[data-style="k"] .switch[aria-checked="true"] { background: var(--k-accent); }
+:root[data-style="k"] .toast { box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+:root[data-style="k"] .modal { border-radius: 16px; }
+
+/* шапка и нижняя панель нового стиля */
+.k-top-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.k-top-l .k-title { overflow-wrap: anywhere; }
+nav.k-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; background: var(--k-group);
+  border-top: 1px solid var(--k-sep); padding-bottom: env(safe-area-inset-bottom);
+}
+nav.k-tabbar button {
+  position: relative; flex: 1; min-height: 56px; padding: 6px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; background: transparent; color: var(--k-hint); font-size: 11px; font-weight: 500; line-height: 1.1;
+}
+nav.k-tabbar button[aria-selected="true"] { color: var(--k-link); font-weight: 600; }
+nav.k-tabbar button:active { background: var(--k-press); }
+nav.k-tabbar .k-svg { width: 24px; height: 24px; }
+nav.k-tabbar .k-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+@keyframes k-view { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.k-view-in { animation: k-view .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .k-view-in { animation: none; } }
+:root[data-style="k"] .chip { background: var(--k-chip); }
