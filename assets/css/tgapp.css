@@ -385,3 +385,10 @@ nav.k-tabbar .k-badge { position: absolute; top: 4px; left: calc(50% + 6px); min
 .k-view-in { animation: k-view .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .k-view-in { animation: none; } }
 :root[data-style="k"] .chip { background: var(--k-chip); }
+
+/* «Обзор» нового стиля: мини-график под цифрой дня */
+.k-spark { display: block; width: 100%; height: 44px; margin-top: 12px; overflow: visible; }
+.k-spark .line { fill: none; stroke: var(--k-link); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.k-spark .area { fill: var(--k-tint); stroke: none; }
+.k-gap-s { height: 8px; }
+.k-seg.k-tall button { min-width: 0; padding: 0 3px; font-size: 13px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }

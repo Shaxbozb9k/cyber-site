@@ -438,11 +438,58 @@
       users: () => barChart("Новые регистрации в день", days, "newUsers", "регистр.", `За период: ${sumOf("newUsers")}.${cmp("newUsers")} Коснитесь графика.`),
       messages: () => barChart("Сообщения с сайта в день", days, "messages", "сообщ.", `За период: ${sumOf("messages")}.${cmp("messages")} Коснитесь графика.`),
     };
+    if (useKit()) return overviewKit({ sum, days, hasV, METRICS, chartFor });
     return [
       heroEl(),
       tiles,
       h("div", { class: "top" }, h("h2", {}, "Динамика"), range),
       picker,
+      chartFor[chartMetric](),
+      dataTable(days),
+      h("p", { class: "hint" }, "Посетители считаются примерно: уникальные за день, IP не хранится."),
+    ];
+  }
+
+  // «Обзор» в новом стиле: цифра дня с мини-графиком, «Требует внимания» (только если есть что), показатели за сутки, динамика.
+  function sparkline(vals) {
+    const W = 120, H = 40, n = vals.length, max = Math.max(1, ...vals);
+    const pts = vals.map((v, i) => [n > 1 ? (i / (n - 1)) * W : W / 2, H - 3 - (v / max) * (H - 8)]);
+    const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const svg = s("svg", { class: "k-spark", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" });
+    svg.append(s("path", { class: "area", d: `${line} L${W} ${H} L0 ${H} Z` }), s("path", { class: "line", d: line }));
+    return svg;
+  }
+  function overviewKit({ sum, days, hasV, METRICS, chartFor }) {
+    const st = sum.stats, v = sum.visitors, K = KIT;
+    let hero;
+    if (v) {
+      let delta = null, up = true;
+      if (v.yesterday > 0) { const pct = Math.round(((v.today - v.yesterday) / v.yesterday) * 100); delta = `${pct > 0 ? "+" : ""}${pct}% ко вчера`; up = pct >= 0; }
+      else if (v.today > 0) delta = "вчера было 0";
+      const last7 = days.slice(-7).map((d) => d.visitors || 0);
+      hero = K.hero({ label: "Посетителей сегодня", value: v.today, delta, up, spark: hasV && last7.some((x) => x > 0) ? sparkline(last7) : null });
+    } else hero = K.hero({ label: "Посетителей сегодня", value: "—", delta: "счётчик не включён" });
+    const go = (fn) => () => { haptic("tap"); fn(); };
+    const att = [];
+    if (st.unread > 0) att.push(K.cell({ icon: "mail", color: "orange", title: "Непрочитанные сообщения", extra: K.badge(st.unread > 99 ? "99+" : st.unread, true), chevron: true, onClick: go(() => switchTab("people", "messages")) }));
+    if (st.drafts > 0) att.push(K.cell({ icon: "file", color: "blue", title: "Черновики статей", sub: "Ждут публикации", value: st.drafts, chevron: true, onClick: go(() => { contentSub = "posts"; switchTab("content"); }) }));
+    if (st.fails > 0) att.push(K.cell({ icon: "alert", color: "red", title: "Неудачные входы за 24 ч", sub: st.blocked ? `блокировок по лимиту: ${st.blocked}` : null, value: st.fails, chevron: true, onClick: go(() => switchTab("events")) }));
+    const foot = [`Статей: запланировано ${st.sched}, черновиков ${st.drafts}.`, st.blocked ? `Блокировок по лимиту: ${st.blocked}.` : null].filter(Boolean).join(" ");
+    const periodSeg = K.seg([7, 30, 90].map((d) => ({ id: d, label: `${d} дн.` })), rangeDays, (d) => { rangeDays = d; haptic("tap"); load(); });
+    const metricSeg = K.seg(METRICS.map(([id, label]) => ({ id, label })), chartMetric, (id) => { chartMetric = id; haptic("tap"); load(); }, { tall: true });
+    return [
+      hero,
+      att.length ? K.section("Требует внимания", K.group(att, { icons: true })) : null,
+      K.section("За сутки", K.stats([
+        K.stat({ value: st.logins, label: "Входов за 24 ч" }),
+        K.stat({ value: st.fails, label: "Неудачных входов", bad: st.fails > 0 }),
+        K.stat({ value: st.new24, label: "Новых пользователей" }),
+        K.stat({ value: st.users, label: "Пользователей всего" }),
+        K.stat({ value: st.pub, label: "Статей на сайте" }),
+        K.stat({ value: v ? v.yesterday : "—", label: "Посетителей вчера" }),
+      ]), foot),
+      K.section("Динамика", K.group([K.cell({ title: "Период", extra: periodSeg })])),
+      K.h("div", { class: "k-gap-s" }), metricSeg,
       chartFor[chartMetric](),
       dataTable(days),
       h("p", { class: "hint" }, "Посетители считаются примерно: уникальные за день, IP не хранится."),
