@@ -440,13 +440,13 @@
   // ---------- контент: статьи, советы, страницы ----------
   let contentSub = "posts";   // "posts" | "tips" | "pages"
   let editing = null;         // { kind: "post" | "tip" | "page", item: объект или null (новый) }
-  const SUBS = [["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"]];
+  const SUBS = [["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"], ["portfolio", "Портфолио"]];
   const contentSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел контента" },
     SUBS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(contentSub === id), onclick: () => { contentSub = id; editing = null; load(); } }, label)));
 
   async function viewContent() {
-    if (editing) return editing.kind === "post" ? postForm(editing.item) : editing.kind === "tip" ? tipForm(editing.item) : pageForm(editing.item);
-    const pane = contentSub === "tips" ? await tipsPane() : contentSub === "pages" ? await pagesPane() : await postsPane();
+    if (editing) return editing.kind === "portfolio" ? portfolioForm(editing.item) : editing.kind === "post" ? postForm(editing.item) : editing.kind === "tip" ? tipForm(editing.item) : pageForm(editing.item);
+    const pane = contentSub === "portfolio" ? await portfolioPane() : contentSub === "tips" ? await tipsPane() : contentSub === "pages" ? await pagesPane() : await postsPane();
     return [contentSeg(), pane];
   }
 
@@ -552,6 +552,66 @@
     bad_title: "Заголовок: от 1 до 120 знаков.", bad_body: "Текст: от 1 до 500 знаков.",
     changed: "Эту запись уже изменили в другом месте (на сайте или с другого телефона). Закройте форму, откройте запись заново и повторите правку, чтобы не затереть чужое.",
   };
+
+  async function portfolioPane() {
+    const pf = await api("GET", "portfolio");
+    const edit = () => { editing = { kind: "portfolio", item: pf }; load(); window.scrollTo(0, 0); };
+    return [h("div", { class: "bar" }, h("button", { class: "btn", type: "button", onclick: edit }, "Править портфолио")),
+      h("p", { class: "hint info" }, `Так это видно на странице /portfolio: «О себе», навыки (${pf.skills.length}) и проекты (${pf.projects.length}).`),
+      h("div", { class: "card item" }, h("div", { class: "title" }, "О себе"), h("p", { class: "snippet" }, pf.about || "Пока пусто.")),
+      h("div", { class: "card item" }, h("div", { class: "title" }, "Навыки"),
+        pf.skills.length ? h("div", { class: "chips" }, pf.skills.map((s) => h("span", { class: "chip" }, s))) : h("p", { class: "snippet" }, "Пока пусто.")),
+      pf.projects.length ? pf.projects.map((p) => h("div", { class: "card item" }, h("div", { class: "title" }, p.title),
+        p.desc ? h("p", { class: "snippet" }, p.desc) : null, h("div", { class: "meta" }, p.label || "без метки", p.url ? " · " + p.url : ""))) : empty("Проектов пока нет.")];
+  }
+
+  const PF_ERR = {
+    bad_about: "«О себе»: не больше 3000 знаков.", bad_skills: "Навыки: не больше 40, каждый от 1 до 60 знаков.",
+    bad_projects: "Проекты: не больше 20, у каждого название 1–120 знаков, описание до 500, метка до 30.",
+    bad_url: "Ссылка проекта: полный адрес, начинающийся с http:// или https://.", changed: FIELD_ERR.changed,
+  };
+  function portfolioForm(item) {
+    const st = { projects: item.projects.map((p) => ({ ...p })) };
+    const about = h("textarea", { class: "input", rows: "7", maxlength: "3000", placeholder: "Коротко о себе (до 3000 знаков)" });
+    const skills = h("textarea", { class: "input", rows: "6", placeholder: "Навыки, по одному в строке (до 40, каждый до 60 знаков)" });
+    about.value = item.about; skills.value = item.skills.join("\n");
+    const box = h("div", { class: "pf-projects" });
+    const mk = (label, val, max, key, i, area) => {
+      const el = h(area ? "textarea" : "input", area ? { class: "input", rows: "3", maxlength: String(max) } : { class: "input", type: "text", maxlength: String(max), autocomplete: "off", autocapitalize: "off" });
+      el.value = val; el.addEventListener("input", () => { st.projects[i][key] = el.value; });
+      return field(label, el, max);
+    };
+    const move = (i, d) => { const j = i + d; if (j < 0 || j >= st.projects.length) return; [st.projects[i], st.projects[j]] = [st.projects[j], st.projects[i]]; haptic("tap"); draw(); };
+    function draw() {
+      const cards = st.projects.map((p, i) => h("div", { class: "card item" },
+        h("div", { class: "title" }, `Проект ${i + 1}`),
+        mk("Название", p.title, 120, "title", i), mk("Метка (например: GitHub)", p.label, 30, "label", i),
+        mk("Описание", p.desc, 500, "desc", i, true), mk("Ссылка (https://…)", p.url, 500, "url", i),
+        h("div", { class: "actions" },
+          h("button", { class: "btn small ghost", type: "button", disabled: i === 0, onclick: () => move(i, -1) }, "↑ Выше"),
+          h("button", { class: "btn small ghost", type: "button", disabled: i === st.projects.length - 1, onclick: () => move(i, 1) }, "↓ Ниже"),
+          h("button", { class: "btn small danger", type: "button", onclick: () => { st.projects.splice(i, 1); haptic("tap"); draw(); } }, "Убрать"))));
+      const full = st.projects.length >= 20;
+      const add = h("button", { class: "btn ghost", type: "button", disabled: full, onclick: () => { st.projects.push({ title: "", label: "", desc: "", url: "" }); haptic("tap"); draw(); } },
+        full ? "Максимум 20 проектов" : "+ Добавить проект");
+      box.replaceChildren(...cards, add);
+    }
+    draw();
+    const lines = () => skills.value.split("\n").map((s) => s.trim()).filter(Boolean);
+    const snap = () => JSON.stringify([about.value, lines(), st.projects]);
+    const was = snap();
+    const save = async () => {
+      const sk = lines();
+      if (sk.length > 40 || sk.some((s) => s.length > 60)) throw new Error(PF_ERR.bad_skills);
+      if (st.projects.some((p) => !p.title.trim())) throw new Error("У каждого проекта должно быть название.");
+      try { await api("POST", "portfolio/save", { updated_at: item.updated_at, about: about.value, skills: sk, projects: st.projects }); }
+      catch (e) { throw new Error(e instanceof ApiError ? (PF_ERR[e.code] || errText(e)) : "Не удалось сохранить."); }
+      return "Портфолио сохранено.";
+    };
+    return formShell("Правка портфолио", [
+      h("p", { class: "hint" }, "Изменения сразу видны на странице /portfolio."),
+      field("О себе", about, 3000), field("Навыки (по одному в строке)", skills), h("h3", { class: "sub" }, "Проекты"), box], save, () => snap() !== was);
+  }
 
   const POST_ERR = {
     bad_title: "Заголовок: от 1 до 200 знаков.", bad_summary: "Описание: от 1 до 400 знаков.", bad_tag: "Выберите тип: статья или разбор.",
@@ -819,11 +879,13 @@
     "login.ok.admin": "Вход администратора", "login.blocked_user": "Вход заблокированного пользователя", "login.unverified": "Вход с неподтверждённой почтой",
     "reset.fail": "Неудачный сброс пароля", "password.fail": "Неверный пароль при смене", "password.changed": "Пароль изменён",
     "password.blocked": "Смена пароля заблокирована (лимит)", "mfa.enabled": "2FA включена", "mfa.enable.fail": "Неудачное включение 2FA",
-    "tgapp.denied": "Отказ во входе в панель",
+    "tgapp.denied": "Отказ во входе в панель", "login.ok": "Вход на сайт", "account.logout_others": "Выход на других устройствах",
   };
+  const ADMIN_NOUN = { posts: "статья", tips: "совет", pages: "страница", portfolio: "портфолио", messages: "сообщение", users: "пользователь" };
+  const ADMIN_VERB = { create: "создано", update: "изменено", delete: "удалено" };
   const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик",
     deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны",
-    outadmin: "завершены входы админа на сайте",
+    outadmin: "завершены входы админа на сайте", portfolio: "изменено портфолио",
     postnew: "создан черновик статьи", postedit: "изменены данные статьи",
     tipnew: "добавлен совет", tipedit: "изменён совет", tipshow: "показан совет", tiphide: "скрыт совет", deltip: "удалён совет",
     pageedit: "изменена страница", pageshow: "показана страница", pagehide: "скрыта страница", delpage: "удалена страница" };
@@ -831,17 +893,39 @@
     if (EVENTS[ev]) return EVENTS[ev];
     const m = /^tg\.(app\.)?(\w+)$/.exec(ev);
     if (m && TG_ACT[m[2]]) return `${m[1] ? "Панель" : "Бот"}: ${TG_ACT[m[2]]}`;
-    if (ev.startsWith("admin.")) return "Админка: " + ev.slice(6);
+    const am = /^admin\.(\w+)\.(\w+)$/.exec(ev);
+    if (am && ADMIN_NOUN[am[1]] && ADMIN_VERB[am[2]]) return `Сайт (админка): ${ADMIN_VERB[am[2]]} — ${ADMIN_NOUN[am[1]]}`;
+    if (ev.startsWith("admin.")) return "Сайт (админка): " + ev.slice(6);
     return ev;
   }
 
+  let eventKind = "all";
+  const EVENT_KINDS = [["all", "Все"], ["logins", "Входы"], ["problems", "Сбои"], ["actions", "Действия"]];
+  const eventCard = (e) => h("div", { class: "card" },
+    h("div", { class: "row" }, h("div", { class: "title grow" }, eventLabel(e.event)), h("div", { class: "meta" }, fmtTime(e.ts))),
+    h("div", { class: "meta" }, [e.actor, e.ip ? "IP " + e.ip : null, e.detail].filter(Boolean).join(" · ") || "—"));
+
   async function viewEvents() {
-    const { events } = await api("GET", "events");
-    if (!events.length) return [empty("Событий безопасности пока нет.")];
-    return [h("p", { class: "hint" }, "Последние события. Почта и IP скрыты маской."),
-      events.map((e) => h("div", { class: "card" },
-        h("div", { class: "row" }, h("div", { class: "title grow" }, eventLabel(e.event)), h("div", { class: "meta" }, fmtTime(e.ts))),
-        h("div", { class: "meta" }, [e.actor, e.ip ? "IP " + e.ip : null, e.detail].filter(Boolean).join(" · ") || "—")))];
+    const first = await api("GET", "events?kind=" + eventKind);
+    const kinds = h("div", { class: "seg wide", role: "group", "aria-label": "Тип событий" },
+      EVENT_KINDS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(eventKind === id), onclick: () => { eventKind = id; load(); } }, label)));
+    const list = h("div", { class: "evlist" }, first.events.map(eventCard));
+    let cursor = first.events.length ? first.events[first.events.length - 1].id : null;
+    const moreBtn = h("button", { class: "btn ghost", type: "button" }, "Показать ещё");
+    moreBtn.hidden = !first.more;
+    moreBtn.addEventListener("click", async () => {
+      if (moreBtn.disabled) return;
+      moreBtn.disabled = true; moreBtn.textContent = "Загружаю…";
+      try {
+        const nx = await api("GET", `events?kind=${eventKind}&before=${cursor}`);
+        nx.events.forEach((e) => list.append(eventCard(e)));
+        if (nx.events.length) cursor = nx.events[nx.events.length - 1].id;
+        moreBtn.hidden = !nx.more;
+      } catch (e) { toast(errText(e)); }
+      moreBtn.disabled = false; moreBtn.textContent = "Показать ещё";
+    });
+    return [kinds, h("p", { class: "hint" }, "Почта и IP скрыты маской. Журнал только для чтения."),
+      first.events.length ? list : empty("Событий этого типа пока нет."), h("div", { class: "bar" }, moreBtn)];
   }
 
   // ---------- настройки (пока только внешний вид; уведомления, безопасность и сайт придут следующими этапами) ----------

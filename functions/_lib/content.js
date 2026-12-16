@@ -1,5 +1,7 @@
 // Проверка полей советов и страниц. Одни и те же правила для админки сайта и для мини-приложения:
 // ошибки и пределы длины совпадают, расхождения исключены (на это есть регресс-тест).
+import { safeUrl } from "./render.js";
+
 export const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 export const str = (v, min, max) => {
@@ -56,4 +58,24 @@ export function vPost(b) {
   if (meta.error) return meta;
   if (meta.vals.published && isPlaceholder(body)) return { error: "placeholder_body" };
   return { vals: { ...meta.vals, body } };
+}
+
+// ---------- портфолио ----------
+export function vPortfolio(b) {
+  const about = typeof b.about === "string" && b.about.length <= 3000 ? b.about.replace(CONTROL, "").trim() : null;
+  if (about === null) return { error: "bad_about" };
+  if (!Array.isArray(b.skills) || b.skills.length > 40) return { error: "bad_skills" };
+  const skills = b.skills.map((s) => str(s, 1, 60));
+  if (skills.includes(null)) return { error: "bad_skills" };
+  if (!Array.isArray(b.projects) || b.projects.length > 20) return { error: "bad_projects" };
+  const projects = [];
+  for (const p of b.projects) {
+    if (!p || typeof p !== "object") return { error: "bad_projects" };
+    const title = str(p.title, 1, 120), desc = str(p.desc ?? "", 0, 500), label = str(p.label ?? "", 0, 30);
+    const rawUrl = typeof p.url === "string" ? p.url.trim() : "";
+    if (title === null || desc === null || label === null) return { error: "bad_projects" };
+    if (rawUrl !== "" && !safeUrl(rawUrl)) return { error: "bad_url" };
+    projects.push({ title, label, desc, url: rawUrl });
+  }
+  return { value: { about, skills, projects } };
 }

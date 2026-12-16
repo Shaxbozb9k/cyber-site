@@ -11,7 +11,7 @@
 import { audit, checkPost, fail, isAdmin, json, now, readJson, requireAdmin } from "../../_lib/core.js";
 import { safeUrl } from "../../_lib/render.js";
 import { removeUserRows } from "../../_lib/tgactions.js";
-import { CONTROL, flag, int, str, vPost, vTip } from "../../_lib/content.js";
+import { CONTROL, flag, int, str, vPortfolio, vPost, vTip } from "../../_lib/content.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
@@ -84,24 +84,6 @@ async function crud(env, request, name, id, actor) {
 }
 
 // ---------- портфолио ----------
-function vPortfolio(b) {
-  const about = typeof b.about === "string" && b.about.length <= 3000 ? b.about.replace(CONTROL, "").trim() : null;
-  if (about === null) return { error: "bad_about" };
-  if (!Array.isArray(b.skills) || b.skills.length > 40) return { error: "bad_skills" };
-  const skills = b.skills.map((s) => str(s, 1, 60));
-  if (skills.includes(null)) return { error: "bad_skills" };
-  if (!Array.isArray(b.projects) || b.projects.length > 20) return { error: "bad_projects" };
-  const projects = [];
-  for (const p of b.projects) {
-    if (!p || typeof p !== "object") return { error: "bad_projects" };
-    const title = str(p.title, 1, 120), desc = str(p.desc ?? "", 0, 500), label = str(p.label ?? "", 0, 30);
-    const rawUrl = typeof p.url === "string" ? p.url.trim() : "";
-    if (title === null || desc === null || label === null) return { error: "bad_projects" };
-    if (rawUrl !== "" && !safeUrl(rawUrl)) return { error: "bad_url" };
-    projects.push({ title, label, desc, url: rawUrl });
-  }
-  return { value: { about, skills, projects } };
-}
 
 async function portfolio(env, request, actor) {
   if (request.method === "GET") {

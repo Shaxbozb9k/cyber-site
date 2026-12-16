@@ -56,6 +56,24 @@ export async function savePostMeta(env, request, via, id, vals, seen) {
   return { status: "ok", id, updated_at: upd };
 }
 
+// Портфолио (одна запись в settings). Защита от затирания по updated_at, как у советов; seen = null значит «записи ещё не было».
+// Результат: ok | changed.
+export async function savePortfolio(env, request, via, value, seen) {
+  const t = now();
+  const text = JSON.stringify(value);
+  if (seen === null) {
+    const res = await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('portfolio', ?1, ?2) ON CONFLICT(key) DO NOTHING").bind(text, t).run();
+    if (res.meta.changes !== 1) return { status: "changed" };
+    await audit(env, request, `${via}.portfolio`, "telegram", `проектов: ${value.projects.length}, навыков: ${value.skills.length}`);
+    return { status: "ok", updated_at: t };
+  }
+  const upd = Math.max(t, seen + 1);
+  const res = await env.DB.prepare("UPDATE settings SET value = ?1, updated_at = ?2 WHERE key = 'portfolio' AND updated_at = ?3").bind(text, upd, seen).run();
+  if (res.meta.changes !== 1) return { status: "changed" };
+  await audit(env, request, `${via}.portfolio`, "telegram", `проектов: ${value.projects.length}, навыков: ${value.skills.length}`);
+  return { status: "ok", updated_at: upd };
+}
+
 // Удалить статью насовсем. Результат: gone | ok (+ post).
 export async function removePost(env, request, via, id) {
   const p = await env.DB.prepare("SELECT slug, title FROM posts WHERE id = ?1").bind(id).first();

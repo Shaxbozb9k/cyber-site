@@ -336,3 +336,10 @@ textarea.input { min-height: 140px; line-height: 1.45; }
 .top + .seg.wide { margin-bottom: 10px; }
 details { overflow-x: auto; }
 details table { min-width: 100%; }
+
+/* M11, этап Э4: портфолио и журнал */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+h3.sub { margin: 14px 0 6px; font-size: 15px; }
+.pf-projects { display: grid; gap: 10px; }
+.pf-projects .card.item { margin: 0; }
+.evlist { display: contents; }

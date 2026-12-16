@@ -17,8 +17,8 @@
 //  - всё пишется в журнал как tg.app.<действие>, владельцу в Telegram приходит уведомление о действии;
 //  - TELEGRAM_DISABLED=1 выключает панель так же, как бота.
 import { allow, audit, clientIp, fail, isAdmin, json, now, readJson, safeEqual, withBlockedColumn } from "./core.js";
-import { CONFIRM_TTL, checkUser, findUser, removeContent, removeMessage, removePost, runUserAction, savePageMeta, savePostMeta, saveTip, setMessageRead, setPublished, sign, togglePost } from "./tgactions.js";
-import { PLACEHOLDER_BODY, vPageMeta, vPostMeta, vTip } from "./content.js";
+import { CONFIRM_TTL, checkUser, findUser, removeContent, removeMessage, removePost, runUserAction, savePageMeta, savePortfolio, savePostMeta, saveTip, setMessageRead, setPublished, sign, togglePost } from "./tgactions.js";
+import { PLACEHOLDER_BODY, vPageMeta, vPortfolio, vPostMeta, vTip } from "./content.js";
 import { siteStats } from "./tgcommands.js";
 import { maskEmail, maskIp, sendOwner, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 import { visitorCounts } from "./visits.js";
@@ -112,21 +112,37 @@ async function series(env, daysRaw) {
   return json({ ok: true, days: list, prev });
 }
 
-async function events(env) {
+const EVENT_BASE = `(event LIKE '%.fail' OR event LIKE '%.blocked' OR event LIKE 'tg.%' OR event LIKE 'admin.%' OR event LIKE 'tgapp.%' OR event LIKE 'account.%'
+    OR event IN ('login.blocked_user', 'login.ok', 'login.ok.admin', 'login.unverified', 'password.changed', 'mfa.enabled'))`;
+const EVENT_KIND = {
+  all: "1 = 1",
+  logins: "event IN ('login.ok', 'login.ok.admin', 'login.fail', 'login.blocked', 'login.blocked_user', 'login.unverified')",
+  problems: "(event LIKE '%.fail' OR event LIKE '%.blocked' OR event = 'login.blocked_user')",
+  actions: "(event LIKE 'tg.%' OR event LIKE 'admin.%' OR event LIKE 'account.%' OR event IN ('password.changed', 'mfa.enabled'))",
+};
+async function events(env, url) {
+  const kind = url.searchParams.get("kind") || "all";
+  if (!Object.hasOwn(EVENT_KIND, kind)) return fail("bad_request", 400);
+  const rawBefore = url.searchParams.get("before");
+  const before = rawBefore === null ? null : Number(rawBefore);
+  if (before !== null && !(Number.isInteger(before) && before > 0 && before < 1e12)) return fail("bad_request", 400);
+  const PAGE = 30;
   const { results } = await env.DB.prepare(
-    `SELECT ts, event, actor, ip, detail FROM audit_log
-     WHERE event LIKE '%.fail' OR event LIKE '%.blocked' OR event LIKE 'tg.%' OR event LIKE 'admin.%' OR event LIKE 'tgapp.%'
-        OR event IN ('login.blocked_user', 'login.ok.admin', 'login.unverified', 'password.changed', 'mfa.enabled')
-     ORDER BY ts DESC, id DESC LIMIT 40`).all();
+    `SELECT id, ts, event, actor, ip, detail FROM audit_log
+     WHERE ${EVENT_BASE} AND ${EVENT_KIND[kind]} ${before === null ? "" : "AND id < ?1"}
+     ORDER BY id DESC LIMIT ${PAGE + 1}`).bind(...(before === null ? [] : [before])).all();
+  const page = results.slice(0, PAGE);
   return json({
     ok: true,
-    events: results.map((r) => ({
+    more: results.length > PAGE,
+    events: page.map((r) => ({
+      id: r.id,
       ts: r.ts,
       event: r.event,
-      actor: r.actor ? maskEmail(r.actor) : null,
+      actor: r.actor === "telegram" ? "Telegram" : r.actor ? maskEmail(r.actor) : null,
       ip: r.ip ? maskIp(r.ip) : null,
       // В detail у действий владельца лежит адрес статьи или почта: почту маскируем, остальное в журнал не отдаём.
-      detail: r.event.startsWith("tg.") && r.detail ? (String(r.detail).includes("@") ? maskEmail(r.detail) : cut(r.detail, 80)) : null,
+      detail: (r.event.startsWith("tg.") || r.event.startsWith("account.")) && r.detail ? (String(r.detail).includes("@") ? maskEmail(r.detail) : cut(r.detail, 80)) : null,
     })),
   });
 }
@@ -281,6 +297,26 @@ async function tipSave(ctx) {
   const r = await saveTip(ctx.env, ctx.request, VIA, id, vals, isNew ? null : seenOf(body.updated_at));
   if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
   return json({ ok: true, id: r.id, updated_at: r.updated_at }, isNew ? 201 : 200);
+}
+async function portfolioGet(env) {
+  const row = await env.DB.prepare("SELECT value, updated_at FROM settings WHERE key = 'portfolio'").first();
+  let v = {};
+  try { if (row) v = JSON.parse(row.value) || {}; } catch (_) { /* пустое портфолио */ }
+  return json({ ok: true, about: typeof v.about === "string" ? v.about : "", skills: Array.isArray(v.skills) ? v.skills.filter((s) => typeof s === "string") : [],
+    projects: Array.isArray(v.projects) ? v.projects.filter((p) => p && typeof p === "object").map((p) => ({ title: String(p.title || ""), label: String(p.label || ""), desc: String(p.desc || ""), url: String(p.url || "") })) : [],
+    updated_at: row ? row.updated_at : null });
+}
+async function portfolioSave(ctx) {
+  const body = await readJson(ctx.request, 30000);
+  if (!body || typeof body !== "object") return fail("bad_json", 400);
+  const { value, error } = vPortfolio(body);
+  if (error) return fail(error, 400);
+  const seen = body.updated_at === null || body.updated_at === undefined ? null : seenOf(body.updated_at);
+  if (seen === null && body.updated_at !== null && body.updated_at !== undefined) return fail("changed", 409);
+  if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
+  const r = await savePortfolio(ctx.env, ctx.request, VIA, value, seen);
+  if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
+  return json({ ok: true, updated_at: r.updated_at });
 }
 async function postSave(ctx) {
   const body = await readJson(ctx.request, 4000);
@@ -446,8 +482,10 @@ export async function handleApp(context) {
 
     if (route === "GET summary") return await summary(env);
     if (route === "GET series") return await series(env, url.searchParams.get("days"));
-    if (route === "GET events") return await events(env);
+    if (route === "GET events") return await events(env, url);
     if (route === "GET posts") return await posts(env);
+    if (route === "GET portfolio") return await portfolioGet(env);
+    if (route === "POST portfolio/save") return await portfolioSave(ctx);
     if (route === "POST posts/save") return await postSave(ctx);
     if (route === "POST posts/hide") return await togglePostRoute(ctx, false);
     if (route === "POST posts/show") return await togglePostRoute(ctx, true);
