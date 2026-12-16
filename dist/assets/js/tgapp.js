@@ -115,6 +115,21 @@
     } catch (_) { /* не критично */ }
   }
 
+  // События от клиента Telegram (скрипт telegram.org не подключаем, поэтому принимаем их сами):
+  // десктоп и телефон зовут Telegram.WebView.receiveEvent, веб-версия присылает postMessage от родительского окна.
+  const tgHandlers = {};
+  function tgReceive(name, data) {
+    const fn = tgHandlers[name];
+    if (typeof fn === "function") { try { fn(data); } catch (_) { /* обработчик не должен ронять приложение */ } }
+  }
+  window.Telegram = window.Telegram || {};
+  window.Telegram.WebView = window.Telegram.WebView || {};
+  window.Telegram.WebView.receiveEvent = tgReceive;
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || window.parent === window) return;
+    try { const m = JSON.parse(e.data); if (m && typeof m.eventType === "string") tgReceive(m.eventType, m.eventData); } catch (_) { /* не событие Telegram */ }
+  });
+
   // Лёгкая вибрация на действия, если клиент Telegram это умеет: "tap" (нажатие), "ok" (готово), "err" (ошибка).
   function haptic(kind) {
     tgEvent("web_app_trigger_haptic_feedback", kind === "tap" ? { type: "impact", impact_style: "light" } : { type: "notification", notification_type: kind === "ok" ? "success" : "error" });
@@ -1053,7 +1068,16 @@
     topEl.replaceChildren(h("div", { class: "k-top-l" }, back, h("h1", { class: "k-title" }, TAB_TITLES[tab])),
       h("button", { type: "button", class: "k-iconbtn", "aria-label": "Обновить", onclick: () => { haptic("tap"); load(); } }, KIT.icon("refresh")));
   }
-  const syncHeader = renderTop;
+  // Нативная кнопка «Назад» Telegram: видна на вложенных экранах нового стиля и нажимает ту же кнопку «Назад» в странице.
+  let nativeBack = false;
+  function syncNativeBack() {
+    const want = useKit() && !!viewEl.querySelector("[data-back]");
+    if (want === nativeBack) return;
+    nativeBack = want;
+    tgEvent("web_app_setup_back_button", { is_visible: want });
+  }
+  tgHandlers.back_button_pressed = () => { const b = viewEl.querySelector("[data-back]"); if (b) { haptic("tap"); b.click(); } };
+  const syncHeader = () => { renderTop(); syncNativeBack(); };
   function renderChrome() { renderTop(); renderNav(); }
 
   function start() {
