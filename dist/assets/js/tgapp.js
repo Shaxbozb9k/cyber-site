@@ -126,6 +126,7 @@
     bot_unreachable: "Бот не ответил: кнопка подтверждения в чат не ушла. Ничего не удалено, попробуйте позже.",
     bad_request: "Не удалось обработать запрос.",
     changed: "Запись уже изменили в другом месте. Обновите и повторите.",
+    placeholder: "Текст статьи ещё не написан (стоит заглушка). Допишите его на сайте в админке, потом публикуйте.",
     network: "Нет связи с сервером.",
     server_error: "Ошибка сервера. Попробуйте позже.",
   };
@@ -438,29 +439,34 @@
 
   // ---------- контент: статьи, советы, страницы ----------
   let contentSub = "posts";   // "posts" | "tips" | "pages"
-  let editing = null;         // { kind: "tip" | "page", item: объект или null (новый) }
+  let editing = null;         // { kind: "post" | "tip" | "page", item: объект или null (новый) }
   const SUBS = [["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"]];
   const contentSeg = () => h("div", { class: "seg wide", role: "group", "aria-label": "Раздел контента" },
     SUBS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(contentSub === id), onclick: () => { contentSub = id; editing = null; load(); } }, label)));
 
   async function viewContent() {
-    if (editing) return editing.kind === "tip" ? tipForm(editing.item) : pageForm(editing.item);
+    if (editing) return editing.kind === "post" ? postForm(editing.item) : editing.kind === "tip" ? tipForm(editing.item) : pageForm(editing.item);
     const pane = contentSub === "tips" ? await tipsPane() : contentSub === "pages" ? await pagesPane() : await postsPane();
     return [contentSeg(), pane];
   }
 
   async function postsPane() {
     const ps = await api("GET", "posts");
-    const posts = ps.posts.length ? ps.posts.map((p) => {
+    const open = (item) => { editing = { kind: "post", item }; load(); window.scrollTo(0, 0); };
+    const cards = ps.posts.length ? ps.posts.map((p) => {
       const [label, cls] = STATUS[p.status] || [p.status, "warn"];
-      return h("div", { class: "card" },
+      return h("div", { class: "card item" },
         h("div", { class: "title" }, p.title),
-        h("div", { class: "meta" }, p.post_date, " · ", h("span", { class: "chip " + cls }, label), " ", p.slug),
+        h("p", { class: "snippet" }, p.summary),
+        h("div", { class: "meta" }, p.post_date, " · ", p.tag === "writeup" ? "разбор" : "статья", " · ", h("span", { class: "chip " + cls }, label), " ",
+          p.stub ? h("span", { class: "chip warn" }, "нет текста") : null, " ", p.slug),
         h("div", { class: "actions" },
-          h("button", { class: "btn small ghost", type: "button", onclick: () => togglePost(p) }, p.status === "draft" ? "Опубликовать" : "Скрыть"),
+          h("button", { class: "btn small", type: "button", onclick: () => open(p) }, "Править"),
+          p.stub && p.status === "draft" ? null : h("button", { class: "btn small ghost", type: "button", onclick: () => togglePost(p) }, p.status === "draft" ? "Опубликовать" : "Скрыть"),
           h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("del", p.id)) }, "Удалить")));
     }) : [empty("Статей пока нет.")];
-    return posts;
+    return [h("div", { class: "bar" }, h("button", { class: "btn", type: "button", onclick: () => open(null) }, "+ Новый черновик")),
+      h("p", { class: "hint info" }, `Статей: ${ps.posts.length}. Текст статей пишется и правится на сайте в админке, здесь данные, дата и показ.`), cards];
   }
 
   // Скрыть или показать совет/страницу (обратимо, без двух шагов).
@@ -546,6 +552,55 @@
     bad_title: "Заголовок: от 1 до 120 знаков.", bad_body: "Текст: от 1 до 500 знаков.",
     changed: "Эту запись уже изменили в другом месте (на сайте или с другого телефона). Закройте форму, откройте запись заново и повторите правку, чтобы не затереть чужое.",
   };
+
+  const POST_ERR = {
+    bad_title: "Заголовок: от 1 до 200 знаков.", bad_summary: "Описание: от 1 до 400 знаков.", bad_tag: "Выберите тип: статья или разбор.",
+    bad_date: "Укажите дату.", bad_slug: "Адрес: латиница в нижнем регистре, цифры и дефис, до 60 знаков, с буквы или цифры.",
+    slug_taken: "Статья с таким адресом уже есть. Придумайте другой.", placeholder: "Текст статьи ещё не написан. Допишите его на сайте в админке, потом публикуйте.",
+    changed: FIELD_ERR.changed,
+  };
+  const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+  function postForm(item) {
+    const isNew = !item;
+    const st = { published: isNew ? false : item.status !== "draft", tag: isNew ? "article" : item.tag };
+    const title = h("input", { class: "input", type: "text", maxlength: "200", autocomplete: "off", placeholder: "Например: Как проверить ссылку до перехода" });
+    const summary = h("textarea", { class: "input", rows: "4", maxlength: "400", placeholder: "Коротко: о чём статья (до 400 знаков)" });
+    const date = h("input", { class: "input", type: "date" });
+    const slug = h("input", { class: "input", type: "text", maxlength: "60", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "kak-proverit-ssylku" });
+    title.value = isNew ? "" : item.title; summary.value = isNew ? "" : item.summary;
+    date.value = isNew ? new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10) : item.post_date;
+    const snap = () => JSON.stringify([title.value, summary.value, date.value, slug.value, st.tag, st.published]);
+    const was = snap();
+    const save = async () => {
+      if (!title.value.trim()) throw new Error(POST_ERR.bad_title);
+      if (!summary.value.trim()) throw new Error(POST_ERR.bad_summary);
+      if (!date.value) throw new Error(POST_ERR.bad_date);
+      if (isNew && !SLUG_RE.test(slug.value.trim())) throw new Error(POST_ERR.bad_slug);
+      const payload = { title: title.value, summary: summary.value, post_date: date.value, tag: st.tag, published: st.published };
+      if (isNew) payload.slug = slug.value.trim(); else { payload.id = item.id; payload.updated_at = item.updated_at; }
+      try { await api("POST", "posts/save", payload); }
+      catch (e) { throw new Error(e instanceof ApiError ? (POST_ERR[e.code] || errText(e)) : "Не удалось сохранить."); }
+      return isNew ? "Черновик создан." : "Статья сохранена.";
+    };
+    const tagSeg = h("div", { class: "seg wide", role: "group", "aria-label": "Тип" }, [["article", "Статья"], ["writeup", "Разбор"]].map(([id, label]) =>
+      h("button", { type: "button", "aria-pressed": String(st.tag === id), onclick: (ev) => {
+        st.tag = id; haptic("tap");
+        [...ev.currentTarget.parentNode.children].forEach((b) => b.setAttribute("aria-pressed", String(b === ev.currentTarget)));
+      } }, label)));
+    const locked = !isNew && item.stub;
+    return formShell(isNew ? "Новый черновик" : "Правка статьи", [
+      h("p", { class: "hint" }, isNew
+        ? "Создаётся черновик: на сайте его не видно. Текст статьи пишется на сайте в админке, здесь только название, описание, тип и дата."
+        : `Адрес: /blog/${item.slug} (не меняется). Текст здесь не правится: его меняют на сайте в админке.`),
+      isNew ? field("Адрес (латиница, цифры, дефис)", slug, 60) : null,
+      field("Заголовок", title, 200), field("Описание", summary, 400),
+      h("div", { class: "field" }, h("span", { class: "lab" }, "Тип"), tagSeg),
+      field("Дата публикации", date),
+      isNew ? null : switchRow("Показывать на сайте", () => (locked ? false : st.published), (v) => { if (!locked) st.published = v; }),
+      locked ? h("p", { class: "hint info" }, "Текст ещё не написан (заглушка), публиковать нельзя. Допишите статью на сайте в админке.") : null,
+    ].filter(Boolean), save, () => snap() !== was);
+  }
 
   function tipForm(item) {
     const isNew = !item;
@@ -769,6 +824,7 @@
   const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик",
     deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны",
     outadmin: "завершены входы админа на сайте",
+    postnew: "создан черновик статьи", postedit: "изменены данные статьи",
     tipnew: "добавлен совет", tipedit: "изменён совет", tipshow: "показан совет", tiphide: "скрыт совет", deltip: "удалён совет",
     pageedit: "изменена страница", pageshow: "показана страница", pagehide: "скрыта страница", delpage: "удалена страница" };
   function eventLabel(ev) {

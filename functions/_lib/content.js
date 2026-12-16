@@ -21,3 +21,39 @@ export function vPageMeta(b) {
   const title = str(b.title, 1, 120); if (!title) return { error: "bad_title" };
   return { vals: { title, in_menu: flag(b.in_menu), sort: int(b.sort), published: flag(b.published) } };
 }
+
+// ---------- статьи ----------
+// Заглушка вместо текста у черновика, созданного из мини-приложения (текст пишут на сайте).
+// Статью с заглушкой опубликовать нельзя ни отсюда, ни из админки сайта, ни из бота.
+export const PLACEHOLDER_BODY = "<p>Черновик: текст ещё не написан.</p>";
+export const isPlaceholder = (body) => typeof body === "string" && body.trim() === PLACEHOLDER_BODY;
+
+export const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const realDate = (s) => typeof s === "string" && DATE.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().startsWith(s);
+
+// Метаданные статьи без текста. Адрес (slug) проверяется только при создании: у готовой статьи он не меняется.
+export function vPostMeta(b, { withSlug }) {
+  let slug;
+  if (withSlug) {
+    slug = typeof b.slug === "string" ? b.slug.trim() : "";
+    if (!SLUG.test(slug)) return { error: "bad_slug" };
+  }
+  const title = str(b.title, 1, 200); if (!title) return { error: "bad_title" };
+  if (b.tag !== "article" && b.tag !== "writeup") return { error: "bad_tag" };
+  const summary = str(b.summary, 1, 400); if (!summary) return { error: "bad_summary" };
+  if (!realDate(b.post_date)) return { error: "bad_date" };
+  return { vals: { slug, title, tag: b.tag, summary, post_date: b.post_date, published: flag(b.published) } };
+}
+
+// Статья целиком (админка сайта).
+export function vPost(b) {
+  const meta = vPostMeta(b, { withSlug: true });
+  const body = typeof b.body === "string" && b.body.trim().length >= 1 && b.body.length <= 100000 ? b.body.replace(CONTROL, "") : null;
+  // Порядок ошибок как раньше: текст проверяется перед датой.
+  if (meta.error && !(meta.error === "bad_date" && !body)) return meta;
+  if (!body) return { error: "bad_body" };
+  if (meta.error) return meta;
+  if (meta.vals.published && isPlaceholder(body)) return { error: "placeholder_body" };
+  return { vals: { ...meta.vals, body } };
+}

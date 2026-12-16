@@ -44,6 +44,7 @@ export async function runManage(ctx, cmd, arg) {
     const r = await togglePost(env, request, "tg", target, publish);
     if (r.status === "missing") return say("Статья с таким адресом не найдена. Список: /posts.");
     if (r.status === "same") return say(publish ? "Статья уже видна на сайте (если дата наступила)." : "Статья уже скрыта.");
+    if (r.status === "placeholder") return say("Текст этой статьи ещё не написан (стоит заглушка), поэтому показывать её нельзя. Допиши текст на сайте в админке.");
     const title = e(r.post.title);
     if (!publish) return say(`<b>Скрыта</b>\n${title}\nВернуть: <code>/show ${e(target)}</code>`);
     const later = r.post.post_date > tashkentToday() ? `\nПоявится на сайте ${e(r.post.post_date)}.` : "";

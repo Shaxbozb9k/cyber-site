@@ -11,25 +11,11 @@
 import { audit, checkPost, fail, isAdmin, json, now, readJson, requireAdmin } from "../../_lib/core.js";
 import { safeUrl } from "../../_lib/render.js";
 import { removeUserRows } from "../../_lib/tgactions.js";
-import { CONTROL, flag, int, str, vTip } from "../../_lib/content.js";
+import { CONTROL, flag, int, str, vPost, vTip } from "../../_lib/content.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------- проверка полей (общая часть в _lib/content.js) ----------
-const realDate = (s) => DATE.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().startsWith(s);
-
-function vPost(b) {
-  const slug = typeof b.slug === "string" ? b.slug.trim() : "";
-  if (!SLUG.test(slug)) return { error: "bad_slug" };
-  const title = str(b.title, 1, 200); if (!title) return { error: "bad_title" };
-  if (b.tag !== "article" && b.tag !== "writeup") return { error: "bad_tag" };
-  const summary = str(b.summary, 1, 400); if (!summary) return { error: "bad_summary" };
-  const body = typeof b.body === "string" && b.body.trim().length >= 1 && b.body.length <= 100000 ? b.body.replace(CONTROL, "") : null;
-  if (!body) return { error: "bad_body" };
-  if (typeof b.post_date !== "string" || !realDate(b.post_date)) return { error: "bad_date" };
-  return { vals: { slug, title, tag: b.tag, summary, body, post_date: b.post_date, published: flag(b.published) } };
-}
 function vPage(b) {
   const slug = typeof b.slug === "string" ? b.slug.trim() : "";
   if (!SLUG.test(slug)) return { error: "bad_slug" };

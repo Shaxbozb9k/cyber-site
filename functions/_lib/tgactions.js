@@ -2,6 +2,7 @@
 // Их вызывают и бот (tgmanage.js), и мини-приложение (tgapp.js): правила в одном месте, а не в двух копиях.
 // Параметр via задаёт префикс события в журнале: "tg" даёт tg.hide, "tg.app" даёт tg.app.hide.
 import { audit, isAdmin, now, withBlockedColumn } from "./core.js";
+import { PLACEHOLDER_BODY, isPlaceholder } from "./content.js";
 
 const enc = new TextEncoder();
 export const CONFIRM_TTL = 120; // секунд
@@ -17,13 +18,42 @@ export async function sign(env, act, id, exp) {
 // ---------- статьи ----------
 // Скрыть или показать. Результат: missing | same | ok (+ post).
 export async function togglePost(env, request, via, slug, publish) {
-  const p = await env.DB.prepare("SELECT id, title, published, post_date FROM posts WHERE slug = ?1").bind(slug).first();
+  const p = await env.DB.prepare("SELECT id, title, published, post_date, body FROM posts WHERE slug = ?1").bind(slug).first();
   if (!p) return { status: "missing" };
   if (publish ? p.published : !p.published) return { status: "same", post: p };
-  // updated_at строго больше created_at: так старая кнопка «Опубликовать» под черновиком уже не сработает.
-  await env.DB.prepare("UPDATE posts SET published = ?3, updated_at = MAX(?2, created_at + 1) WHERE id = ?1").bind(p.id, now(), publish ? 1 : 0).run();
+  if (publish && isPlaceholder(p.body)) return { status: "placeholder", post: p }; // текст ещё не написан
+  // updated_at строго больше и created_at, и прежнего updated_at: старая кнопка «Опубликовать» не сработает,
+  // а форма, открытая до этого переключения, увидит расхождение и не затрёт его.
+  await env.DB.prepare("UPDATE posts SET published = ?3, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1").bind(p.id, now(), publish ? 1 : 0).run();
   await audit(env, request, `${via}.${publish ? "show" : "hide"}`, "telegram", slug);
   return { status: "ok", post: p };
+}
+
+// Метаданные статьи из мини-приложения (текст не трогаем). Создание: всегда черновик с заглушкой вместо текста.
+// Результат: ok | missing | changed | slug_taken | placeholder.
+export async function savePostMeta(env, request, via, id, vals, seen) {
+  const t = now();
+  if (id === null) {
+    try {
+      const res = await env.DB.prepare("INSERT INTO posts (slug, title, tag, summary, body, post_date, published, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7)")
+        .bind(vals.slug, vals.title, vals.tag, vals.summary, PLACEHOLDER_BODY, vals.post_date, t).run();
+      await audit(env, request, `${via}.postnew`, "telegram", vals.slug);
+      return { status: "ok", id: res.meta.last_row_id, updated_at: t };
+    } catch (e) {
+      if (/UNIQUE|constraint/i.test(String(e && e.message))) return { status: "slug_taken" };
+      throw e;
+    }
+  }
+  if (!own(seen)) return { status: "changed" };
+  const cur = await env.DB.prepare("SELECT slug, body FROM posts WHERE id = ?1").bind(id).first();
+  if (!cur) return { status: "missing" };
+  if (vals.published && isPlaceholder(cur.body)) return { status: "placeholder" };
+  const upd = Math.max(t, seen + 1);
+  const res = await env.DB.prepare("UPDATE posts SET title = ?1, tag = ?2, summary = ?3, post_date = ?4, published = ?5, updated_at = ?6 WHERE id = ?7 AND updated_at = ?8")
+    .bind(vals.title, vals.tag, vals.summary, vals.post_date, vals.published, upd, id, seen).run();
+  if (res.meta.changes !== 1) return { status: (await env.DB.prepare("SELECT 1 AS x FROM posts WHERE id = ?1").bind(id).first()) ? "changed" : "missing" };
+  await audit(env, request, `${via}.postedit`, "telegram", cur.slug);
+  return { status: "ok", id, updated_at: upd };
 }
 
 // Удалить статью насовсем. Результат: gone | ok (+ post).

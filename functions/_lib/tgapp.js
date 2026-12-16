@@ -17,8 +17,8 @@
 //  - всё пишется в журнал как tg.app.<действие>, владельцу в Telegram приходит уведомление о действии;
 //  - TELEGRAM_DISABLED=1 выключает панель так же, как бота.
 import { allow, audit, clientIp, fail, isAdmin, json, now, readJson, safeEqual, withBlockedColumn } from "./core.js";
-import { CONFIRM_TTL, checkUser, findUser, removeContent, removeMessage, removePost, runUserAction, savePageMeta, saveTip, setMessageRead, setPublished, sign, togglePost } from "./tgactions.js";
-import { vPageMeta, vTip } from "./content.js";
+import { CONFIRM_TTL, checkUser, findUser, removeContent, removeMessage, removePost, runUserAction, savePageMeta, savePostMeta, saveTip, setMessageRead, setPublished, sign, togglePost } from "./tgactions.js";
+import { PLACEHOLDER_BODY, vPageMeta, vPostMeta, vTip } from "./content.js";
 import { siteStats } from "./tgcommands.js";
 import { maskEmail, maskIp, sendOwner, tashkentToday, tgApi, tgEscape } from "./telegram.js";
 import { visitorCounts } from "./visits.js";
@@ -133,8 +133,9 @@ async function events(env) {
 
 async function posts(env) {
   const today = tashkentToday();
-  const { results } = await env.DB.prepare("SELECT id, slug, title, post_date, published FROM posts ORDER BY post_date DESC, id DESC LIMIT 100").all();
-  return json({ ok: true, posts: results.map((p) => ({ id: p.id, slug: p.slug, title: cut(p.title, 120), post_date: p.post_date, status: postStatus(p, today) })) });
+  const { results } = await env.DB.prepare("SELECT id, slug, title, tag, summary, post_date, published, updated_at, body = ?1 AS stub FROM posts ORDER BY post_date DESC, id DESC LIMIT 100").bind(PLACEHOLDER_BODY).all();
+  return json({ ok: true, posts: results.map((p) => ({ id: p.id, slug: p.slug, title: p.title, tag: p.tag, summary: p.summary, post_date: p.post_date,
+    status: postStatus(p, today), updated_at: p.updated_at, stub: p.stub === 1 })) });
 }
 
 const PAGE = 30;
@@ -230,6 +231,7 @@ async function togglePostRoute(ctx, publish) {
   const r = await togglePost(ctx.env, ctx.request, VIA, slug, publish);
   if (r.status === "missing") return fail("not_found", 404);
   if (r.status === "same") return json({ ok: true, changed: false });
+  if (r.status === "placeholder") return fail("placeholder", 409);
   return json({ ok: true, changed: true, title: cut(r.post.title, 120) });
 }
 
@@ -265,7 +267,7 @@ async function pagesList(env) {
 }
 const idOf = (v) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 2147483647 ? v : null);
 const seenOf = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v < 1e11 ? v : null);
-const SAVE_ERR = { missing: ["not_found", 404], changed: ["changed", 409] };
+const SAVE_ERR = { missing: ["not_found", 404], changed: ["changed", 409], slug_taken: ["slug_taken", 409], placeholder: ["placeholder", 409] };
 
 async function tipSave(ctx) {
   const body = await readJson(ctx.request, 4000);
@@ -277,6 +279,19 @@ async function tipSave(ctx) {
   if (error) return fail(error, 400);
   if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
   const r = await saveTip(ctx.env, ctx.request, VIA, id, vals, isNew ? null : seenOf(body.updated_at));
+  if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
+  return json({ ok: true, id: r.id, updated_at: r.updated_at }, isNew ? 201 : 200);
+}
+async function postSave(ctx) {
+  const body = await readJson(ctx.request, 4000);
+  if (!body || typeof body !== "object") return fail("bad_json", 400);
+  const isNew = body.id === undefined || body.id === null;
+  const id = isNew ? null : idOf(body.id);
+  if (!isNew && id === null) return fail("bad_request", 400);
+  const { vals, error } = vPostMeta(body, { withSlug: isNew });
+  if (error) return fail(error, 400);
+  if (!(await allow(ctx.env, "tgapp:write", 60, 3600))) return fail("rate_limited", 429);
+  const r = await savePostMeta(ctx.env, ctx.request, VIA, id, vals, isNew ? null : seenOf(body.updated_at));
   if (r.status !== "ok") return fail(...SAVE_ERR[r.status]);
   return json({ ok: true, id: r.id, updated_at: r.updated_at }, isNew ? 201 : 200);
 }
@@ -433,6 +448,7 @@ export async function handleApp(context) {
     if (route === "GET series") return await series(env, url.searchParams.get("days"));
     if (route === "GET events") return await events(env);
     if (route === "GET posts") return await posts(env);
+    if (route === "POST posts/save") return await postSave(ctx);
     if (route === "POST posts/hide") return await togglePostRoute(ctx, false);
     if (route === "POST posts/show") return await togglePostRoute(ctx, true);
     if (route === "GET messages") return await messages(env, url);
