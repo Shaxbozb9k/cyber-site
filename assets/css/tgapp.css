@@ -417,3 +417,9 @@ nav.k-tabbar .k-badge { position: absolute; top: 4px; left: calc(50% + 6px); min
 :root[data-style="k"] .bar { margin: 0 0 12px; }
 :root[data-style="k"] .bar .k-seg { flex: 1; }
 :root[data-style="k"] .more { margin: 12px 0; }
+
+/* ===== этап 5: «Настройки» нового стиля ===== */
+.k-shield .hero-stage { transform: perspective(600px) rotateX(calc(var(--gx, 0deg) * 4)) rotateY(calc(var(--gy, 0deg) * 4)); }
+.k-switch:disabled { opacity: .4; }
+.k-shield { background: var(--k-group); }
+.k-shield .hero-sub { color: var(--k-hint); }

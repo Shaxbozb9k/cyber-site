@@ -44,7 +44,7 @@
   const STORE_KEY = "cz_app_prefs";
   const OPTS = { style: ["k", "cz"], theme: ["auto", "light", "dark"], accent: ["red", "green", "blue", "orange", "purple"], fx: ["off", "css", "full"] };
   const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const DEFAULTS = { style: "k", theme: "auto", accent: "red", fx: reduceMotion ? "off" : "full", tilt: false };
+  const DEFAULTS = { style: "k", theme: "auto", accent: "red", fx: reduceMotion ? "off" : "full", tilt: false, shield: false };
   function loadPrefs() {
     const p = { ...DEFAULTS };
     try {
@@ -53,12 +53,15 @@
       if (o.ver !== 2) delete o.style;
       for (const k of Object.keys(OPTS)) if (OPTS[k].includes(o[k])) p[k] = o[k];
       if (typeof o.tilt === "boolean") p.tilt = o.tilt;
+      if (typeof o.shield === "boolean") p.shield = o.shield;
     } catch (_) { /* нет хранилища или в нём мусор: берём значения по умолчанию */ }
     return p;
   }
   const prefs = loadPrefs();
   // В новом стиле «Telegram» объёмные эффекты (наклон карточек, щит, плавающая панель) не используются.
   const fxMode = () => (prefs.style === "k" ? "off" : prefs.fx);
+  // Наклон по датчику: в «CyberZen» крутит карточки (нужен объём), в «Telegram» только 3D-щит в «Настройках» (нужен включённый щит).
+  const tiltAllowed = () => (prefs.style === "k" ? !!prefs.shield : prefs.fx !== "off");
   function savePrefs() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...prefs, ver: 2 })); } catch (_) { /* не критично */ } }
 
   let tgTheme = {};
@@ -246,7 +249,7 @@
   const gyroSupported = "DeviceOrientationEvent" in window;
   let gyroOn = false, gyroLast = [99, 99];
   function onGyro(e) {
-    if (e.beta == null || fxMode() === "off") return;
+    if (e.beta == null || !tiltAllowed()) return;
     const clamp = (v) => Math.max(-4, Math.min(4, v));
     const gx = clamp(-(e.beta - 50) * 0.1), gy = clamp((e.gamma || 0) * 0.1);
     if (Math.abs(gx - gyroLast[0]) < 0.35 && Math.abs(gy - gyroLast[1]) < 0.35) return;
@@ -268,7 +271,7 @@
     } catch (_) { return false; }
     return true;
   }
-  const syncGyro = () => setGyro(prefs.tilt && fxMode() !== "off");
+  const syncGyro = () => setGyro(prefs.tilt && tiltAllowed());
 
   // Блок со щитом на «Обзоре». В режиме «Объём» щит на CSS, в режиме «Объём + щит» поверх него рисуется WebGL (если получится).
   let heroCtl = null;
@@ -280,6 +283,16 @@
       fxMode() === "full" ? h("canvas", { "aria-hidden": "true" }) : null);
     return h("div", { class: "hero" },
       h("div", {}, h("div", { class: "hero-title" }, "CyberZen"), h("div", { class: "hero-sub" }, fxMode() === "full" ? "Панель владельца. Крутите щит пальцем." : "Панель владельца")),
+      stage);
+  }
+  // Щит в «Настройках» нового стиля: WebGL, а без него (или при отключённой в системе анимации) щит на CSS.
+  function shieldKit() {
+    const gl = !reduceMotion;
+    const stage = h("div", { class: "hero-stage" },
+      h("div", { class: "shield3d", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i"), h("i", { class: "pl" }), h("i", { class: "kh" })),
+      gl ? h("canvas", { "aria-hidden": "true" }) : null);
+    return h("div", { class: "hero k-shield" },
+      h("div", {}, h("div", { class: "hero-title" }, "CyberZen"), h("div", { class: "hero-sub" }, gl ? "Крутите щит пальцем." : "Анимации отключены в системе: щит стоит на месте.")),
       stage);
   }
   function mountHero() {
@@ -1152,14 +1165,14 @@
     renderSettings();
   }
   async function toggleTilt() {
-    if (!prefs.tilt && !(await askGyro())) { toast("Телефон не дал доступ к датчику наклона."); return; }
+    if (!prefs.tilt && !(await askGyro())) { toast("Телефон не дал доступ к датчику наклона."); renderSettings(); return; }
     setPref("tilt", !prefs.tilt);
   }
   function settingsNodes() {
     const seg = (key, items, label, off) => h("div", { class: "seg wide", role: "group", "aria-label": label },
       items.map(([val, text]) => h("button", { type: "button", "aria-pressed": String(prefs[key] === val), disabled: !!off, onclick: () => setPref(key, val) }, text)));
     const tgStyle = prefs.style === "k";
-    const tiltOff = !gyroSupported || fxMode() === "off";
+    const tiltOff = !gyroSupported || !tiltAllowed();
     return [
       h("div", { class: "set" }, h("div", { class: "set-title" }, "Стиль"), seg("style", [["k", "Telegram"], ["cz", "CyberZen"]], "Стиль"),
         h("p", { class: "hint" }, "«CyberZen» как на сайте: бумага, чёрные рамки, жёсткие тени. «Telegram» (по умолчанию): как родное приложение, цвета из вашей темы.")),
@@ -1179,11 +1192,20 @@
       h("p", { class: "hint" }, "Эти настройки хранятся только на этом телефоне. Уведомления бота, безопасность и настройки сайта появятся в следующих обновлениях."),
     ];
   }
-  function renderSettings() { if (tab === "settings") viewEl.replaceChildren(...[profileNode, ...settingsNodes()].filter(Boolean)); }
+  function renderSettings() {
+    if (tab !== "settings") return;
+    destroyHero();
+    viewEl.replaceChildren(...settingsAll().flat(3).filter(Boolean));
+    mountHero();
+  }
   // «Мой профиль»: аккаунт администратора на сайте. Только чтение и один опасный сброс; пароль и анкета правятся на сайте.
-  async function profileCard() {
-    let pr;
-    try { pr = await api("GET", "profile"); } catch (e) { return h("div", { class: "card hint" }, "Профиль недоступен: ", errText(e)); }
+  let profileData = null, profileErr = null;
+  async function loadProfile() {
+    try { profileData = await api("GET", "profile"); profileErr = null; } catch (e) { profileData = null; profileErr = e; }
+  }
+  function profileNodeCz() {
+    if (!profileData) return h("div", { class: "card hint" }, "Профиль недоступен: ", errText(profileErr));
+    const pr = profileData;
     const mini = (v, l) => h("div", { class: "mini" }, h("div", { class: "v" }, v), h("div", { class: "l" }, l));
     return h("div", { class: "card profile" },
       h("h2", {}, "Мой профиль"),
@@ -1195,8 +1217,43 @@
       h("div", { class: "actions" }, h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("outa", pr.id)) }, "Завершить все входы на сайте")),
       h("p", { class: "hint" }, "Пароль и анкета меняются на сайте (/admin, вкладка «Профиль»): с телефона их не трогаем, так безопаснее."));
   }
-  let profileNode = null;
-  async function viewSettings() { profileNode = await profileCard(); return [profileNode, ...settingsNodes()]; }
+  function profileNodesKit() {
+    const K = KIT;
+    if (!profileData) return [K.section("Мой профиль", K.group([K.cell({ icon: "alert", color: "orange", title: "Профиль недоступен", sub: errText(profileErr) })], { icons: true}))];
+    const pr = profileData;
+    return [
+      K.section("Мой профиль", K.group([K.cell({ lead: ava(pr.email, pr.id, true), title: pr.email, sub: `Админ · аккаунт создан ${fmtDate(pr.created_at)}` })])),
+      K.h("div", { class: "k-gap-s" }),
+      K.stats([K.stat({ value: String(pr.sessions), label: "Входов на сайте" }), K.stat({ value: pr.logins.length ? fmtTime(pr.logins[0].ts) : "—", label: "Последний вход" }),
+        K.stat({ value: pr.logins.length > 1 ? fmtTime(pr.logins[1].ts) : "—", label: "Предыдущий вход" }), K.stat({ value: String(pr.fails24), label: "Неудач за 24 ч", bad: pr.fails24 > 0 })]),
+      pr.logins.length ? [K.h("div", { class: "k-gap" }), K.section("Последние входы", K.group(pr.logins.map((l) => K.cell({ title: fmtTime(l.ts), sub: l.ip ? "IP " + l.ip : "IP неизвестен" }))))] : null,
+      K.h("div", { class: "k-gap" }),
+      K.section(null, K.group([K.cell({ icon: "lock", color: "red", title: "Завершить все входы на сайте", danger: true, onClick: () => afterDanger(dangerous("outa", pr.id)) })], { icons: true }),
+        "Пароль и анкета меняются на сайте (/admin, вкладка «Профиль»): с телефона их не трогаем, так безопаснее."),
+    ];
+  }
+  function settingsKit() {
+    const K = KIT;
+    const segRow = (key, items) => K.group([h("div", { class: "k-pad" }, K.seg(items.map(([id, label]) => ({ id, label })), prefs[key], (id) => setPref(key, id)))]);
+    const tiltOff = !gyroSupported || !prefs.shield;
+    const tiltToggle = K.toggle(!!(prefs.tilt && !tiltOff), "Наклон по датчику", () => toggleTilt());
+    if (tiltOff) tiltToggle.disabled = true;
+    return [
+      K.section("Стиль", segRow("style", [["k", "Telegram"], ["cz", "CyberZen"]]), "«Telegram»: как родное приложение, цвета из вашей темы. «CyberZen»: как на сайте, с объёмом и 3D."),
+      K.section("Тема", segRow("theme", [["auto", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]])),
+      K.section("Цвета", K.group([K.cell({ icon: "palette", color: "purple", title: "Цвет акцента", value: "из темы Telegram" })], { icons: true }), "Свой цвет акцента выбирается в стиле «CyberZen»."),
+      K.section("3D", K.group([
+        K.cell({ icon: "cube", color: "teal", title: "3D-щит", sub: "Живая 3D-сцена ниже. Заметно нагружает телефон и батарею.", extra: K.toggle(!!prefs.shield, "3D-щит", (v) => setPref("shield", v)) }),
+        K.cell({ icon: "sliders", color: "gray", title: "Наклон по датчику", sub: !gyroSupported ? "Этот телефон не отдаёт данные датчика." : prefs.shield ? "Щит поворачивается вслед за телефоном." : "Включите 3D-щит, чтобы использовать наклон.", extra: tiltToggle }),
+      ], { icons: true })),
+      prefs.shield ? [K.h("div", { class: "k-gap-s" }), shieldKit()] : null,
+      K.h("div", { class: "k-gap" }),
+      K.section(null, K.group([K.cell({ title: "Сбросить внешний вид", link: true, onClick: () => { Object.assign(prefs, DEFAULTS); savePrefs(); applyPrefs(); syncGyro(); renderChrome(); renderSettings(); toast("Настройки сброшены."); } })]),
+        "Эти настройки хранятся только на этом телефоне. Уведомления бота, безопасность и настройки сайта появятся в следующих обновлениях."),
+    ];
+  }
+  const settingsAll = () => (useKit() ? [profileNodesKit(), settingsKit()] : [profileNodeCz(), settingsNodes()]);
+  async function viewSettings() { await loadProfile(); return settingsAll(); }
 
   const VIEWS = { overview: viewOverview, content: viewContent, people: viewPeople, events: viewEvents, settings: viewSettings };
   const TABS = [["overview", "▦", "Обзор"], ["content", "✎", "Контент"], ["people", "☺", "Люди"], ["events", "⚑", "События"], ["settings", "⚙", "Настройки"]];
@@ -1211,7 +1268,7 @@
       viewEl.replaceChildren(...[out].flat(3).filter(Boolean));
       if (prefs.style === "k") { viewEl.classList.remove("k-view-in"); void viewEl.offsetWidth; viewEl.classList.add("k-view-in"); }
       syncHeader();
-      if (tab === "overview") mountHero();
+      if (tab === "overview" || tab === "settings") mountHero();
     } catch (e) {
       if (my === renderId) viewEl.replaceChildren(errBox(e));
     }
