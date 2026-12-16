@@ -225,6 +225,27 @@ async function togglePostRoute(ctx, publish) {
   return json({ ok: true, changed: true, title: cut(r.post.title, 120) });
 }
 
+// ---------- профиль владельца (аккаунт администратора на сайте) ----------
+const adminEmail = (env) => (env.ADMIN_EMAIL || "").trim().toLowerCase();
+async function adminRow(env) {
+  const e = adminEmail(env);
+  return e ? env.DB.prepare("SELECT id, email, created_at FROM users WHERE email = ?1").bind(e).first() : null;
+}
+// Только чтение. Почта и IP в масках; пароль и анкета с телефона не меняются (для этого есть сайт со вторым шагом).
+async function profile(env) {
+  const a = await adminRow(env);
+  if (!a) return fail("not_found", 404);
+  const t = now();
+  const { results: logins } = await env.DB.prepare(
+    "SELECT ts, ip FROM audit_log WHERE actor = ?1 AND event IN ('login.ok', 'login.ok.admin') ORDER BY ts DESC LIMIT 6").bind(a.email).all();
+  const sess = await count(env, `SELECT count(*) AS n FROM sessions WHERE user_id = ${a.id} AND expires_at > ${t}`);
+  const fails = await env.DB.prepare("SELECT count(*) AS n FROM audit_log WHERE actor = ?1 AND event = 'login.fail' AND ts > ?2").bind(a.email, t - 86400).first();
+  return json({
+    ok: true, id: a.id, email: maskEmail(a.email), created_at: a.created_at, sessions: sess, fails24: fails ? fails.n : 0,
+    logins: logins.map((l) => ({ ts: l.ts, ip: maskIp(l.ip) })),
+  });
+}
+
 // ---------- советы и страницы ----------
 async function tipsList(env) {
   const { results } = await env.DB.prepare("SELECT id, title, body, sort, published, updated_at FROM tips ORDER BY sort, id LIMIT 200").all();
@@ -272,7 +293,7 @@ async function publishRoute(ctx, table, publish) {
   return json({ ok: true, changed: r.status === "ok", updated_at: r.updated_at });
 }
 
-const ACTIONS = new Set(["del", "delm", "delu", "blk", "unb", "out", "delt", "delp"]);
+const ACTIONS = new Set(["del", "delm", "delu", "blk", "unb", "out", "delt", "delp", "outa"]);
 const USER_TEXT = {
   delu: (who) => `Удалить пользователя ${who} насовсем? Аккаунт, сессии и коды восстановления исчезнут. После этого бот пришлёт в чат кнопку: пока вы её не нажмёте, ничего не удалится.`,
   blk: (who) => `Заблокировать ${who}? Вход закроется, открытые сессии будут сброшены.`,
@@ -293,6 +314,10 @@ async function prepare(ctx) {
     const p = await env.DB.prepare("SELECT title FROM posts WHERE id = ?1").bind(id).first();
     if (!p) return fail("not_found", 404);
     text = `Удалить статью «${cut(p.title, 80)}»? Это нельзя отменить.`;
+  } else if (act === "outa") {
+    const adm = await adminRow(env);
+    if (!adm || adm.id !== id) return fail("not_found", 404);
+    text = "Завершить ВСЕ входы администратора на сайте, включая браузер, где вы сейчас сидите? Придётся войти заново с паролем и вторым шагом. Пароль не меняется.";
   } else if (act === "delt" || act === "delp") {
     const table = act === "delt" ? "tips" : "pages";
     const row = await env.DB.prepare(`SELECT title FROM ${table} WHERE id = ?1`).bind(id).first();
@@ -317,7 +342,7 @@ async function prepare(ctx) {
 async function confirm(ctx) {
   const { env, request } = ctx;
   const body = await readJson(request, 1000);
-  const m = /^(delm|delu|delt|delp|del|blk|unb|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
+  const m = /^(delm|delu|delt|delp|del|blk|unb|outa|out)\.(\d{1,10})\.([0-9a-z]{1,8})\.([0-9a-f]{16})$/.exec(String((body && body.token) || ""));
   if (!m) return fail("bad_token", 400);
   const [, act, idStr, expStr, sig] = m;
   const exp = parseInt(expStr, 36);
@@ -331,6 +356,13 @@ async function confirm(ctx) {
     const r = await removePost(env, request, VIA, id);
     if (r.status === "gone") return json({ ok: true, done: false, text: "Уже выполнено: такой статьи нет." });
     text = `Удалена статья «${cut(r.post.title, 80)}».`;
+  } else if (act === "outa") {
+    const adm = await adminRow(env);
+    if (!adm || adm.id !== id) return json({ ok: true, done: false, text: "Уже выполнено: такого аккаунта нет." });
+    const r = await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(adm.id).run();
+    const n = (r.meta && r.meta.changes) || 0;
+    await audit(env, request, `${VIA}.outadmin`, "telegram", `сессий: ${n}`);
+    text = `Завершены входы администратора на сайте (сессий: ${n}).`;
   } else if (act === "delt" || act === "delp") {
     const r = await removeContent(env, request, VIA, act === "delt" ? "tips" : "pages", id);
     const what = act === "delt" ? "совета" : "страницы";
@@ -399,6 +431,7 @@ export async function handleApp(context) {
     if (route === "POST messages/read") return await messageRead(ctx);
     if (route === "POST messages/read_all") return await messageReadAll(ctx);
     if (route === "GET users") return await users(env, url);
+    if (route === "GET profile") return await profile(env);
     if (route === "GET tips") return await tipsList(env);
     if (route === "POST tips/save") return await tipSave(ctx);
     if (route === "POST tips/show") return await publishRoute(ctx, "tips", true);

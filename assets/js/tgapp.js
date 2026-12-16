@@ -743,6 +743,7 @@
   };
   const TG_ACT = { hide: "скрыта статья", show: "показана статья", delete: "удалена статья", block: "заблокирован", unblock: "разблокирован", logout: "завершены сессии", publish: "опубликован черновик", reject: "отклонён черновик", draft: "создан черновик",
     deluser: "удалён пользователь", delmsg: "удалено сообщение", readall: "все сообщения прочитаны",
+    outadmin: "завершены входы админа на сайте",
     tipnew: "добавлен совет", tipedit: "изменён совет", tipshow: "показан совет", tiphide: "скрыт совет", deltip: "удалён совет",
     pageedit: "изменена страница", pageshow: "показана страница", pagehide: "скрыта страница", delpage: "удалена страница" };
   function eventLabel(ev) {
@@ -796,8 +797,24 @@
       h("p", { class: "hint" }, "Эти настройки хранятся только на этом телефоне. Уведомления бота, безопасность и настройки сайта появятся в следующих обновлениях."),
     ];
   }
-  function renderSettings() { if (tab === "settings") viewEl.replaceChildren(...settingsNodes()); }
-  async function viewSettings() { return settingsNodes(); }
+  function renderSettings() { if (tab === "settings") viewEl.replaceChildren(...[profileNode, ...settingsNodes()].filter(Boolean)); }
+  // «Мой профиль»: аккаунт администратора на сайте. Только чтение и один опасный сброс; пароль и анкета правятся на сайте.
+  async function profileCard() {
+    let pr;
+    try { pr = await api("GET", "profile"); } catch (e) { return h("div", { class: "card hint" }, "Профиль недоступен: ", errText(e)); }
+    const mini = (v, l) => h("div", { class: "mini" }, h("div", { class: "v" }, v), h("div", { class: "l" }, l));
+    return h("div", { class: "card profile" },
+      h("h2", {}, "Мой профиль"),
+      h("div", { class: "row who" }, ava(pr.email, pr.id, true),
+        h("div", { class: "grow" }, h("div", { class: "title" }, pr.email), h("div", { class: "meta" }, h("span", { class: "chip" }, "админ"), ` аккаунт создан ${fmtDate(pr.created_at)}`))),
+      h("div", { class: "minis" }, mini(String(pr.sessions), "Входов на сайте"), mini(pr.logins.length > 1 ? fmtTime(pr.logins[1].ts) : "—", "Предыдущий вход"),
+        mini(String(pr.fails24), "Неудач за 24 ч"), mini(pr.logins.length ? fmtTime(pr.logins[0].ts) : "—", "Последний вход")),
+      pr.logins.length ? h("div", { class: "hint" }, "Последние входы: ", pr.logins.map((l) => `${fmtTime(l.ts)} (${l.ip || "IP неизвестен"})`).join("; ")) : null,
+      h("div", { class: "actions" }, h("button", { class: "btn small danger", type: "button", onclick: () => afterDanger(dangerous("outa", pr.id)) }, "Завершить все входы на сайте")),
+      h("p", { class: "hint" }, "Пароль и анкета меняются на сайте (/admin, вкладка «Профиль»): с телефона их не трогаем, так безопаснее."));
+  }
+  let profileNode = null;
+  async function viewSettings() { profileNode = await profileCard(); return [profileNode, ...settingsNodes()]; }
 
   const VIEWS = { overview: viewOverview, content: viewContent, people: viewPeople, events: viewEvents, settings: viewSettings };
   const TABS = [["overview", "▦", "Обзор"], ["content", "✎", "Контент"], ["people", "☺", "Люди"], ["events", "⚑", "События"], ["settings", "⚙", "Настройки"]];
