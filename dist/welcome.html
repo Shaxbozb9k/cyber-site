@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/i18n-dict.js?v=e11fd7496f"></script>
+  <script src="/assets/js/i18n.js?v=e11fd7496f"></script>
+  <meta name="robots" content="noindex">
+  <title>Регистрация — CyberZen</title>
+  <meta name="description" content="Выберите никнейм, чтобы завершить регистрацию.">
+  <link rel="canonical" href="https://cyberzen.uz/welcome">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=e11fd7496f">
+  <script src="/assets/js/main.js?v=e11fd7496f" defer></script>
+  <script src="/assets/js/auth.js?v=e11fd7496f" defer></script>
+  <script src="/assets/js/search.js?v=e11fd7496f" defer></script>
+</head>
+<body>
+  <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
+  <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo glitch" href="/">CyberZen<span class="caret" aria-hidden="true">_</span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
+      <nav class="nav" id="nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/">Главная</a></li>
+          <li><a href="/blog">Блог</a></li>
+          <li><a href="/cyphern">CYPHERN</a></li>
+          <li><a href="/contact">Контакты</a></li>
+          <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></li>
+          <li class="auth-li lang-li" data-noi18n><span class="lang" role="group" aria-label="Language"><button type="button" data-set-lang="en" lang="en" aria-pressed="false">EN</button><button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">RU</button><button type="button" data-set-lang="uz" lang="uz" aria-pressed="false">UZ</button></span></li>
+          <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
+          <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
+          <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
+          <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <div class="wrap">
+        <h1 data-i18n="au.welcome.title">Почти готово</h1>
+        <p data-i18n="au.welcome.lead">Выберите никнейм, чтобы завершить регистрацию.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <form id="welcome-form" class="form" novalidate>
+          <p class="tool-note" id="w-email"></p>
+          <label for="w-first">Имя</label>
+          <input id="w-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
+          <label for="w-last">Фамилия</label>
+          <input id="w-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
+          <label for="w-user">Никнейм</label>
+          <input id="w-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required>
+          <p class="tool-note">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
+          <p class="result" id="w-user-state" role="status" aria-live="polite"></p>
+          <label class="check"><input type="checkbox" name="terms" required> <span>Я прочитал(а) и принимаю <a href="/terms" target="_blank" rel="noopener">правила использования сайта</a> и <a href="/terms#data" target="_blank" rel="noopener">условия обработки персональных данных</a>.</span></label>
+          <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
+          <p class="result" id="a-status" role="status"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span id="year">2026</span> CyberZen.</p>
+      <p data-i18n="footer.note">Тестирую только с разрешения.</p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/contact">Контакты</a> <a href="/terms">Правила</a></p>
+    </div>
+  </footer>
+</body>
+</html>

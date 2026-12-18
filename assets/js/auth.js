@@ -113,6 +113,9 @@
     const form = $("login-form");
     if (!form) return;
     const resend = $("resend-btn");
+    initOauth(form);
+    const failed = new URLSearchParams(location.search).get("oauth");
+    if (failed && /^[a-z]+$/.test(failed) && window.CZ.has("au.oauth." + failed)) setStatus("au.oauth." + failed, "bad");
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       resend.hidden = true;
@@ -306,25 +309,60 @@
     });
   }
 
+  // ---------- вход через Google и GitHub ----------
+  // Кнопка видна, только если для неё на сервере заданы ключи.
+  async function initOauth(form) {
+    const box = form.parentNode.querySelector(".oauth");
+    if (!box) return;
+    const r = await api("oauth/providers");
+    if (!r.data) return;
+    box.querySelectorAll("[data-oauth]").forEach((a) => { a.hidden = r.data[a.dataset.oauth] !== true; });
+    box.hidden = !box.querySelector("[data-oauth]:not([hidden])");
+  }
+
+  // Страница /welcome: первый вход через Google или GitHub, осталось выбрать никнейм.
+  async function initWelcome() {
+    const form = $("welcome-form");
+    if (!form) return;
+    watchNick(form.elements.username, $("w-user-state"));
+    const got = await api("oauth/pending");
+    if (!got.data || !got.data.email) {
+      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+      return setStatus("au.e.oauth_expired", "bad");
+    }
+    $("w-email").textContent = got.data.email;
+    form.elements.first_name.value = got.data.first_name || "";
+    form.elements.last_name.value = got.data.last_name || "";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = (n) => form.elements[n].value.trim();
+      if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
+      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
+      if (!form.elements.terms.checked) return setStatus("au.e.no_terms", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("oauth/finish", { first_name: v("first_name"), last_name: v("last_name"), username: v("username"), terms: true });
+      if (r.data && r.data.ok) { location.href = "/account"; return; }
+      btn.disabled = false;
+      setStatus(errKey(r), "bad");
+    });
+  }
+
   // ---------- регистрация ----------
   function initSignup() {
     const form = $("signup-form");
     if (!form) return;
-    initGeo(form);
+    initOauth(form);
     watchNick(form.elements.username, $("s-user-state"));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = (n) => form.elements[n].value.trim();
       const email = v("email");
       const password = form.elements.password.value;
-      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
       if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
-      if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
-      const cSel = form.elements.country, ySel = form.elements.city;
-      const country = cSel.value ? cSel.options[cSel.selectedIndex].dataset.ru : "";
-      const city = ySel.value === OTHER ? form.elements.city_other.value.trim() : ySel.value;
-      if (!country) return setStatus("au.e.bad_country", "bad");
-      if (!city) return setStatus("au.e.bad_city", "bad");
+      if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
       if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
       if (!validEmail(email)) return setStatus("au.e.bad_email", "bad");
       if (password.length < 12) return setStatus("au.e.pw_short", "bad");
@@ -336,8 +374,7 @@
       setStatus("au.s.wait", "warn");
       const r = await api("signup", {
         email, password, password2: form.elements.password2.value, lang: lang(),
-        first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"),
-        birth_date: v("birth_date"), country, city, username: v("username"), terms: true,
+        first_name: v("first_name"), last_name: v("last_name"), username: v("username"), terms: true,
       });
       if (r.status === 202) {
         form.elements.password.value = "";
@@ -443,7 +480,7 @@
         $("p-user-hint").textContent = "Никнейм администратора закреплён.";
         $("p-title").textContent = "Профиль администратора";
         $("p-admin-note").hidden = false;
-        for (const n of ["last_name", "first_name", "birth_date", "country", "city"]) form.elements[n].required = false;
+        for (const n of ["last_name", "first_name"]) form.elements[n].required = false;
       }
       form.elements.last_name.value = p.last_name || "";
       form.elements.first_name.value = p.first_name || "";
@@ -461,9 +498,6 @@
       if (!isAdmin) {
         if (!v("last_name")) return setStatus("au.e.bad_last", "bad");
         if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
-        if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
-        if (!country) return setStatus("au.e.bad_country", "bad");
-        if (!city) return setStatus("au.e.bad_city", "bad");
         if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(v("username"))) return setStatus("au.e.bad_username", "bad");
       }
       const btn = form.querySelector('button[type="submit"]');
@@ -786,6 +820,7 @@
     initLogin();
     initAuthModal();
     initSignup();
+    initWelcome();
     initVerify();
     initForgot();
     initReset();

@@ -1,4 +1,4 @@
-// POST /api/signup  { email, password, password2, first_name, last_name, middle_name?, birth_date, country, city, username, terms }
+// POST /api/signup  { email, password, password2, first_name, last_name, username, terms }
 // Всегда отвечает одинаково (202), есть такая почта или нет: по ответу нельзя узнать, кто зарегистрирован.
 import { langOf } from "../_lib/lang.js";
 import {
@@ -9,7 +9,8 @@ import { readPerson, readUsername } from "../_lib/profile.js";
 
 // Проверяет анкету целиком: личные данные, никнейм, согласие. Возвращает { error } или { profile }.
 function readProfile(body) {
-  const p = readPerson(body);
+  // остальное из анкеты при регистрации не спрашивается: его можно добавить в «Аккаунте»
+  const p = readPerson({ first_name: body.first_name, last_name: body.last_name });
   if (p.error) return p;
   const username = readUsername(body.username);
   if (!username) return { error: "bad_username" };

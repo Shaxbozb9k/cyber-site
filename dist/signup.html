@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <script src="/assets/js/i18n-dict.js?v=098df1cda4"></script>
-  <script src="/assets/js/i18n.js?v=098df1cda4"></script>
+  <script src="/assets/js/i18n-dict.js?v=e11fd7496f"></script>
+  <script src="/assets/js/i18n.js?v=e11fd7496f"></script>
   <meta name="robots" content="noindex">
   <title>Регистрация — CyberZen</title>
   <meta name="description" content="Мы отправим на почту ссылку для подтверждения.">
@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=098df1cda4">
-  <script src="/assets/js/main.js?v=098df1cda4" defer></script>
-  <script src="/assets/js/auth.js?v=098df1cda4" defer></script>
-  <script src="/assets/js/search.js?v=098df1cda4" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=e11fd7496f">
+  <script src="/assets/js/main.js?v=e11fd7496f" defer></script>
+  <script src="/assets/js/auth.js?v=e11fd7496f" defer></script>
+  <script src="/assets/js/search.js?v=e11fd7496f" defer></script>
 </head>
 <body class="page-auth">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -56,28 +56,16 @@
     </section>
     <section class="section">
       <div class="wrap">
+          <div class="oauth" hidden>
+            <a class="btn" href="/api/oauth/google" data-oauth="google" hidden>Продолжить через Google</a>
+            <a class="btn" href="/api/oauth/github" data-oauth="github" hidden>Продолжить через GitHub</a>
+            <p class="oauth-or">или</p>
+          </div>
         <form id="signup-form" class="form" novalidate>
-          <fieldset class="fset"><legend>Личные данные</legend>
-          <label for="s-last">Фамилия</label>
-          <input id="s-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
           <label for="s-first">Имя</label>
           <input id="s-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
-          <label for="s-middle">Отчество (если есть)</label>
-          <input id="s-middle" name="middle_name" type="text" maxlength="50" autocomplete="additional-name">
-          <label for="s-birth">Дата рождения</label>
-          <input id="s-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
-          <label for="s-country">Страна</label>
-          <select id="s-country" name="country" autocomplete="country-name" required>
-            <option value="">Выберите страну</option>
-          </select>
-          <label for="s-city">Город</label>
-          <select id="s-city" name="city" autocomplete="address-level2" required disabled>
-            <option value="">Сначала выберите страну</option>
-          </select>
-          <input id="s-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
-          <p class="tool-note">Нет вашего города в списке? Выберите «Другой город» и впишите название. Список городов: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, лицензия CC BY 4.0.</p>
-          </fieldset>
-          <fieldset class="fset"><legend>Вход в аккаунт</legend>
+          <label for="s-last">Фамилия</label>
+          <input id="s-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
           <label for="s-user">Никнейм</label>
           <input id="s-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required aria-describedby="s-user-hint">
           <p class="tool-note" id="s-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
@@ -89,7 +77,6 @@
           <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
           <label for="a-pw2">Повторите пароль</label>
           <input id="a-pw2" name="password2" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
-          </fieldset>
           <label class="check"><input type="checkbox" id="s-terms" name="terms" required> <span>Я прочитал(а) и принимаю <a href="/terms" target="_blank" rel="noopener">правила использования сайта</a> и <a href="/terms#data" target="_blank" rel="noopener">условия обработки персональных данных</a>.</span></label>
           <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
           <p class="result" id="a-status" role="status"></p>

@@ -314,16 +314,16 @@ def form_page(key, h1, lead, cmd, form_html, canonical, title, scripts=()):
 
 
 # ---------- правила и обработка данных ----------
-TERMS_DATE = "13 декабря 2026"
+TERMS_DATE = "18 декабря 2026"
 TERMS = [
     ("Общие положения", "general", [
         "Эти правила описывают, как пользоваться сайтом cyberzen.uz (далее «сайт»): регистрацию, аккаунт и обработку данных. Владелец сайта: Zenfino.",
-        "Ставя отметку в форме регистрации, вы подтверждаете, что прочитали эти правила и принимаете их, включая раздел 4 об обработке данных.",
+        "Ставя отметку в форме регистрации, вы подтверждаете, что вам уже есть 13 лет, что вы прочитали эти правила и принимаете их, включая раздел 4 об обработке данных.",
         "Блог, раздел CYPHERN и портфолио доступны без регистрации. Если вы не согласны с правилами, не регистрируйтесь.",
     ]),
     ("Регистрация и аккаунт", "account", [
         "Регистрация доступна пользователям от 13 лет.",
-        "При регистрации нужно указывать достоверные данные: фамилию, имя, дату рождения, страну и город. Отчество указывается по желанию.",
+        "При регистрации нужно указывать достоверные имя и фамилию. Зарегистрироваться можно по почте и паролю или через Google и GitHub.",
         "Почта подтверждается по ссылке из письма. Пока почта не подтверждена, войти в аккаунт нельзя.",
         "Никнейм состоит из 3–24 знаков: латинских букв, цифр, точки, дефиса и подчёркивания. Его нельзя менять после регистрации. Нельзя занимать служебные имена, например admin или support.",
         "Пароль должен быть не короче 12 символов. Вы отвечаете за его сохранность. Если подозреваете, что пароль стал известен другим, смените его в разделе «Аккаунт».",
@@ -336,7 +336,7 @@ TERMS = [
         "При нарушении правил владелец вправе ограничить или закрыть аккаунт.",
     ]),
     ("Персональные данные", "data", [
-        "При регистрации сайт сохраняет: почту, фамилию, имя, отчество (если указано), дату рождения, страну, город, никнейм и время, когда вы приняли правила.",
+        "При регистрации сайт сохраняет: почту, имя, фамилию, никнейм и время, когда вы приняли правила. Отчество, дату рождения, страну и город сайт сохраняет, только если вы сами добавите их в «Аккаунте». При входе через Google или GitHub сайт получает от них подтверждённую почту и имя.",
         "Эти данные нужны, чтобы создать аккаунт, пускать вас на сайт, отправлять письма (подтверждение почты, сброс и смена пароля) и защищать сайт от злоупотреблений.",
         "Пароль не хранится в открытом виде: сайт сохраняет только его необратимый хеш.",
         "Для безопасности ведётся журнал событий: входы, ошибки входа, смена пароля, правка профиля. В журнал записывается IP-адрес.",
@@ -372,7 +372,12 @@ def build_terms():
 
 
 def build_login():
-    form = """        <form id="login-form" class="form" novalidate>
+    form = """          <div class="oauth" hidden>
+            <a class="btn" href="/api/oauth/google" data-oauth="google" hidden>Продолжить через Google</a>
+            <a class="btn" href="/api/oauth/github" data-oauth="github" hidden>Продолжить через GitHub</a>
+            <p class="oauth-or">или</p>
+          </div>
+        <form id="login-form" class="form" novalidate>
           <label for="a-email" data-i18n="au.email">Почта</label>
           <input id="a-email" name="email" type="email" maxlength="254" autocomplete="username" required>
           <label for="a-pw" data-i18n="au.password">Пароль</label>
@@ -387,28 +392,16 @@ def build_login():
 
 
 def build_signup():
-    form = """        <form id="signup-form" class="form" novalidate>
-          <fieldset class="fset"><legend>Личные данные</legend>
-          <label for="s-last">Фамилия</label>
-          <input id="s-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
+    form = """          <div class="oauth" hidden>
+            <a class="btn" href="/api/oauth/google" data-oauth="google" hidden>Продолжить через Google</a>
+            <a class="btn" href="/api/oauth/github" data-oauth="github" hidden>Продолжить через GitHub</a>
+            <p class="oauth-or">или</p>
+          </div>
+        <form id="signup-form" class="form" novalidate>
           <label for="s-first">Имя</label>
           <input id="s-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
-          <label for="s-middle">Отчество (если есть)</label>
-          <input id="s-middle" name="middle_name" type="text" maxlength="50" autocomplete="additional-name">
-          <label for="s-birth">Дата рождения</label>
-          <input id="s-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
-          <label for="s-country">Страна</label>
-          <select id="s-country" name="country" autocomplete="country-name" required>
-            <option value="">Выберите страну</option>
-          </select>
-          <label for="s-city">Город</label>
-          <select id="s-city" name="city" autocomplete="address-level2" required disabled>
-            <option value="">Сначала выберите страну</option>
-          </select>
-          <input id="s-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
-          <p class="tool-note">Нет вашего города в списке? Выберите «Другой город» и впишите название. Список городов: <a href="https://www.geonames.org/" rel="noopener">GeoNames</a>, лицензия CC BY 4.0.</p>
-          </fieldset>
-          <fieldset class="fset"><legend>Вход в аккаунт</legend>
+          <label for="s-last">Фамилия</label>
+          <input id="s-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
           <label for="s-user">Никнейм</label>
           <input id="s-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required aria-describedby="s-user-hint">
           <p class="tool-note" id="s-user-hint">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
@@ -420,13 +413,30 @@ def build_signup():
           <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
           <label for="a-pw2">Повторите пароль</label>
           <input id="a-pw2" name="password2" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
-          </fieldset>
           <label class="check"><input type="checkbox" id="s-terms" name="terms" required> <span>Я прочитал(а) и принимаю <a href="/terms" target="_blank" rel="noopener">правила использования сайта</a> и <a href="/terms#data" target="_blank" rel="noopener">условия обработки персональных данных</a>.</span></label>
           <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
           <p class="result" id="a-status" role="status"></p>
         </form>
         <p class="tool-note"><span data-i18n="au.has">Уже есть аккаунт?</span> <a href="/login" data-i18n="auth.login">Войти</a></p>"""
     return form_page("au.signup", "Регистрация", "Мы отправим на почту ссылку для подтверждения.", "$ useradd", form, "signup", "Регистрация")
+
+
+def build_welcome():
+    form = """        <form id="welcome-form" class="form" novalidate>
+          <p class="tool-note" id="w-email"></p>
+          <label for="w-first">Имя</label>
+          <input id="w-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
+          <label for="w-last">Фамилия</label>
+          <input id="w-last" name="last_name" type="text" maxlength="50" autocomplete="family-name" required>
+          <label for="w-user">Никнейм</label>
+          <input id="w-user" name="username" type="text" maxlength="24" minlength="3" autocomplete="nickname" spellcheck="false" required>
+          <p class="tool-note">От 3 до 24 знаков: латинские буквы, цифры, точка, дефис и подчёркивание.</p>
+          <p class="result" id="w-user-state" role="status" aria-live="polite"></p>
+          <label class="check"><input type="checkbox" name="terms" required> <span>Я прочитал(а) и принимаю <a href="/terms" target="_blank" rel="noopener">правила использования сайта</a> и <a href="/terms#data" target="_blank" rel="noopener">условия обработки персональных данных</a>.</span></label>
+          <button class="btn primary" type="submit" data-i18n="au.btn.signup">Создать аккаунт</button>
+          <p class="result" id="a-status" role="status"></p>
+        </form>"""
+    return form_page("au.welcome", "Почти готово", "Выберите никнейм, чтобы завершить регистрацию.", "$ useradd", form, "welcome", "Регистрация")
 
 
 def build_forgot():
@@ -497,14 +507,14 @@ def build_account():
             <input id="p-first" name="first_name" type="text" maxlength="50" autocomplete="given-name" required>
             <label for="p-middle">Отчество (если есть)</label>
             <input id="p-middle" name="middle_name" type="text" maxlength="50" autocomplete="additional-name">
-            <label for="p-birth">Дата рождения</label>
-            <input id="p-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday" required>
-            <label for="p-country">Страна</label>
-            <select id="p-country" name="country" autocomplete="country-name" required>
+            <label for="p-birth">Дата рождения (по желанию)</label>
+            <input id="p-birth" name="birth_date" type="date" min="1900-01-01" autocomplete="bday">
+            <label for="p-country">Страна (по желанию)</label>
+            <select id="p-country" name="country" autocomplete="country-name">
               <option value="">Выберите страну</option>
             </select>
-            <label for="p-city">Город</label>
-            <select id="p-city" name="city" autocomplete="address-level2" required disabled>
+            <label for="p-city">Город (по желанию)</label>
+            <select id="p-city" name="city" autocomplete="address-level2" disabled>
               <option value="">Сначала выберите страну</option>
             </select>
             <input id="p-city-other" name="city_other" type="text" maxlength="60" placeholder="Название города" aria-label="Название города" hidden>
@@ -626,6 +636,7 @@ def main():
         "terms.html": build_terms(),
         "login.html": build_login(),
         "signup.html": build_signup(),
+        "welcome.html": build_welcome(),
         "verify.html": build_verify(),
         "account.html": build_account(),
         "mfa.html": build_mfa(),
@@ -647,7 +658,7 @@ def main():
     shutil.copyfile(ROOT / "assets" / "favicon.ico", DIST / "favicon.ico")
     # sitemap.xml отдаёт сервер (functions/sitemap.xml.js): он знает про статьи и страницы из базы
     (DIST / "robots.txt").write_text(
-        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset\n"
+        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\nDisallow: /welcome\nDisallow: /forgot\nDisallow: /reset\n"
         f"Disallow: /mfa\nDisallow: /verify\nDisallow: /api/\n\nSitemap: {SITE_URL}sitemap.xml\n",
         encoding="utf-8", newline="\n")
     print(f"built {len(out)} files + robots.txt")

@@ -8,7 +8,7 @@
             ├─ /decode, /tools, /lab, /news старые адреса: 301 на /cyphern и /blog#tips (functions/_middleware.js)
             ├─ /contact ───────── форма связи (/portfolio временно отключён: 302 сюда)
             ├─ /p/<адрес> ─────── страницы-разделы из админ-панели (пункт в меню по желанию)
-            ├─ /login /signup /account /mfa /verify
+            ├─ /login /signup /account /mfa /verify /welcome (вход через Google/GitHub: /api/oauth/*)
             └─ /admin ─────────── статьи, советы, страницы, портфолио, сообщения, пользователи, журнал
 ```
 

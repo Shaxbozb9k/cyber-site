@@ -490,6 +490,11 @@ body.page-term { color: var(--phos); }
 
 /* ===== Анкета регистрации ===== */
 .form .fset { border: 1px solid var(--line); padding: .9rem 1.1rem 1.1rem; margin: 0 0 1.25rem; min-width: 0; }
+.oauth { display: flex; flex-direction: column; gap: .6rem; max-width: 560px; margin: 0 0 1rem; }
+.oauth[hidden], .oauth .btn[hidden] { display: none; }
+.oauth .btn { text-align: center; justify-content: center; }
+.oauth-or { display: flex; align-items: center; gap: .75rem; margin: .5rem 0 0; font: 500 .8rem var(--mono); color: var(--muted); }
+.oauth-or::before, .oauth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .form .fset legend { font: 700 .85rem var(--mono); padding: 0 .5rem; }
 .form .check { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 1rem; font: 500 .9rem/1.45 var(--body); }
 .form .check input { margin-top: .25rem; flex: none; }
