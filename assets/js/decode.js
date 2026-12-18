@@ -1105,6 +1105,8 @@
       inp.value = history_[at] || ""; size();
     }
   });
+  // пример: набирается в строку и выполняется по-настоящему, так видно, как писать самому
+  document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => { mode = "enc"; ST.old = null; prompt(); inp.value = b.dataset.try; submit(); }));
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   fileIn.addEventListener("change", () => {
     const file = fileIn.files[0];
@@ -1129,6 +1131,7 @@
       b.hidden = b.dataset.group !== group;
     });
     $("d-filerow").hidden = !FILE_TOOLS[m];
+    $("cyt-try").hidden = !shell;
     inp.maxLength = shell || ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     title.textContent = `cyberzen ~ ${group}`;
     ST.old = null; prompt();

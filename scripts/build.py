@@ -240,6 +240,18 @@ def build_decode():
         </div>
         <div class="cyt">
           <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
+          <div class="cyt-try" id="cyt-try">
+            <p>Не знаешь команд? Нажми на пример, а потом замени его на своё.</p>
+            <div>
+              <button type="button" data-try="8.8.8.8"><span>Чей это IP-адрес</span><code data-noi18n>8.8.8.8</code></button>
+              <button type="button" data-try="google.com"><span>Где находится сайт в сети</span><code data-noi18n>google.com</code></button>
+              <button type="button" data-try="url http://paypa1.example.tk/login"><span>Опасна ли ссылка</span><code data-noi18n>url</code></button>
+              <button type="button" data-try="base64 Salom"><span>Закодировать текст в Base64</span><code data-noi18n>base64</code></button>
+              <button type="button" data-try="dec U2Fsb20="><span>Раскодировать Base64</span><code data-noi18n>dec</code></button>
+              <button type="button" data-try="gen 16"><span>Придумать пароль</span><code data-noi18n>gen</code></button>
+              <button type="button" data-try="help"><span>Все команды</span><code data-noi18n>help</code></button>
+            </div>
+          </div>
           <div class="cyt-screen" id="cyt-screen">
             <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
             <form class="cyt-line" id="cyt-form" autocomplete="off">

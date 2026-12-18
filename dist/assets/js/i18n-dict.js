@@ -911,4 +911,12 @@ window.CZ_DICT = [
 ["← общий терминал","← main terminal","← umumiy terminal"],
 ["Команда не найдена. Набери help.","Command not found. Type help.","Buyruq topilmadi. help deb yozing."],
 ["IP, домен, ссылку и JWT можно вводить без команды.","An IP, a domain, a link or a JWT can be typed without a command.","IP, domen, havola va JWT’ni buyruqsiz kiritsa ham böladi."],
+["Не знаешь команд? Нажми на пример, а потом замени его на своё.","Don't know the commands? Click an example, then replace it with your own.","Buyruqlarni bilmaysizmi? Misolni bosing, keyin özingiznikiga almaştiring."],
+["Чей это IP-адрес","Who owns this IP","Bu IP kimniki"],
+["Где находится сайт в сети","Which network hosts a site","Sayt qaysi tarmoqda"],
+["Опасна ли ссылка","Is a link dangerous","Havola xavflimi"],
+["Закодировать текст в Base64","Encode text to Base64","Matnni Base64’ga kodlaş"],
+["Раскодировать Base64","Decode Base64","Base64’ni oçiş"],
+["Придумать пароль","Make a password","Parol yaratib beriş"],
+["Все команды","All commands","Barça buyruqlar"],
 ];
