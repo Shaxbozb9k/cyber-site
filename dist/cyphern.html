@@ -8,28 +8,28 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <script src="/assets/js/i18n-dict.js?v=9a217875ee"></script>
-  <script src="/assets/js/i18n.js?v=9a217875ee"></script>
+  <script src="/assets/js/i18n-dict.js?v=16a987d8a8"></script>
+  <script src="/assets/js/i18n.js?v=16a987d8a8"></script>
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
-  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.">
+  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.">
   <link rel="canonical" href="https://cyberzen.uz/cyphern">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=9a217875ee">
-  <script src="/assets/js/main.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/auth.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/search.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/hashlib.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/analyze.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/tools-text.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/tools-net.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/tools-check.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/tools-files.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/decode.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/land.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/countries.js?v=9a217875ee" defer></script>
-  <script src="/assets/js/globe.js?v=9a217875ee" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=16a987d8a8">
+  <script src="/assets/js/main.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/auth.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/search.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/hashlib.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/analyze.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/tools-text.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/tools-net.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/tools-check.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/tools-files.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/decode.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/land.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/countries.js?v=16a987d8a8" defer></script>
+  <script src="/assets/js/globe.js?v=16a987d8a8" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -61,7 +61,7 @@
       <div class="wrap">
         <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
         <h1>CYPHERN</h1>
-        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер. Исключение: поиск по IP.</p>
         <canvas class="cy-globe" id="cy-globe" aria-hidden="true"></canvas>
         <ul class="cy-feed" id="cy-feed"></ul>
       </div>
@@ -162,8 +162,8 @@
           <article class="cy-card">
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/></svg></span>
             <div class="cy-main">
-              <h3><a href="#subnet">Сеть</a></h3>
-              <p>Подсети IPv4 и справочник портов.</p>
+              <h3><a href="#ip">Сеть</a></h3>
+              <p>Поиск по IP, подсети IPv4 и справочник портов.</p>
             </div>
             <span class="cy-go" aria-hidden="true">→</span>
           </article>
@@ -220,21 +220,8 @@
         </div>
         <div class="tm-sec" data-sec="net" hidden>
           <h2 class="tm-h1">Сеть</h2>
-          <p class="tm-lead">Подсети IPv4 и справочник портов.</p>
+          <p class="tm-lead">Поиск по IP, подсети IPv4 и справочник портов.</p>
         </div>
-        <div class="tm-opts" id="d-csrow">
-          <label class="tm-k" for="d-cs">кодировка</label>
-          <select id="d-cs">
-            <option value="utf-8">UTF-8</option>
-            <option value="windows-1251">Windows-1251</option>
-            <option value="koi8-r">KOI8-R</option>
-            <option value="ibm866">CP866 (DOS)</option>
-            <option value="iso-8859-5">ISO-8859-5</option>
-            <option value="windows-1252">Windows-1252 (Latin-1)</option>
-            <option value="utf-16le">UTF-16LE</option>
-          </select>
-        </div>
-
         <div class="tm-modes" role="group" aria-label="Инструмент">
           <button class="mode" type="button" data-mode="enc" data-group="code" aria-pressed="true">Кодирование</button>
           <button class="mode" type="button" data-mode="dec" data-group="code" aria-pressed="false">Декодирование</button>
@@ -255,23 +242,21 @@
           <button class="mode" type="button" data-mode="photo" data-group="files" aria-pressed="false" hidden>Метаданные фото</button>
           <button class="mode" type="button" data-mode="filehash" data-group="files" aria-pressed="false" hidden>Хеш файла</button>
           <button class="mode" type="button" data-mode="filetype" data-group="files" aria-pressed="false" hidden>Тип файла</button>
+          <button class="mode" type="button" data-mode="ip" data-group="net" aria-pressed="false" hidden>Поиск по IP</button>
           <button class="mode" type="button" data-mode="subnet" data-group="net" aria-pressed="false" hidden>Подсети</button>
           <button class="mode" type="button" data-mode="ports" data-group="net" aria-pressed="false" hidden>Порты</button>
         </div>
-        <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
-        <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>
-        <div class="tm-opts" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
-        <div class="tm-opts" id="d-hashrow" hidden><label class="tm-k" for="d-expect">ожидаемый хеш</label><input id="d-expect" type="text" maxlength="300" spellcheck="false" autocomplete="off" placeholder="с сайта, откуда скачан файл"></div>
-        <div class="tm-in" id="d-inrow">
-          <label class="sr-only" for="d-in">Текст или закодированная строка</label>
-          <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
+        <div class="cyt">
+          <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
+          <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
+          <form class="cyt-line" id="cyt-form" autocomplete="off">
+            <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
+            <label class="sr-only" for="d-in">Команда или текст</label>
+            <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" placeholder="введи текст или вставь закодированное"></textarea>
+            <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
+          </form>
+          <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
-        <div class="tm-in" id="d-in2row" hidden>
-          <label class="sr-only" for="d-in2">Второй текст для сравнения</label>
-          <textarea id="d-in2" rows="8" maxlength="100000" spellcheck="false" autocomplete="off" placeholder="второй текст (новый вариант)"></textarea>
-        </div>
-        <div class="tm-opts"><button class="btn small" type="button" id="d-clear">очистить</button><button class="btn small" type="button" id="d-check">проверить обратно</button><span class="result" id="d-info" aria-live="polite"></span></div>
-        <div class="dc-results" id="d-results"></div>
       </div>
     </div>
   </main>

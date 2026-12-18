@@ -213,9 +213,9 @@ DC_SECTIONS = [
     ("files", "Файлы", "Метаданные фото, хеш и настоящий тип файла.",
      '<path d="M3 6h6l2 2h10v11H3z"/>',
      [("photo", "Метаданные фото"), ("filehash", "Хеш файла"), ("filetype", "Тип файла")]),
-    ("net", "Сеть", "Подсети IPv4 и справочник портов.",
+    ("net", "Сеть", "Поиск по IP, подсети IPv4 и справочник портов.",
      '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>',
-     [("subnet", "Подсети"), ("ports", "Порты")]),
+     [("ip", "Поиск по IP"), ("subnet", "Подсети"), ("ports", "Порты")]),
 ]
 
 
@@ -245,7 +245,7 @@ def build_decode():
       <div class="wrap">
         <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
         <h1>CYPHERN</h1>
-        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер. Исключение: поиск по IP.</p>
         <canvas class="cy-globe" id="cy-globe" aria-hidden="true"></canvas>
         <ul class="cy-feed" id="cy-feed"></ul>
       </div>
@@ -264,40 +264,24 @@ def build_decode():
       <div class="wrap">
         <p class="tm-back"><a href="/cyphern">← все категории</a></p>
 {heads}
-        <div class="tm-opts" id="d-csrow">
-          <label class="tm-k" for="d-cs">кодировка</label>
-          <select id="d-cs">
-            <option value="utf-8">UTF-8</option>
-            <option value="windows-1251">Windows-1251</option>
-            <option value="koi8-r">KOI8-R</option>
-            <option value="ibm866">CP866 (DOS)</option>
-            <option value="iso-8859-5">ISO-8859-5</option>
-            <option value="windows-1252">Windows-1252 (Latin-1)</option>
-            <option value="utf-16le">UTF-16LE</option>
-          </select>
-        </div>
-
         <div class="tm-modes" role="group" aria-label="Инструмент">
 {modes}
         </div>
-        <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
-        <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>
-        <div class="tm-opts" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
-        <div class="tm-opts" id="d-hashrow" hidden><label class="tm-k" for="d-expect">ожидаемый хеш</label><input id="d-expect" type="text" maxlength="300" spellcheck="false" autocomplete="off" placeholder="с сайта, откуда скачан файл"></div>
-        <div class="tm-in" id="d-inrow">
-          <label class="sr-only" for="d-in">Текст или закодированная строка</label>
-          <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
+        <div class="cyt">
+          <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
+          <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
+          <form class="cyt-line" id="cyt-form" autocomplete="off">
+            <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
+            <label class="sr-only" for="d-in">Команда или текст</label>
+            <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" placeholder="введи текст или вставь закодированное"></textarea>
+            <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
+          </form>
+          <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
-        <div class="tm-in" id="d-in2row" hidden>
-          <label class="sr-only" for="d-in2">Второй текст для сравнения</label>
-          <textarea id="d-in2" rows="8" maxlength="100000" spellcheck="false" autocomplete="off" placeholder="второй текст (новый вариант)"></textarea>
-        </div>
-        <div class="tm-opts"><button class="btn small" type="button" id="d-clear">очистить</button><button class="btn small" type="button" id="d-check">проверить обратно</button><span class="result" id="d-info" aria-live="polite"></span></div>
-        <div class="dc-results" id="d-results"></div>
       </div>
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
-                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
+                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.",
                 body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js", "land.js", "countries.js", "globe.js"), canonical="cyphern", body_class="page-term")
 
 
@@ -314,7 +298,7 @@ def form_page(key, h1, lead, cmd, form_html, canonical, title, scripts=()):
 
 
 # ---------- правила и обработка данных ----------
-TERMS_DATE = "18 декабря 2026"
+TERMS_DATE = "19 декабря 2026"
 TERMS = [
     ("Общие положения", "general", [
         "Эти правила описывают, как пользоваться сайтом cyberzen.uz (далее «сайт»): регистрацию, аккаунт и обработку данных. Владелец сайта: Zenfino.",
@@ -341,6 +325,7 @@ TERMS = [
         "Пароль не хранится в открытом виде: сайт сохраняет только его необратимый хеш.",
         "Для безопасности ведётся журнал событий: входы, ошибки входа, смена пароля, правка профиля. В журнал записывается IP-адрес.",
         "Сайт использует только необходимый cookie сессии, чтобы вы оставались в аккаунте после входа, и cookie с выбранным языком. Рекламы и сторонних счётчиков на сайте нет. Шрифты загружаются с Google Fonts, поэтому при открытии страницы ваш браузер обращается к этому сервису.",
+        "Команда поиска по IP в разделе CYPHERN отправляет введённый адрес или домен на сервер сайта, а тот спрашивает о нём DNS-сервисы Cloudflare и Team Cymru. Остальные инструменты работают в браузере.",
         "Данные не продаются и не передаются для рекламы. Технически их обрабатывают сервисы, на которых работает сайт: хостинг Cloudflare и почтовый сервис Resend, через который уходят письма.",
         "Свои данные вы видите и можете править в разделе «Аккаунт». Чтобы удалить аккаунт или получить копию своих данных, напишите через форму на странице «Контакты».",
     ]),

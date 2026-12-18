@@ -2,7 +2,7 @@
 // Всё считается в браузере, на сервер ничего не уходит. Результаты выводятся через textContent.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const input = $("d-in"), box = $("d-results"), info = $("d-info");
+  const input = $("d-in"), box = $("d-results");
   if (!input || !box) return;
   const H = window.CZHash;
   const U8 = new TextEncoder();
@@ -647,7 +647,7 @@
       for (let n = 1; n < max; n++) rows.push(R(`Цезарь, сдвиг ${n}${best.n === n && best.sc >= 0.5 ? "  ← вероятно" : ""}`, caesar(text, n)));
       rows.push(R("Атбаш", mapLetters(text, (i, L) => L - 1 - i)));
       if (key && /[A-Za-zА-Яа-яЁё]/.test(key)) rows.push(R(`Вижинер, расшифровать ключом «${key}»`, vigenere(text, key, -1)), R(`Вижинер, зашифровать ключом «${key}»`, vigenere(text, key, 1)));
-      else rows.push(R("Вижинер", "Введи ключ в поле «ключ», и тут появятся шифрование и расшифровка."));
+      else rows.push(R("Вижинер", "Задай ключ командой key СЛОВО, и тут появятся шифрование и расшифровка."));
     }
     if (/[A-Za-z]/.test(text)) rows.push(R("ROT13", rot13(text)), R("ROT18", rot13(text).replace(/[0-9]/g, (d) => String((Number(d) + 5) % 10))));
     if (/[!-~]/.test(text)) rows.push(R("ROT47", text.replace(/[!-~]/g, (ch) => String.fromCharCode(33 + ((ch.charCodeAt(0) - 33 + 47) % 94)))));
@@ -672,7 +672,7 @@
           const k = await crypto.subtle.importKey("raw", kb, { name: "HMAC", hash: n }, false, ["sign"]);
           rows.push(R(`HMAC-${n}`, H.hex(new Uint8Array(await crypto.subtle.sign("HMAC", k, b)))));
         }
-      } else rows.push(R("HMAC", "Введи ключ в поле «ключ», и тут появятся HMAC-SHA-1, SHA-256 и SHA-512."));
+      } else rows.push(R("HMAC", "Задай ключ командой key СЛОВО, и тут появятся HMAC-SHA-1, SHA-256 и SHA-512."));
     }
     return rows;
   }
@@ -701,7 +701,7 @@
   }
 
   /* ---------- Интерфейс: один ввод, инструменты по категориям ---------- */
-  const csSel = $("d-cs"), keyIn = $("d-key");
+  const ST = { cs: "utf-8", key: "", expect: "", old: null };
   const copyBtn = (value) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn small"; b.textContent = "Копировать";
@@ -723,25 +723,26 @@
     conv: "Введи число, дату, UNIX-время или цвет.",
     cipher: "Вставь шифртекст. Цезарь перебирается весь, Вижинеру нужен ключ.",
     hash: "Введи текст, чтобы получить хеши. Вставь хеш, чтобы узнать, на что он похож.",
-    pwd: "Введи пароль, и сайт оценит его стойкость. Или нажми «сгенерировать». Всё считается у тебя в браузере.",
+    pwd: "Введи пароль, и сайт оценит его стойкость. Или набери gen 20. Всё считается у тебя в браузере.",
     phish: "Вставь ссылку, и сайт проверит её адрес на признаки фишинга. Саму страницу он не открывает.",
     jwt: "Вставь токен JWT (три части через точку), и сайт разберёт его на части.",
     diff: "Вставь два текста: старый сверху, новый снизу. Покажу, какие строки добавились и пропали.",
     json: "Вставь JSON, и сайт проверит его, разложит по отступам и сожмёт.",
-    photo: "Выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
+    photo: "Набери file и выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
     filehash: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256, SHA-1 и SHA-512. Файл никуда не отправляется.",
     filetype: "Выбери файл, и сайт посмотрит по первым байтам, что это на самом деле. Файл никуда не отправляется.",
     base64: "Введи текст, чтобы закодировать в Base64, или вставь Base64, чтобы раскодировать.",
     sha256: "Введи текст, и сайт посчитает SHA-256.",
     sha256file: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256. Файл никуда не отправляется.",
     subnet: "Введи адрес IPv4 с маской, например 192.168.1.10/24.",
+    ip: "Введи IPv4-адрес или домен и нажми Enter. Адрес уйдёт на сервер, чтобы найти настоящие данные о нём.",
     ports: "Введи номер порта или название службы.",
     mail: "Вставь заголовки письма. Gmail: открой письмо, ⋮, «Показать оригинал». Mail.ru: открой письмо, «Ещё», «Служебные заголовки».",
     headers: "Вставь HTTP-заголовки ответа сайта: из инструментов разработчика (F12, вкладка Network) или из curl -I. Сам сайт страница не запрашивает.",
   };
-  let seq = 0, timer = 0, last = [], mode = "enc";
+  let last = [], mode = "enc";
 
-  const ctxFor = () => { const cs = csSel.value; return { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) }; };
+  const ctxFor = () => { const cs = ST.cs; return { cs, shift: 3, bytes: (x) => safe(() => toBytes(x, cs)) }; };
   function line(nameText, value) {
     const el = document.createElement("div"); el.className = "dc-line";
     const name = document.createElement("span"); name.className = "dc-name"; name.textContent = nameText;
@@ -753,14 +754,13 @@
   const nameOf = (s, r) => (s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name);
 
   /* ---------- инструменты без кодировок: сравнение, JSON, подсети, порты ---------- */
-  const inp2 = $("d-in2");
   const T = window.CZText, N = window.CZNet, C = window.CZCheck;
   const MARK = { ok: "✓ ", warn: "! ", bad: "✗ ", info: "" };
   const checkLine = (r) => line(MARK[r.status] + r.name, r.text);
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const TOOLS = {
     diff(a) {
-      const b = inp2.value;
+      const b = ST.text2 || "";
       if (!a && !b) return { note: HINTS.diff };
       const r = T.diffLines(a, b);
       if (r.error) return { note: r.error };
@@ -816,7 +816,7 @@
   };
 
   /* ---------- инструменты для файлов ---------- */
-  const F = window.CZFiles, fileIn = $("d-file"), expectIn = $("d-expect");
+  const F = window.CZFiles, fileIn = $("d-file");
   const MB = 1024 * 1024;
   const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
   const hashes = new WeakMap(); // большой файл считаем один раз, пока вводят ожидаемый хеш
@@ -843,7 +843,7 @@
       save.type = "button";
       save.addEventListener("click", () => {
         const clean = F.stripPhoto(data);
-        if (clean.error) { info.textContent = clean.error; return; }
+        if (clean.error) { note(clean.error); return; }
         download(clean.bytes, `image/${clean.ext === "jpg" ? "jpeg" : clean.ext}`, `${file.name.replace(/\.[^.]*$/, "")}-clean.${clean.ext}`);
       });
       nodes.push(save);
@@ -854,8 +854,8 @@
       if (!(window.crypto && crypto.subtle)) return { note: "Этот браузер не умеет считать хеши на этой странице." };
       if (!hashes.has(file)) hashes.set(file, bytesOf(file).then(F.hashAll));
       const list = await hashes.get(file);
-      const m = F.matchHash(expectIn.value, list);
-      const note = !m ? "Вставь ожидаемый хеш, и сайт сравнит." : m.error ? m.error
+      const m = F.matchHash(ST.expect, list);
+      const note = !m ? "Чтобы сравнить, набери expect и ожидаемый хеш." : m.error ? m.error
         : m.match ? `✓ Совпал (${m.algo}).` : "✗ Не совпал: это не тот файл или он изменён.";
       return { nodes: list.map(([n, v]) => line(n, v)), note };
     },
@@ -871,32 +871,18 @@
     },
   };
 
-  async function update() {
-    const my = ++seq;
+  // Считает то, что набрано. Возвращает { nodes, note }: печатью занимается терминал.
+  async function compute(raw, file) {
     if (FILE_TOOLS[mode]) {
-      const file = fileIn.files[0];
-      box.replaceChildren();
-      last = [];
-      if (!file) { info.textContent = HINTS[mode]; return; }
-      info.textContent = "Считаю…";
-      let out;
-      try { out = await FILE_TOOLS[mode](file); } catch (_) { out = { note: "Не получилось прочитать файл." }; }
-      if (my !== seq) return;
-      box.replaceChildren(...(out.nodes || []));
-      info.textContent = out.note;
-      return;
+      if (!file) return { note: HINTS[mode] };
+      try { return await FILE_TOOLS[mode](file); } catch (_) { return { note: "Не получилось прочитать файл." }; }
     }
-    if (TOOLS[mode]) {
-      const { nodes = [], note = "" } = TOOLS[mode](inp.value);
-      box.replaceChildren(...nodes);
-      info.textContent = note;
-      last = [];
-      return;
-    }
-    const text = inp.value.slice(0, MAX);
-    if (!text) { box.replaceChildren(); last = []; info.textContent = HINTS[mode]; return; }
+    if (mode === "ip") return ipLookup(raw);
+    if (TOOLS[mode]) { last = []; return TOOLS[mode](raw); }
+    const text = raw.slice(0, MAX);
+    if (!text) return { note: HINTS[mode] };
     const ctx = ctxFor();
-    const key = keyIn.value;
+    const key = ST.key;
     let lines = [];
     if (mode === "enc" || mode === "dec") {
       const results = await Promise.all(SCHEMES.map(async (s) => {
@@ -925,9 +911,6 @@
       const rows = mode === "auto" ? await autoDecode(text, ctx) : mode === "conv" ? convRows(text) : mode === "cipher" ? cipherRows(text, key) : mode === "pwd" ? pwdRows(text) : mode === "phish" ? phishRows(text) : mode === "jwt" ? jwtRows(text) : await hashRows(text, ctx, key);
       lines = rows.map((r) => [r.label, r.value]);
     }
-    if (my !== seq) return;
-    box.replaceChildren();
-    lines.forEach(([n, v]) => box.appendChild(line(n, v)));
     const empty = {
       enc: "Для этого текста ничего не получилось.",
       dec: "Это не похоже ни на один формат. Попробуй другую кодировку символов.",
@@ -939,61 +922,216 @@
       base64: "Для этого текста ничего не получилось.",
       sha256: "Не получилось посчитать. Попробуй другую кодировку символов.",
     };
-    info.textContent = lines.length ? (mode === "auto" ? `Найдено цепочек: ${lines.length}` : `Строк: ${lines.length}`) : empty[mode];
+    const done = lines.length ? (mode === "auto" ? `Найдено цепочек: ${lines.length}` : `Строк: ${lines.length}`) : empty[mode];
+    return { nodes: lines.map(([n, v]) => line(n, v)), note: done };
+  }
+
+  /* ---------- поиск по IP: настоящие данные с сервера ---------- */
+  async function ipLookup(raw) {
+    const q = raw.trim();
+    if (!q) return { note: HINTS.ip };
+    let d;
+    try {
+      const res = await fetch(`/api/public/ip?q=${encodeURIComponent(q)}`, { credentials: "same-origin" });
+      d = await res.json();
+    } catch (_) { return { note: "Сервер не ответил. Проверь интернет и попробуй ещё раз." }; }
+    if (!d.ok) return { note: d.error };
+    const rows = [];
+    if (d.domain) rows.push(line("Домен", d.domain), line("IPv4-адреса домена", d.addresses.join(", ")));
+    rows.push(line("IP-адрес", d.ip));
+    if (d.special) {
+      const k = N.subnet(`${d.ip}/32`);
+      if (!k.error) rows.push(line("Тип адреса", k.kind));
+      return { nodes: rows, note: "Это частный или служебный адрес: в открытых базах о нём ничего нет." };
+    }
+    const NO = "нет записи", FAIL = "источник не ответил";
+    rows.push(line("Обратное имя (PTR)", d.ptr === null ? FAIL : d.ptr.join(", ") || NO));
+    if (d.net === null) rows.push(line("Сеть", FAIL));
+    else if (!d.net.asn) rows.push(line("Сеть", NO));
+    else rows.push(line("Сеть (организация)", d.net.name || NO), line("Номер AS", `AS${d.net.asn}`), line("Блок адресов", d.net.prefix || NO),
+      line("Страна регистрации", d.net.country || NO), line("Реестр", d.net.registry || NO), line("Выделен", d.net.allocated || NO));
+    return { nodes: rows, note: "Это сведения о владельце блока адресов, а не о месте, где находится человек. Источники: Cloudflare DNS и Team Cymru." };
+  }
+
+  /* ---------- терминал: набрал, Enter — ответ печатается ниже ---------- */
+  const modeBtns = [...document.querySelectorAll("[data-mode]")];
+  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', mail: "From: … Received: … (все заголовки письма)", headers: "strict-transport-security: max-age=31536000", subnet: "192.168.1.10/24", ports: "22 или ssh", ip: "8.8.8.8 или example.com" };
+  const heads = [...document.querySelectorAll("[data-sec]")];
+  const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
+  const form = $("cyt-form"), ps1 = $("cyt-ps1"), title = $("cyt-title");
+  const groupOf = (m) => btnOf(m).dataset.group;
+  const namesIn = (g) => modeBtns.filter((b) => b.dataset.group === g).map((b) => b.dataset.mode);
+  let queue = Promise.resolve(), history_ = [], at = 0, lastFile = null;
+
+  const scroll = () => { box.scrollTop = box.scrollHeight; };
+  const print = (text, cls, raw) => {
+    const p = el("p", `cyt-ln ${cls || ""}`, text);
+    if (raw) p.setAttribute("data-noi18n", "");
+    box.appendChild(p); scroll();
+    return p;
+  };
+  const note = (text) => print(text, "cyt-note");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // строки появляются по одной, как в настоящем терминале; длинный вывод не тормозим
+  async function reveal(nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+      box.appendChild(nodes[i]); scroll();
+      if (i < 25) await sleep(35);
+    }
+  }
+  async function exec(raw, file) {
+    if (mode === "enc" && raw) lastText = raw.slice(0, MAX);
+    const wait = file || mode === "ip" ? print("считаю…", "cyt-wait") : null;
+    let out;
+    try { out = await compute(raw, file); } catch (_) { out = { note: "Не получилось выполнить команду." }; }
+    wait?.remove();
+    await reveal(out.nodes || []);
+    if (out.note) note(out.note);
+  }
+
+  const HELP = {
+    "*": [["help", "этот список"], ["clear", "очистить экран"], ["exit", "назад к категориям"]],
+    enc: [["check", "проверить, раскодируется ли обратно"], ["charset windows-1251", "кодировка символов"]],
+    cipher: [["key СЛОВО", "ключ Вижинера"]],
+    hash: [["key СЛОВО", "ключ для HMAC"]],
+    pwd: [["gen 20", "сгенерировать пароль"]],
+    filehash: [["expect ХЕШ", "сравнить с ожидаемым хешем"]],
+  };
+  function help() {
+    const g = groupOf(mode);
+    const rows = namesIn(g).map((m) => [m, btnOf(m).textContent]);
+    if (g === "code") rows.push(...HELP.enc);
+    for (const m of namesIn(g)) if (m !== "enc" && HELP[m]) rows.push(...HELP[m]);
+    if (namesIn(g).some((m) => FILE_TOOLS[m])) rows.push(["file", "выбрать файл"]);
+    rows.push(...HELP["*"]);
+    for (const [cmd, what] of rows) {
+      const p = print("", "cyt-help");
+      const c = el("b", "", cmd); c.setAttribute("data-noi18n", "");
+      p.append(c, el("span", "", what));
+    }
+  }
+
+  const CHARSETS = ["utf-8", "windows-1251", "koi8-r", "ibm866", "iso-8859-5", "windows-1252", "utf-16le"];
+  async function run(value) {
+    const text = value.replace(/\s+$/, "");
+    const m = /^(\S+)(?:[ \t]+|\n|$)([\s\S]*)$/.exec(text);
+    const word = m ? m[1].toLowerCase() : "", rest = m ? m[2] : "";
+    const g = groupOf(mode);
+    const secret = mode === "pwd" || word === "pwd" || word === "key";
+    const shown = secret && text && !["help", "clear", "exit", "gen", "pwd"].includes(word) ? (word === "key" ? "key ••••" : "••••••••") : secret && word === "pwd" && rest ? "pwd ••••••••" : text;
+    print(`${ps1.textContent} ${shown.length > 400 ? shown.slice(0, 400) + "…" : shown}`, "cyt-cmd", true);
+    if (word === "help" && !rest) return help();
+    if (word === "clear" && !rest) { box.replaceChildren(); ST.old = null; return prompt(); }
+    if (word === "exit" && !rest) { history.pushState(null, "", location.pathname); return fromHash(); }
+    if (word === "file" && !rest && FILE_TOOLS[mode]) return fileIn.click();
+    if (word === "check" && !rest && g === "code") return checkBack();
+    if (word === "key" && (g === "cipher" || g === "hash")) { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
+    if (word === "charset" && g === "code") {
+      if (!CHARSETS.includes(rest.toLowerCase())) return note(CHARSETS.join(", "));
+      ST.cs = rest.toLowerCase(); return note(`charset: ${ST.cs}`);
+    }
+    if (word === "gen" && mode === "pwd") {
+      const len = Math.min(64, Math.max(8, Number.parseInt(rest, 10) || 16));
+      const made = A.generate(len, ["lower", "upper", "digits", "symbols"]);
+      await reveal([line("Пароль", made)]);
+      return exec(made);
+    }
+    if (word === "expect" && mode === "filehash") {
+      ST.expect = rest.trim();
+      return lastFile ? exec("", lastFile) : note("Хеш запомнен. Теперь набери file.");
+    }
+    // команда категории переключает инструмент; всё после неё — данные
+    let data = text;
+    if (namesIn(g).includes(word)) {
+      if (word !== mode) open(word);
+      data = rest;
+      if (!data) return note(HINTS[mode]);
+    }
+    if (!data) return FILE_TOOLS[mode] ? fileIn.click() : note(HINTS[mode]);
+    // в «Сети» вид запроса виден по самому тексту: маска — это подсеть, адрес или домен — поиск
+    if (g === "net" && !namesIn(g).includes(word)) {
+      const one_ = data.trim();
+      const want = one_.includes("/") || /\s(255\.|\d{1,2}$)/.test(one_) ? "subnet" : /^(\d{1,3}\.){3}\d{1,3}$|^[\w.-]+\.[a-z][a-z0-9-]+$/i.test(one_) ? "ip" : "ports";
+      if (want !== mode) open(want);
+    }
+    if (mode === "diff") {
+      if (ST.old === null) { ST.old = data; ps1.textContent = "new>"; return note("Старый текст принят. Теперь вставь новый и нажми Enter."); }
+      const old_ = ST.old; ST.old = null; ST.text2 = data; prompt();
+      return exec(old_);
+    }
+    if (FILE_TOOLS[mode]) return note(HINTS[mode]);
+    return exec(data);
   }
 
   // «Проверить обратно»: каждый результат кодирования раскодируем той же схемой и сравниваем с введённым текстом.
+  let lastText = "";
   async function checkBack() {
-    const text = inp.value.slice(0, MAX);
-    if (mode !== "enc") { info.textContent = "Проверка работает в режиме «Кодирование»."; return; }
-    if (!text || !last.length) return;
+    if (mode !== "enc") return note("Проверка работает в режиме «Кодирование».");
+    if (!lastText || !last.length) return note("Сначала что-нибудь закодируй.");
     const ctx = ctxFor();
     let ok = 0, total = 0;
-    const lines = [...box.querySelectorAll(".dc-line")].slice(0, last.length);
-    for (let i = 0; i < last.length; i++) {
-      const { s, r } = last[i];
+    const bad = [];
+    for (const { s, r } of last) {
       if (s.sym) continue;
       total++;
-      let good = r.value === text;
-      if (!good) try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === text); } catch (_) { good = false; }
-      if (good) ok++;
-      const name = lines[i].querySelector(".dc-name");
-      name.textContent = name.textContent.replace(/ [✓✗]$/, "") + (good ? " ✓" : " ✗");
+      let good = r.value === lastText;
+      if (!good) try { good = ((await s.run(r.value, ctx)) || []).some((x) => x.label.startsWith("←") && x.value === lastText); } catch (_) { good = false; }
+      if (good) ok++; else bad.push(nameOf(s, r));
     }
-    info.textContent = `Туда и обратно совпало: ${ok} из ${total}`;
+    note(`Туда и обратно совпало: ${ok} из ${total}`);
+    if (bad.length) print(`✗ ${bad.join(", ")}`, "cyt-note");
   }
 
-  const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
-  inp.addEventListener("input", schedule);
-  keyIn.addEventListener("input", schedule);
-  inp2.addEventListener("input", schedule);
-  csSel.addEventListener("change", update);
-  const modeBtns = [...document.querySelectorAll("[data-mode]")];
-  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', mail: "From: … Received: … (все заголовки письма)", headers: "strict-transport-security: max-age=31536000", subnet: "192.168.1.10/24", ports: "22 или ssh" };
-  const heads = [...document.querySelectorAll("[data-sec]")];
-  const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
+  const prompt = () => { ps1.textContent = "$"; };
+  const submit = () => {
+    const value = inp.value;
+    inp.value = ""; size();
+    if (value && groupOf(mode) !== "pwd" && !/^\s*key\s/i.test(value)) { history_.push(value); at = history_.length; }
+    queue = queue.then(() => run(value)).catch(() => note("Не получилось выполнить команду."));
+  };
+  const size = () => { inp.style.height = "auto"; inp.style.height = `${Math.min(inp.scrollHeight, 220)}px`; };
+  inp.addEventListener("input", size);
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !inp.value.includes("\n") && history_.length) {
+      e.preventDefault();
+      at = Math.max(0, Math.min(history_.length, at + (e.key === "ArrowUp" ? -1 : 1)));
+      inp.value = history_[at] || ""; size();
+    }
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+  fileIn.addEventListener("change", () => {
+    const file = fileIn.files[0];
+    if (!file) return;
+    lastFile = file;
+    const name = file.name;
+    fileIn.value = "";
+    queue = queue.then(() => { print(`$ ${mode} ${name}`, "cyt-cmd", true); return exec("", file); });
+  });
+
+  let shownGroup = "";
   const setMode = (m) => {
     mode = m;
-    const group = btnOf(m).dataset.group;
+    const group = groupOf(m);
     heads.forEach((h) => { h.hidden = h.dataset.sec !== group; });
     // в разделе с одним инструментом переключать нечего
-    document.querySelector(".tm-modes").hidden = modeBtns.filter((b) => b.dataset.group === group).length < 2;
+    document.querySelector(".tm-modes").hidden = namesIn(group).length < 2;
     modeBtns.forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === m));
       b.hidden = b.dataset.group !== group;
     });
-    $("d-check").hidden = m !== "enc";
-    $("d-keyrow").hidden = !["cipher", "hash", "sha256"].includes(m);
-    $("d-genrow").hidden = m !== "pwd";
-    $("d-in2row").hidden = m !== "diff";
-    $("d-csrow").hidden = !!(TOOLS[m] || FILE_TOOLS[m]); // этим инструментам выбор кодировки символов не нужен
     $("d-filerow").hidden = !FILE_TOOLS[m];
-    $("d-inrow").hidden = !!FILE_TOOLS[m];
-    $("d-hashrow").hidden = !["filehash", "sha256file"].includes(m);
     inp.placeholder = PLACE[m] || PLACE.base;
     inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
-    inp.rows = m === "subnet" || m === "ports" ? 2 : 8;
-    update();
+    inp.classList.toggle("cyt-secret", m === "pwd");
+    title.textContent = `cyberzen ~ ${group}`;
+    ST.old = null; prompt();
+    if (group !== shownGroup) { // новая категория — чистый экран
+      shownGroup = group;
+      box.replaceChildren(); last = []; lastFile = null; ST.expect = ""; ST.key = "";
+      note("Набери help, чтобы увидеть команды. Enter — выполнить, Shift+Enter — новая строка.");
+      note(HINTS[m]);
+    }
   };
   // У инструмента свой адрес (/cyphern#jwt): ссылкой можно поделиться, «Назад» работает.
   // В адрес попадает только название инструмента, введённый текст — никогда.
@@ -1005,26 +1143,18 @@
   const view = (tool) => { $("cy-head").hidden = tool; $("cy-cats").hidden = tool; $("cy-tool").hidden = !tool; };
   const fromHash = () => {
     const h = location.hash.slice(1);
-    if (!h) { view(false); setMode("enc"); }
-    else if (btnOf(h)) { view(true); setMode(h); window.scrollTo(0, 0); } // чужие якоря (например, #main) инструмент не меняют
+    if (!h) { view(false); shownGroup = ""; setMode("enc"); }
+    else if (btnOf(h)) { view(true); setMode(h); window.scrollTo(0, 0); inp.focus({ preventScroll: true }); } // чужие якоря (например, #main) инструмент не меняют
   };
-  modeBtns.forEach((b) => b.addEventListener("click", () => open(b.dataset.mode)));
+  modeBtns.forEach((b) => b.addEventListener("click", () => { open(b.dataset.mode); note(HINTS[mode]); inp.focus(); }));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
   window.addEventListener("popstate", fromHash);
-  $("d-clear").addEventListener("click", () => { inp.value = ""; inp2.value = ""; fileIn.value = ""; expectIn.value = ""; update(); if (!FILE_TOOLS[mode]) inp.focus(); });
-  fileIn.addEventListener("change", update);
-  expectIn.addEventListener("input", schedule);
-  $("d-check").addEventListener("click", checkBack);
-  $("d-gen").addEventListener("click", () => {
-    const len = Math.min(64, Math.max(8, Number.parseInt($("d-glen").value, 10) || 16));
-    inp.value = A.generate(len, ["lower", "upper", "digits", "symbols"]);
-    update();
-  });
   setMode("enc");
   // текст из строки «Запустить» на главной
   const handed = safe(() => sessionStorage.getItem("cz-text"));
-  if (handed) { safe(() => sessionStorage.removeItem("cz-text")); inp.value = handed; }
+  if (handed) safe(() => sessionStorage.removeItem("cz-text"));
   fromHash();
+  if (handed) { inp.value = handed; submit(); }
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };
