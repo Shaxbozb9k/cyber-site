@@ -43,10 +43,10 @@ const icon = (path) => `<svg viewBox="0 0 24 24" width="34" height="34" aria-hid
 // Карточки разделов на главной: [адрес, название, подпись, значок]
 const HOME_CARDS = [
   ["/blog", "Cybersecurity", "Защита и безопасность в цифровом мире.", '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v6"/>'],
-  ["/decode#subnet", "Networking", "Сети и сетевые технологии.", '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>'],
+  ["/cyphern#subnet", "Networking", "Сети и сетевые технологии.", '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>'],
   ["/blog#tips", "Советы", "Простые правила безопасности.", '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.7.7-1 1.5-1 2.5H9c0-1-.3-1.8-1-2.5A6 6 0 0 1 12 3z"/>'],
-  ["/decode#cipher", "Cryptography", "Шифры, хеши и алгоритмы.", '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'],
-  ["/decode", "Tools", "Полезные инструменты и утилиты.", '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 0 0 5-5.3l-2.7 2.7-3-3z"/>'],
+  ["/cyphern#cipher", "Cryptography", "Шифры, хеши и алгоритмы.", '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'],
+  ["/cyphern", "Tools", "Полезные инструменты и утилиты.", '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 0 0 5-5.3l-2.7 2.7-3-3z"/>'],
   ["/portfolio", "Portfolio", "Мои проекты и достижения.", '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/>'],
 ];
 
@@ -64,7 +64,7 @@ export async function homePage({ request, env }) {
           <h1 class="glitch">ПОРЯДОК <span class="hero-red">ВЫШЕ</span> ХАОСА</h1>
           <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
           <div class="btns">
-            <a class="btn primary" href="/decode">Открыть CYPHERN →</a>
+            <a class="btn primary" href="/cyphern">Открыть CYPHERN →</a>
             <a class="btn" href="/blog">Читать блог</a>
           </div>
         </div>
@@ -86,7 +86,7 @@ export async function homePage({ request, env }) {
 
     <section class="section">
       <div class="wrap">
-        <div class="sec-head"><h2 class="slash">Категории</h2><a href="/decode">Все разделы →</a></div>
+        <div class="sec-head"><h2 class="slash">Категории</h2><a href="/cyphern">Все разделы →</a></div>
         <div class="h-cards">
 ${cards}
         </div>
@@ -104,11 +104,11 @@ ${cards}
             <button class="btn primary" type="submit">Запустить →</button>
           </form>
           <ul class="quick-list">
-            <li><a href="/decode#enc">Кодирование</a></li>
-            <li><a href="/decode#cipher">Шифры</a></li>
-            <li><a href="/decode#hash">Хеши</a></li>
-            <li><a href="/decode#pwd">Проверка пароля</a></li>
-            <li><a href="/decode#jwt">JWT и многое другое</a></li>
+            <li><a href="/cyphern#enc">Кодирование</a></li>
+            <li><a href="/cyphern#cipher">Шифры</a></li>
+            <li><a href="/cyphern#hash">Хеши</a></li>
+            <li><a href="/cyphern#pwd">Проверка пароля</a></li>
+            <li><a href="/cyphern#jwt">JWT и многое другое</a></li>
           </ul>
         </div>
         <div>

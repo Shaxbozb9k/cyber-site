@@ -6,8 +6,11 @@ import { countVisit, isPageView, maybeSendDigest } from "./_lib/visits.js";
 
 const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|tests|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
 
-// Старые адреса ведут на новые: «Инструменты» стали «Лабораторией», «Советы» переехали в блог.
-const MOVED = { "/tools": "/decode", "/tools.html": "/decode", "/lab": "/decode", "/lab.html": "/decode", "/news": "/blog#tips" };
+// Старые адреса ведут на новые: инструменты теперь в /cyphern, «Советы» переехали в блог.
+const MOVED = {
+  "/decode": "/cyphern", "/decode/": "/cyphern", "/decode.html": "/cyphern",
+  "/tools": "/cyphern", "/tools.html": "/cyphern", "/lab": "/cyphern", "/lab.html": "/cyphern", "/news": "/blog#tips",
+};
 
 export async function onRequest({ request, next, env, waitUntil }) {
   const raw = new URL(request.url).pathname;

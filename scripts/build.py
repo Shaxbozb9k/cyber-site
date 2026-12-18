@@ -38,7 +38,7 @@ CSP = (
 NAV = [
     ("/", "home", "Главная"),
     ("/blog", "blog", "Блог"),
-    ("/decode", "decode", "CYPHERN"),
+    ("/cyphern", "decode", "CYPHERN"),
     ("/portfolio", "portfolio", "Портфолио"),
     ("/portfolio#contact", "contact", "Контакты"),
 ]
@@ -261,7 +261,7 @@ def build_decode():
 
     <div class="tm" id="cy-tool" hidden>
       <div class="wrap">
-        <p class="tm-back"><a href="/decode">← все категории</a></p>
+        <p class="tm-back"><a href="/cyphern">← все категории</a></p>
 {heads}
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
@@ -297,7 +297,7 @@ def build_decode():
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
                 desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
-                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js"), canonical="decode", body_class="page-term")
+                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js"), canonical="cyphern", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------
@@ -620,7 +620,7 @@ def build_404():
 
 def main():
     out = {
-        "decode.html": build_decode(),
+        "cyphern.html": build_decode(),
         "404.html": build_404(),
         "terms.html": build_terms(),
         "login.html": build_login(),

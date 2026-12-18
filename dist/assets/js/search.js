@@ -1,4 +1,4 @@
-// Поиск из шапки по инструментам и статьям. Отдельного API нет: список берётся с готовых страниц /decode и /blog.
+// Поиск из шапки по инструментам и статьям. Отдельного API нет: список берётся с готовых страниц /cyphern и /blog.
 (() => {
   const btn = document.getElementById("search-btn");
   if (!btn || !window.HTMLDialogElement) return;
@@ -12,8 +12,8 @@
     return new DOMParser().parseFromString(await res.text(), "text/html");
   };
   async function buildIndex() {
-    const [tools, blog] = await Promise.all([load("/decode"), load("/blog").catch(() => null)]);
-    const list = [...tools.querySelectorAll("[data-mode]")].map((b) => ({ kind: "инструмент", title: tr(b.textContent.trim()), href: `/decode#${b.dataset.mode}`, extra: "" }));
+    const [tools, blog] = await Promise.all([load("/cyphern"), load("/blog").catch(() => null)]);
+    const list = [...tools.querySelectorAll("[data-mode]")].map((b) => ({ kind: "инструмент", title: tr(b.textContent.trim()), href: `/cyphern#${b.dataset.mode}`, extra: "" }));
     for (const a of blog ? blog.querySelectorAll("#posts a.post") : []) {
       const href = a.getAttribute("href");
       if (!/^\/blog\/[a-z0-9-]+$/.test(href)) continue;
