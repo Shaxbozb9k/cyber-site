@@ -38,7 +38,8 @@
   };
   let names = null;
   try { names = new Intl.DisplayNames([window.CZLang || "ru"], { type: "region" }); } catch (_) { /* покажем код страны */ }
-  const country = (code) => (names && names.of(code)) || code;
+  const own = window.CZLang === "uz" ? window.CZCountriesUz : null;
+  const country = (code) => (own && own[code]) || (names && names.of(code)) || code;
 
   function show(data) {
     const max = Math.max(...data.items.map((x) => x.value));
