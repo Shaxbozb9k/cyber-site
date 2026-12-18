@@ -166,11 +166,25 @@ DC_SIGNS = [
 ]
 
 
+# категории CYPHERN и инструменты в них: (ключ, название, [(режим, название)])
+DC_TOOLS = [
+    ("code", "Кодирование", [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета")]),
+    ("crypto", "Крипто", [("cipher", "Шифры"), ("hash", "Хеши и HMAC"), ("jwt", "JWT")]),
+    ("check", "Проверки", [("pwd", "Пароль"), ("phish", "Фишинг")]),
+]
+
+
 def build_decode():
-    body = """    <div class="tm">
+    cats = "\n".join(
+        f'          <button class="cat" type="button" data-cat="{key}" aria-pressed="{"true" if i == 0 else "false"}">{name}</button>'
+        for i, (key, name, _) in enumerate(DC_TOOLS))
+    modes = "\n".join(
+        f'          <button class="mode" type="button" data-mode="{m}" data-group="{key}" aria-pressed="{"true" if m == "enc" else "false"}"{"" if i == 0 else " hidden"}>{label}</button>'
+        for i, (key, _, tools) in enumerate(DC_TOOLS) for m, label in tools)
+    body = f"""    <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери режим, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг и JWT. Всё считается в твоём браузере.</p>
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг и JWT. Всё считается в твоём браузере.</p>
         <div class="tm-opts">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -184,16 +198,11 @@ def build_decode():
           </select>
         </div>
 
-        <div class="tm-modes" role="group" aria-label="Режим">
-          <button class="mode" type="button" data-mode="enc" aria-pressed="true">Кодирование</button>
-          <button class="mode" type="button" data-mode="dec" aria-pressed="false">Декодирование</button>
-          <button class="mode" type="button" data-mode="auto" aria-pressed="false">Авто-декодер</button>
-          <button class="mode" type="button" data-mode="conv" aria-pressed="false">Числа, даты, цвета</button>
-          <button class="mode" type="button" data-mode="cipher" aria-pressed="false">Шифры</button>
-          <button class="mode" type="button" data-mode="hash" aria-pressed="false">Хеши и HMAC</button>
-          <button class="mode" type="button" data-mode="pwd" aria-pressed="false">Пароль</button>
-          <button class="mode" type="button" data-mode="phish" aria-pressed="false">Фишинг</button>
-          <button class="mode" type="button" data-mode="jwt" aria-pressed="false">JWT</button>
+        <div class="tm-cats" role="group" aria-label="Категория">
+{cats}
+        </div>
+        <div class="tm-modes" role="group" aria-label="Инструмент">
+{modes}
         </div>
         <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
         <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>

@@ -700,7 +700,7 @@
     }
   }
 
-  /* ---------- Интерфейс: один ввод, девять режимов ---------- */
+  /* ---------- Интерфейс: один ввод, инструменты по категориям ---------- */
   const csSel = $("d-cs"), keyIn = $("d-key");
   const copyBtn = (value) => {
     const b = document.createElement("button");
@@ -800,15 +800,41 @@
   keyIn.addEventListener("input", schedule);
   csSel.addEventListener("change", update);
   const modeBtns = [...document.querySelectorAll("[data-mode]")];
+  const catBtns = [...document.querySelectorAll("[data-cat]")];
+  const lastIn = {}; // последний открытый инструмент в каждой категории
+  const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
   const setMode = (m) => {
     mode = m;
-    modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    const group = btnOf(m).dataset.group;
+    lastIn[group] = m;
+    catBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === group)));
+    modeBtns.forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+      b.hidden = b.dataset.group !== group;
+    });
     $("d-check").hidden = m !== "enc";
     $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
     $("d-genrow").hidden = m !== "pwd";
     update();
   };
-  modeBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  // У инструмента свой адрес (/decode#jwt): ссылкой можно поделиться, «Назад» работает.
+  // В адрес попадает только название инструмента, введённый текст — никогда.
+  const open = (m) => {
+    if (m !== mode) history.pushState(null, "", "#" + m);
+    setMode(m);
+  };
+  const fromHash = () => {
+    const h = location.hash.slice(1);
+    if (!h) setMode("enc");
+    else if (btnOf(h)) setMode(h); // чужие якоря (например, #main) инструмент не меняют
+  };
+  modeBtns.forEach((b) => b.addEventListener("click", () => open(b.dataset.mode)));
+  catBtns.forEach((c) => c.addEventListener("click", () => {
+    const key = c.dataset.cat;
+    open(lastIn[key] || modeBtns.find((b) => b.dataset.group === key).dataset.mode);
+  }));
+  // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
+  window.addEventListener("popstate", fromHash);
   $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
   $("d-check").addEventListener("click", checkBack);
   $("d-gen").addEventListener("click", () => {
@@ -817,6 +843,7 @@
     update();
   });
   setMode("enc");
+  fromHash();
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };

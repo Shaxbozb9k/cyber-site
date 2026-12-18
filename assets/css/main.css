@@ -429,6 +429,11 @@ body.page-term { background: #000; color: var(--phos); }
 .tm .mode:hover { background: #0b2a0b; }
 .tm .mode[aria-pressed="true"] { background: var(--neon); color: #000; }
 .tm .mode:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tm .tm-cats { display: flex; flex-wrap: wrap; gap: 0 .25rem; margin: .5rem 0 0; border-bottom: 1px solid var(--phos-dim); }
+.tm .cat { padding: .35rem .75rem; font: 700 .85rem var(--mono); color: var(--phos-dim); background: transparent; border: 1px solid transparent; border-bottom: 0; cursor: pointer; }
+.tm .cat:hover { color: var(--neon); }
+.tm .cat[aria-pressed="true"] { color: #000; background: var(--neon); border-color: var(--neon); }
+.tm .cat:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tm [hidden] { display: none !important; }
 .tm #d-key { width: 18rem; max-width: 100%; }
 .tm #d-in { height: 11rem; }
