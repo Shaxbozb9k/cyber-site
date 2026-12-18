@@ -730,6 +730,8 @@
     json: "Вставь JSON, и сайт проверит его, разложит по отступам и сожмёт.",
     subnet: "Введи адрес IPv4 с маской, например 192.168.1.10/24.",
     ports: "Введи номер порта или название службы.",
+    mail: "Вставь заголовки письма. Gmail: открой письмо, ⋮, «Показать оригинал». Mail.ru: открой письмо, «Ещё», «Служебные заголовки».",
+    headers: "Вставь HTTP-заголовки ответа сайта: из инструментов разработчика (F12, вкладка Network) или из curl -I. Сам сайт страница не запрашивает.",
   };
   let seq = 0, timer = 0, last = [], mode = "enc";
 
@@ -746,7 +748,9 @@
 
   /* ---------- инструменты без кодировок: сравнение, JSON, подсети, порты ---------- */
   const inp2 = $("d-in2");
-  const T = window.CZText, N = window.CZNet;
+  const T = window.CZText, N = window.CZNet, C = window.CZCheck;
+  const MARK = { ok: "✓ ", warn: "! ", bad: "✗ ", info: "" };
+  const checkLine = (r) => line(MARK[r.status] + r.name, r.text);
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const TOOLS = {
     diff(a) {
@@ -776,6 +780,18 @@
       const r = T.formatJson(a);
       if (r.error) return { note: r.error, nodes: [line("Где ошибка", r.near)] };
       return { note: "JSON в порядке.", nodes: [line("С отступами", r.pretty), line("Сжато", r.compact)] };
+    },
+    mail(a) {
+      if (!a.trim()) return { note: HINTS.mail };
+      const r = C.analyzeMail(a);
+      if (r.error) return { note: r.error };
+      return { nodes: r.rows.map(checkLine), note: "Это записи из самого письма, их можно подделать. Верить стоит только тому, что добавил твой почтовый сервер." };
+    },
+    headers(a) {
+      if (!a.trim()) return { note: HINTS.headers };
+      const r = C.analyzeHttpHeaders(a);
+      if (r.error) return { note: r.error };
+      return { nodes: r.rows.map(checkLine), note: `Серьёзных проблем: ${r.bad}, замечаний: ${r.warn}. Это подсказка по заголовкам, а не проверка всего сайта.` };
     },
     subnet(a) {
       if (!a.trim()) return { note: HINTS.subnet };
@@ -861,7 +877,7 @@
   inp2.addEventListener("input", schedule);
   csSel.addEventListener("change", update);
   const modeBtns = [...document.querySelectorAll("[data-mode]")];
-  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', subnet: "192.168.1.10/24", ports: "22 или ssh" };
+  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', mail: "From: … Received: … (все заголовки письма)", headers: "strict-transport-security: max-age=31536000", subnet: "192.168.1.10/24", ports: "22 или ssh" };
   const catBtns = [...document.querySelectorAll("[data-cat]")];
   const lastIn = {}; // последний открытый инструмент в каждой категории
   const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
@@ -880,7 +896,7 @@
     $("d-in2row").hidden = m !== "diff";
     $("d-csrow").hidden = !!TOOLS[m]; // этим инструментам выбор кодировки символов не нужен
     inp.placeholder = PLACE[m] || PLACE.base;
-    inp.maxLength = m === "diff" || m === "json" ? 100000 : MAX;
+    inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     inp.rows = m === "subnet" || m === "ports" ? 2 : 8;
     update();
   };

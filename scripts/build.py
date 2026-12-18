@@ -170,7 +170,7 @@ DC_SIGNS = [
 DC_TOOLS = [
     ("code", "Кодирование", [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета"), ("diff", "Сравнение"), ("json", "JSON")]),
     ("crypto", "Крипто", [("cipher", "Шифры"), ("hash", "Хеши и HMAC"), ("jwt", "JWT")]),
-    ("check", "Проверки", [("pwd", "Пароль"), ("phish", "Фишинг")]),
+    ("check", "Проверки", [("pwd", "Пароль"), ("phish", "Фишинг"), ("mail", "Разбор письма"), ("headers", "Заголовки сайта")]),
     ("net", "Сеть", [("subnet", "Подсети"), ("ports", "Порты")]),
 ]
 
@@ -185,7 +185,7 @@ def build_decode():
     body = f"""    <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -220,8 +220,8 @@ def build_decode():
       </div>
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
-                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
-                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "decode.js"), canonical="decode", body_class="page-term")
+                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
+                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "decode.js"), canonical="decode", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------

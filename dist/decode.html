@@ -7,19 +7,20 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
-  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, JWT, сравнение, JSON, подсети и порты. Всё в браузере.">
+  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, JWT, сравнение, JSON, подсети и порты. Всё в браузере.">
   <link rel="canonical" href="https://cyberzen.uz/decode">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=76bf38f17d">
-  <script src="/assets/js/main.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/auth.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/hashlib.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/analyze.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/tools-text.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/tools-net.js?v=76bf38f17d" defer></script>
-  <script src="/assets/js/decode.js?v=76bf38f17d" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=446f0e77f3">
+  <script src="/assets/js/main.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/auth.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/hashlib.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/analyze.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/tools-text.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/tools-net.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/tools-check.js?v=446f0e77f3" defer></script>
+  <script src="/assets/js/decode.js?v=446f0e77f3" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -47,7 +48,7 @@
     <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -79,6 +80,8 @@
           <button class="mode" type="button" data-mode="jwt" data-group="crypto" aria-pressed="false" hidden>JWT</button>
           <button class="mode" type="button" data-mode="pwd" data-group="check" aria-pressed="false" hidden>Пароль</button>
           <button class="mode" type="button" data-mode="phish" data-group="check" aria-pressed="false" hidden>Фишинг</button>
+          <button class="mode" type="button" data-mode="mail" data-group="check" aria-pressed="false" hidden>Разбор письма</button>
+          <button class="mode" type="button" data-mode="headers" data-group="check" aria-pressed="false" hidden>Заголовки сайта</button>
           <button class="mode" type="button" data-mode="subnet" data-group="net" aria-pressed="false" hidden>Подсети</button>
           <button class="mode" type="button" data-mode="ports" data-group="net" aria-pressed="false" hidden>Порты</button>
         </div>
