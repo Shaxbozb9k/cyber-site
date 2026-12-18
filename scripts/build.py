@@ -168,9 +168,10 @@ DC_SIGNS = [
 
 # категории CYPHERN и инструменты в них: (ключ, название, [(режим, название)])
 DC_TOOLS = [
-    ("code", "Кодирование", [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета")]),
+    ("code", "Кодирование", [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета"), ("diff", "Сравнение"), ("json", "JSON")]),
     ("crypto", "Крипто", [("cipher", "Шифры"), ("hash", "Хеши и HMAC"), ("jwt", "JWT")]),
     ("check", "Проверки", [("pwd", "Пароль"), ("phish", "Фишинг")]),
+    ("net", "Сеть", [("subnet", "Подсети"), ("ports", "Порты")]),
 ]
 
 
@@ -184,8 +185,8 @@ def build_decode():
     body = f"""    <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг и JWT. Всё считается в твоём браузере.</p>
-        <div class="tm-opts">
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
             <option value="utf-8">UTF-8</option>
@@ -210,13 +211,17 @@ def build_decode():
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
         </div>
+        <div class="tm-in" id="d-in2row" hidden>
+          <label class="sr-only" for="d-in2">Второй текст для сравнения</label>
+          <textarea id="d-in2" rows="8" maxlength="100000" spellcheck="false" autocomplete="off" placeholder="второй текст (новый вариант)"></textarea>
+        </div>
         <div class="tm-opts"><button class="btn small" type="button" id="d-clear">очистить</button><button class="btn small" type="button" id="d-check">проверить обратно</button><span class="result" id="d-info" aria-live="polite"></span></div>
         <div class="dc-results" id="d-results"></div>
       </div>
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
-                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг и JWT. Всё в браузере.",
-                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "decode.js"), canonical="decode", body_class="page-term")
+                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
+                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "decode.js"), canonical="decode", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------

@@ -7,17 +7,19 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
-  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг и JWT. Всё в браузере.">
+  <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, JWT, сравнение, JSON, подсети и порты. Всё в браузере.">
   <link rel="canonical" href="https://cyberzen.uz/decode">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=bf08a3bbab">
-  <script src="/assets/js/main.js?v=bf08a3bbab" defer></script>
-  <script src="/assets/js/auth.js?v=bf08a3bbab" defer></script>
-  <script src="/assets/js/hashlib.js?v=bf08a3bbab" defer></script>
-  <script src="/assets/js/analyze.js?v=bf08a3bbab" defer></script>
-  <script src="/assets/js/decode.js?v=bf08a3bbab" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=fab237f99a">
+  <script src="/assets/js/main.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/auth.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/hashlib.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/analyze.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/tools-text.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/tools-net.js?v=fab237f99a" defer></script>
+  <script src="/assets/js/decode.js?v=fab237f99a" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -45,8 +47,8 @@
     <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг и JWT. Всё считается в твоём браузере.</p>
-        <div class="tm-opts">
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
             <option value="utf-8">UTF-8</option>
@@ -63,23 +65,32 @@
           <button class="cat" type="button" data-cat="code" aria-pressed="true">Кодирование</button>
           <button class="cat" type="button" data-cat="crypto" aria-pressed="false">Крипто</button>
           <button class="cat" type="button" data-cat="check" aria-pressed="false">Проверки</button>
+          <button class="cat" type="button" data-cat="net" aria-pressed="false">Сеть</button>
         </div>
         <div class="tm-modes" role="group" aria-label="Инструмент">
           <button class="mode" type="button" data-mode="enc" data-group="code" aria-pressed="true">Кодирование</button>
           <button class="mode" type="button" data-mode="dec" data-group="code" aria-pressed="false">Декодирование</button>
           <button class="mode" type="button" data-mode="auto" data-group="code" aria-pressed="false">Авто-декодер</button>
           <button class="mode" type="button" data-mode="conv" data-group="code" aria-pressed="false">Числа, даты, цвета</button>
+          <button class="mode" type="button" data-mode="diff" data-group="code" aria-pressed="false">Сравнение</button>
+          <button class="mode" type="button" data-mode="json" data-group="code" aria-pressed="false">JSON</button>
           <button class="mode" type="button" data-mode="cipher" data-group="crypto" aria-pressed="false" hidden>Шифры</button>
           <button class="mode" type="button" data-mode="hash" data-group="crypto" aria-pressed="false" hidden>Хеши и HMAC</button>
           <button class="mode" type="button" data-mode="jwt" data-group="crypto" aria-pressed="false" hidden>JWT</button>
           <button class="mode" type="button" data-mode="pwd" data-group="check" aria-pressed="false" hidden>Пароль</button>
           <button class="mode" type="button" data-mode="phish" data-group="check" aria-pressed="false" hidden>Фишинг</button>
+          <button class="mode" type="button" data-mode="subnet" data-group="net" aria-pressed="false" hidden>Подсети</button>
+          <button class="mode" type="button" data-mode="ports" data-group="net" aria-pressed="false" hidden>Порты</button>
         </div>
         <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
         <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>
         <div class="tm-in">
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
+        </div>
+        <div class="tm-in" id="d-in2row" hidden>
+          <label class="sr-only" for="d-in2">Второй текст для сравнения</label>
+          <textarea id="d-in2" rows="8" maxlength="100000" spellcheck="false" autocomplete="off" placeholder="второй текст (новый вариант)"></textarea>
         </div>
         <div class="tm-opts"><button class="btn small" type="button" id="d-clear">очистить</button><button class="btn small" type="button" id="d-check">проверить обратно</button><span class="result" id="d-info" aria-live="polite"></span></div>
         <div class="dc-results" id="d-results"></div>

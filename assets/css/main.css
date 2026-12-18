@@ -352,12 +352,13 @@ body.page-term { background: #000; color: var(--phos); }
 .tm .tm-h2::before { content: "##"; color: var(--phos-dim); }
 .tm .tm-in { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: .75rem; }
 .tm .ps1 { color: var(--neon); font-weight: 700; padding-top: .55rem; }
-.tm textarea, .tm input[type="number"], .tm select {
+.tm textarea, .tm input[type="number"], .tm input[type="text"], .tm select {
   background: #000; color: var(--neon); border: 1px solid var(--phos-dim); border-radius: 0;
   font: 500 .9rem var(--mono); padding: .45rem .6rem;
 }
 .tm textarea { width: 100%; }
 .tm input[type="number"] { width: 5rem; }
+.tm input[type="text"] { width: 20rem; max-width: 100%; }
 .tm select { width: auto; max-width: 100%; }
 .tm select option { background: #000; color: var(--neon); }
 .tm textarea:focus-visible, .tm input:focus-visible, .tm select:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
@@ -434,9 +435,16 @@ body.page-term { background: #000; color: var(--phos); }
 .tm .cat:hover { color: var(--neon); }
 .tm .cat[aria-pressed="true"] { color: #000; background: var(--neon); border-color: var(--neon); }
 .tm .cat:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tm .diff { font: 500 .82rem/1.5 var(--mono); border: 1px solid #14401b; padding: .3rem 0; max-height: 32rem; overflow: auto; }
+.tm .diff > div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 .6rem; }
+.tm .diff-add { background: #0b3d12; color: #CFFFD6; }
+.tm .diff-del { background: #4a0d0a; color: #FFD5D2; }
+.tm .diff-same { color: #A8E6B4; }
+.tm .diff-skip { color: var(--phos-dim); }
 .tm [hidden] { display: none !important; }
 .tm #d-key { width: 18rem; max-width: 100%; }
-.tm #d-in { height: 11rem; }
+.tm #d-in, .tm #d-in2 { height: 11rem; }
+.tm #d-in[rows="2"] { height: 3.4rem; }
 .tm .dc-line { display: grid; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) auto; gap: 0 .75rem; align-items: start; padding: .1rem 0; border-top: 1px solid #14401b; }
 .tm .dc-name { font: 600 .8rem/1.5 var(--mono); color: var(--phos-dim); }
 .tm .dc-line .dc-val { grid-column: auto; grid-row: auto; }

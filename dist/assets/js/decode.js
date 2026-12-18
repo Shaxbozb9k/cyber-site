@@ -726,6 +726,10 @@
     pwd: "Введи пароль, и сайт оценит его стойкость. Или нажми «сгенерировать». Всё считается у тебя в браузере.",
     phish: "Вставь ссылку, и сайт проверит её адрес на признаки фишинга. Саму страницу он не открывает.",
     jwt: "Вставь токен JWT (три части через точку), и сайт разберёт его на части.",
+    diff: "Вставь два текста: старый сверху, новый снизу. Покажу, какие строки добавились и пропали.",
+    json: "Вставь JSON, и сайт проверит его, разложит по отступам и сожмёт.",
+    subnet: "Введи адрес IPv4 с маской, например 192.168.1.10/24.",
+    ports: "Введи номер порта или название службы.",
   };
   let seq = 0, timer = 0, last = [], mode = "enc";
 
@@ -740,8 +744,64 @@
   }
   const nameOf = (s, r) => (s.id === "mojibake" ? `Кракозябры: ${r.label.replace("Это UTF-8, прочитанный как ", "")}` : s.name);
 
+  /* ---------- инструменты без кодировок: сравнение, JSON, подсети, порты ---------- */
+  const inp2 = $("d-in2");
+  const T = window.CZText, N = window.CZNet;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+  const TOOLS = {
+    diff(a) {
+      const b = inp2.value;
+      if (!a && !b) return { note: HINTS.diff };
+      const r = T.diffLines(a, b);
+      if (r.error) return { note: r.error };
+      if (!r.added && !r.removed) return { note: a === b ? "Тексты совпадают." : "Строки совпадают, отличаются только переводы строк." };
+      const keep = new Uint8Array(r.rows.length); // изменения и по три строки вокруг них
+      r.rows.forEach(([s], i) => { if (s !== " ") keep.fill(1, Math.max(0, i - 3), i + 4); });
+      const view = el("div", "diff", "");
+      let skipped = 0, shown = 0;
+      const flush = () => { if (skipped) view.appendChild(el("div", "diff-skip", `… без изменений: ${skipped}`)); skipped = 0; };
+      for (let i = 0; i < r.rows.length && shown < 2000; i++) {
+        const [s, line] = r.rows[i];
+        if (!keep[i]) { skipped++; continue; }
+        flush();
+        view.appendChild(el("div", s === "+" ? "diff-add" : s === "-" ? "diff-del" : "diff-same", `${s} ${line}`));
+        shown++;
+      }
+      flush();
+      if (shown === 2000) view.appendChild(el("div", "diff-skip", "… показаны первые 2000 строк"));
+      return { nodes: [view], note: `Добавлено строк: ${r.added}, убрано: ${r.removed}.` };
+    },
+    json(a) {
+      if (!a.trim()) return { note: HINTS.json };
+      const r = T.formatJson(a);
+      if (r.error) return { note: r.error, nodes: [line("Где ошибка", r.near)] };
+      return { note: "JSON в порядке.", nodes: [line("С отступами", r.pretty), line("Сжато", r.compact)] };
+    },
+    subnet(a) {
+      if (!a.trim()) return { note: HINTS.subnet };
+      const r = N.subnet(a);
+      if (r.error) return { note: r.error };
+      const rows = [["Адрес", `${r.ip}/${r.bits}`], ["Тип адреса", r.kind], ["Маска", r.mask], ["Обратная маска (wildcard)", r.wildcard],
+        ["Адрес сети", r.network], ["Широковещательный", r.broadcast || "нет (при /31 и /32)"], ["Первый узел", r.first], ["Последний узел", r.last],
+        ["Узлов", String(r.hosts)], ["Всего адресов", String(r.total)]];
+      return { note: "", nodes: rows.map(([n, v]) => line(n, v)) };
+    },
+    ports(a) {
+      const r = N.findPorts(a);
+      const nodes = r.list.map((p) => line(`${p.port} ${p.proto}`, `${p.name}: ${p.what}${p.risk ? `. ${p.risk[0].toUpperCase()}${p.risk.slice(1)}` : ""}`));
+      return { nodes, note: r.note || `Портов в списке: ${r.list.length}` };
+    },
+  };
+
   async function update() {
     const my = ++seq;
+    if (TOOLS[mode]) {
+      const { nodes = [], note = "" } = TOOLS[mode](inp.value);
+      box.replaceChildren(...nodes);
+      info.textContent = note;
+      last = [];
+      return;
+    }
     const text = inp.value.slice(0, MAX);
     if (!text) { box.replaceChildren(); last = []; info.textContent = HINTS[mode]; return; }
     const ctx = ctxFor();
@@ -798,8 +858,10 @@
   const schedule = () => { clearTimeout(timer); timer = setTimeout(update, 120); };
   inp.addEventListener("input", schedule);
   keyIn.addEventListener("input", schedule);
+  inp2.addEventListener("input", schedule);
   csSel.addEventListener("change", update);
   const modeBtns = [...document.querySelectorAll("[data-mode]")];
+  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', subnet: "192.168.1.10/24", ports: "22 или ssh" };
   const catBtns = [...document.querySelectorAll("[data-cat]")];
   const lastIn = {}; // последний открытый инструмент в каждой категории
   const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
@@ -815,6 +877,11 @@
     $("d-check").hidden = m !== "enc";
     $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
     $("d-genrow").hidden = m !== "pwd";
+    $("d-in2row").hidden = m !== "diff";
+    $("d-csrow").hidden = !!TOOLS[m]; // этим инструментам выбор кодировки символов не нужен
+    inp.placeholder = PLACE[m] || PLACE.base;
+    inp.maxLength = m === "diff" || m === "json" ? 100000 : MAX;
+    inp.rows = m === "subnet" || m === "ports" ? 2 : 8;
     update();
   };
   // У инструмента свой адрес (/decode#jwt): ссылкой можно поделиться, «Назад» работает.
@@ -835,7 +902,7 @@
   }));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
   window.addEventListener("popstate", fromHash);
-  $("d-clear").addEventListener("click", () => { inp.value = ""; update(); inp.focus(); });
+  $("d-clear").addEventListener("click", () => { inp.value = ""; inp2.value = ""; update(); inp.focus(); });
   $("d-check").addEventListener("click", checkBack);
   $("d-gen").addEventListener("click", () => {
     const len = Math.min(64, Math.max(8, Number.parseInt($("d-glen").value, 10) || 16));
