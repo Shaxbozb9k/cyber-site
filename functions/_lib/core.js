@@ -335,7 +335,12 @@ const MAIL = {
   },
 };
 
-const siteBase = (env, request) => (env.SITE_ORIGIN || new URL(request.url).origin).replace(/\/$/, "");
+// Письма ведут на основной адрес из настроек. Исключение: запрос с поддомена academy. того же сайта.
+export const siteBase = (env, request) => {
+  const here = new URL(request.url);
+  const main = (env.SITE_ORIGIN || here.origin).replace(/\/$/, "");
+  return here.host === `academy.${new URL(main).host}` ? here.origin : main;
+};
 
 export async function sendVerifyMail(env, request, to, token, lang) {
   const url = `${siteBase(env, request)}/verify.html?token=${encodeURIComponent(token)}`;

@@ -71,7 +71,7 @@
 
   // ---------- общий каркас ----------
   const TABS = [
-    ["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"], ["portfolio", "Портфолио"],
+    ["posts", "Статьи"], ["tips", "Советы"], ["pages", "Страницы"], ["lessons", "Академия"], ["portfolio", "Портфолио"],
     ["messages", "Сообщения"], ["users", "Пользователи"], ["log", "Журнал"], ["profile", "Профиль"],
   ];
   let current = "posts";
@@ -105,7 +105,7 @@
       drawTabs();
       clear(root);
       root.append(h("p", { class: "tool-note" }, "Загрузка…"));
-      const view = { posts: () => listView("posts"), tips: () => listView("tips"), pages: () => listView("pages"),
+      const view = { posts: () => listView("posts"), tips: () => listView("tips"), pages: () => listView("pages"), lessons: () => listView("lessons"),
         portfolio: portfolioView, messages: messagesView, users: usersView, log: logView, profile: profileView }[key];
       await view();
     } finally {
@@ -123,6 +123,18 @@
     list.map(([n, label, max, rows]) => ({ n: `${n}_${lang}`, label: `${label} — ${langName} (не обязательно)`, type: rows ? "textarea" : "text", rows, max })));
 
   const SPEC = {
+    lessons: {
+      noun: "урок", head: ["Урок", "Код", "Язык", "Статус"],
+      row: (i) => [i.title, i.slug, i.lang.toUpperCase(), i.published ? "опубликован" : "черновик"],
+      fields: [
+        { n: "slug", label: "Код урока (виден на карте /academy, например network)", type: "text", max: 60 },
+        { n: "lang", label: "Язык", type: "select", options: [["uz", "Oʻzbekcha"], ["ru", "Русский"], ["en", "English"]] },
+        { n: "title", label: "Заголовок", type: "text", max: 200 },
+        { n: "body", label: "Текст (HTML, те же теги, что в статьях)", type: "textarea", rows: 22, max: 100000 },
+      ],
+      blank: () => ({ slug: "", lang: "uz", title: "", body: "", published: 0 }),
+      url: (i) => `/academy/${i.slug}`,
+    },
     posts: {
       noun: "статью", head: ["Заголовок", "Тип", "Дата", "Статус"],
       row: (i) => [i.title, i.tag === "writeup" ? "разбор" : "статья", i.post_date, i.published ? "опубликована" : "черновик"],

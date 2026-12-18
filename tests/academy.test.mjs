@@ -1,0 +1,92 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { lessonPage, mapPage } from "../functions/_lib/academy.js";
+import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
+import { onRequest as middleware } from "../functions/_middleware.js";
+import { siteBase } from "../functions/_lib/core.js";
+import { onRequest as adminApi } from "../functions/api/admin/[[path]].js";
+
+const SECRET = "Секретный текст урока";
+const db = (session) => ({
+  prepare(sql) {
+    const q = { bind: () => q, run: async () => ({ meta: { changes: 1 } }),
+      all: async () => ({ results: sql.includes("FROM lessons") ? [{ slug: "network", lang: "uz" }] : [] }),
+      first: async () => {
+        if (sql.includes("FROM lessons")) return { title: "Tarmoq", body: `<p>${SECRET}</p><script>x()</script>` };
+        if (sql.includes("sessions")) return session;
+        return null;
+      } };
+    return q;
+  },
+});
+const req = (path, host = "academy.cyberzen.uz", cookie = "") => new Request(`https://${host}${path}`, { headers: { Cookie: cookie } });
+
+test("академия: коды уроков не повторяются, у каждого есть три языка", () => {
+  assert.equal(LESSON_IDS.size, LESSONS.length);
+  for (const x of LESSONS) for (const l of ["ru", "uz", "en"]) assert.ok(x.title[l], `${x.id} ${l}`);
+  assert.ok(LESSON_IDS.has("network") && LESSON_IDS.has("phishing"));
+});
+
+test("академия закрыта: гость не видит ни карты, ни урока", async () => {
+  const env = { DB: db(null) };
+  assert.doesNotMatch(await (await mapPage(env, req("/academy"))).text(), /ac-level/);
+  const r = await lessonPage(env, req("/academy/network"), "network");
+  assert.equal(r.status, 403);
+  assert.doesNotMatch(await r.text(), new RegExp(SECRET));
+});
+
+test("академия открыта: карта видна всем, урок только после входа", async () => {
+  const env = { DB: db(null), ACADEMY_OPEN: "1" };
+  assert.match(await (await mapPage(env, req("/academy"))).text(), /href="\/academy\/network"/);
+  const r = await lessonPage(env, req("/academy/network"), "network");
+  assert.equal(r.status, 401);
+  assert.doesNotMatch(await r.text(), new RegExp(SECRET));
+  assert.equal(r.headers.get("Cache-Control"), "private, no-store");
+});
+
+test("академия: локально урок открывается, скрипт из текста вырезан", async () => {
+  const r = await lessonPage({ DB: db(null) }, req("/academy/network", "localhost"), "network");
+  const html = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(html, new RegExp(SECRET));
+  assert.doesNotMatch(html, /x\(\)/);
+});
+
+test("поддомен: главная ведёт в академию, чужие разделы — на основной сайт", async () => {
+  const seen = [];
+  const run = (url) => middleware({ request: new Request(url), env: {}, waitUntil() {},
+    next: async (r) => { seen.push(r ? new URL(r.url).pathname : new URL(url).pathname); return new Response("ok", { headers: { "Content-Type": "text/plain" } }); } });
+  const home = await run("https://academy.cyberzen.uz/");
+  assert.match(await home.text(), /<h1>CyberZen Academy<\/h1>/);
+  await run("https://academy.cyberzen.uz/login");
+  await run("https://cyberzen.uz/");
+  assert.deepEqual(seen, ["/login", "/"]);
+  const away = await run("https://academy.cyberzen.uz/blog/x?a=1");
+  assert.equal(away.headers.get("Location"), "https://cyberzen.uz/blog/x?a=1");
+});
+
+test("письма: поддомен академии получает свой адрес, чужой хост — нет", () => {
+  const env = { SITE_ORIGIN: "https://cyberzen.uz" };
+  assert.equal(siteBase(env, req("/")), "https://academy.cyberzen.uz");
+  assert.equal(siteBase(env, req("/", "academy.evil.example")), "https://cyberzen.uz");
+});
+
+test("админка: урок сохраняется, неизвестный код и язык отклоняются, гостю нельзя", async () => {
+  const saved = [];
+  const row = { token_hash: "h", csrf: "c", mfa_ok: 1, created_at: Math.floor(Date.now() / 1000), id: 1, email: "boss@example.test", email_verified: 1, totp_enabled: 1 };
+  const env = { ADMIN_EMAIL: "boss@example.test", DB: { prepare(sql) {
+    let args = [];
+    const q = { bind: (...a) => { args = a; return q; }, all: async () => ({ results: [] }),
+      first: async () => (sql.includes("sessions") ? row : null),
+      run: async () => { if (sql.startsWith("INSERT INTO lessons")) saved.push(args); return { meta: { changes: 1, last_row_id: 7 } }; } };
+    return q;
+  } } };
+  const send = (body, cookie = "__Host-sid=t") => adminApi({ env, params: { path: ["lessons"] }, request: new Request("https://cyberzen.uz/api/admin/lessons", {
+    method: "POST", body: JSON.stringify(body), headers: { Cookie: cookie, Origin: "https://cyberzen.uz", "Content-Type": "application/json", "X-CSRF": "c" } }) });
+  const good = { slug: "network", lang: "uz", title: "Tarmoq", body: "<p>x</p>", published: 0 };
+  assert.equal((await send(good)).status, 201);
+  assert.deepEqual(saved[0].slice(0, 5), ["network", "uz", "Tarmoq", "<p>x</p>", 0]);
+  assert.equal((await (await send({ ...good, slug: "nope" })).json()).error, "bad_slug");
+  assert.equal((await (await send({ ...good, lang: "de" })).json()).error, "bad_lang");
+  assert.equal((await send(good, "")).status, 401);
+});

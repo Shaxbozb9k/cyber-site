@@ -133,7 +133,7 @@
         const m = r.data.user && r.data.user.mfa;
         if (m === "enroll" || m === "required") location.href = "/mfa";
         else if (onDone) await onDone();
-        else location.href = "/account";
+        else location.href = location.hostname.startsWith("academy.") ? "/" : "/account";
         return;
       }
       setStatus(errKey(r), "bad");
@@ -316,7 +316,8 @@
     if (!box) return;
     const r = await api("oauth/providers");
     if (!r.data) return;
-    box.querySelectorAll("[data-oauth]").forEach((a) => { a.hidden = r.data[a.dataset.oauth] !== true; });
+    // у GitHub один адрес возврата (основной сайт), поэтому на поддомене академии кнопки нет
+    box.querySelectorAll("[data-oauth]").forEach((a) => { a.hidden = r.data[a.dataset.oauth] !== true || (a.dataset.oauth === "github" && location.hostname.startsWith("academy.")); });
     box.hidden = !box.querySelector("[data-oauth]:not([hidden])");
   }
 

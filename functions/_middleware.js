@@ -2,6 +2,7 @@
 // Основная защита: Pages отдаёт только папку dist/. Это правило закрывает пути даже тогда, когда по ошибке
 // опубликована старая версия сайта или файл лежит в кэше: запрос получает 404 раньше, чем что-либо выдаётся.
 import { SECURITY_HEADERS } from "./_lib/render.js";
+import { mapPage } from "./_lib/academy.js";
 import { countVisit, isPageView, maybeSendDigest } from "./_lib/visits.js";
 
 const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|tests|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
@@ -12,11 +13,21 @@ const MOVED = {
   "/tools": "/cyphern", "/tools.html": "/cyphern", "/lab": "/cyphern", "/lab.html": "/cyphern", "/news": "/blog#tips",
 };
 
+// Академия живёт на поддомене academy.<сайт> того же проекта. Там открыты только академия, вход и аккаунт,
+// остальные адреса ведут на основной сайт.
+const ACADEMY_PATHS = /^\/((academy|assets|api)(\/|$)|(login|signup|welcome|forgot|reset|verify|account|mfa|terms)(\.html)?$|favicon\.ico$|robots\.txt$)/;
+
 // Временно отключённые страницы: 302, а не 301, чтобы браузеры не запомнили переезд навсегда.
 const HIDDEN = { "/portfolio": "/contact", "/portfolio/": "/contact", "/portfolio.html": "/contact" };
 
 export async function onRequest({ request, next, env, waitUntil }) {
-  const raw = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const raw = url.pathname;
+  const academy = url.hostname.startsWith("academy.");
+  if (academy && raw !== "/" && !ACADEMY_PATHS.test(raw)) {
+    const main = `${url.protocol}//${url.host.slice("academy.".length)}${raw}${url.search}`;
+    return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: main, "Cache-Control": "no-store" } });
+  }
   if (Object.prototype.hasOwnProperty.call(MOVED, raw)) {
     return new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: MOVED[raw], "Cache-Control": "public, max-age=3600" } });
   }
@@ -28,7 +39,9 @@ export async function onRequest({ request, next, env, waitUntil }) {
   if (BLOCKED.test(raw) || BLOCKED.test(decoded)) {
     return new Response("Not found", { status: 404, headers: { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
-  const response = await next();
+  // главная поддомена — карта курса (next() не умеет подменить маршрут «/», поэтому страница собирается здесь)
+  const home = academy && raw === "/" && (request.method === "GET" || request.method === "HEAD");
+  const response = await (home ? mapPage(env, request) : next());
   // Счётчик посетителей и суточная сводка идут в фоне: страница не ждёт ни базу, ни Telegram.
   try {
     if (isPageView(request, response)) {

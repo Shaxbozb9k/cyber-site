@@ -12,6 +12,7 @@ import { audit, checkPost, fail, isAdmin, json, now, readJson, requireAdmin } fr
 import { safeUrl } from "../../_lib/render.js";
 import { removeUserRows } from "../../_lib/tgactions.js";
 import { CONTROL, flag, int, str, vPortfolio, vPost, vTip } from "../../_lib/content.js";
+import { LESSON_IDS } from "../../_lib/academy-map.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
@@ -25,7 +26,19 @@ function vPage(b) {
   return { vals: { slug, title, body, in_menu: flag(b.in_menu), sort: int(b.sort), published: flag(b.published) } };
 }
 
+function vLesson(b) {
+  const slug = typeof b.slug === "string" ? b.slug.trim() : "";
+  if (!LESSON_IDS.has(slug)) return { error: "bad_slug" };
+  if (!["ru", "uz", "en"].includes(b.lang)) return { error: "bad_lang" };
+  const title = str(b.title, 1, 200); if (!title) return { error: "bad_title" };
+  const body = typeof b.body === "string" && b.body.trim().length >= 1 && b.body.length <= 100000 ? b.body.replace(CONTROL, "") : null;
+  if (!body) return { error: "bad_body" };
+  return { vals: { slug, lang: b.lang, title, body, published: flag(b.published) } };
+}
+
 const RES = {
+  lessons: { cols: ["slug", "lang", "title", "body", "published"], v: vLesson,
+    list: "id, slug, lang, title, published, updated_at", order: "slug, lang", tr: {} },
   posts: { cols: ["slug", "title", "tag", "summary", "body", "post_date", "published"], v: vPost,
     list: "id, slug, title, tag, post_date, published, updated_at", order: "post_date DESC, id DESC",
     tr: { title: 200, summary: 400, body: 100000 } },

@@ -765,3 +765,15 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-color: #8f1018 #0b0b0d; scrollbar-width: thin; }
 }
+
+/* ===== Академия ===== */
+.ac-grid { display: grid; gap: 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; }
+.ac-track h2 { font: 800 1.5rem var(--display); margin: 0 0 .25rem; }
+.ac-track > p { color: var(--muted); margin: 0 0 1rem; }
+.ac-level { border: 1px solid var(--line); margin-bottom: .6rem; }
+.ac-level summary { cursor: pointer; padding: .75rem 1rem; font: 600 .95rem var(--mono); }
+.ac-level summary span { color: var(--red-text); float: right; }
+.ac-level ol { margin: 0; padding: 0 1rem 1rem 2.5rem; }
+.ac-level li { margin-bottom: .55rem; }
+.ac-level li.soon > span { color: var(--muted); }
+.ac-level small { display: block; color: var(--muted); }
