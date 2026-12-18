@@ -12,10 +12,16 @@ const MOVED = {
   "/tools": "/cyphern", "/tools.html": "/cyphern", "/lab": "/cyphern", "/lab.html": "/cyphern", "/news": "/blog#tips",
 };
 
+// Временно отключённые страницы: 302, а не 301, чтобы браузеры не запомнили переезд навсегда.
+const HIDDEN = { "/portfolio": "/contact", "/portfolio/": "/contact", "/portfolio.html": "/contact" };
+
 export async function onRequest({ request, next, env, waitUntil }) {
   const raw = new URL(request.url).pathname;
   if (Object.prototype.hasOwnProperty.call(MOVED, raw)) {
     return new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: MOVED[raw], "Cache-Control": "public, max-age=3600" } });
+  }
+  if (Object.prototype.hasOwnProperty.call(HIDDEN, raw)) {
+    return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: HIDDEN[raw], "Cache-Control": "no-store" } });
   }
   let decoded = raw;
   try { decoded = decodeURIComponent(raw); } catch { /* оставляем как есть */ }

@@ -326,3 +326,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const y = document.getElementById("year");
   if (y) y.textContent = new Date().getFullYear();
 });
+
+// Отключаем правую кнопку мыши и клавиши инструментов разработчика. Это не защита:
+// инструменты всё равно открываются из меню браузера, а код сайта доступен и без них.
+(() => {
+  addEventListener("contextmenu", (e) => e.preventDefault(), true);
+  addEventListener("keydown", (e) => {
+    // e.code не зависит от раскладки: на русской клавиатуре Ctrl+U тоже ловится
+    const ctrl = e.ctrlKey || e.metaKey;
+    const tools = ctrl && (e.shiftKey || e.altKey) && ["KeyI", "KeyJ", "KeyC"].includes(e.code);
+    const source = ctrl && e.code === "KeyU";
+    if (e.key === "F12" || tools || source) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+})();

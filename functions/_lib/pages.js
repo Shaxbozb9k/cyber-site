@@ -47,7 +47,6 @@ const HOME_CARDS = [
   ["/blog#tips", "Советы", "Простые правила безопасности.", '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.7.7-1 1.5-1 2.5H9c0-1-.3-1.8-1-2.5A6 6 0 0 1 12 3z"/>'],
   ["/cyphern#cipher", "Cryptography", "Шифры, хеши и алгоритмы.", '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'],
   ["/cyphern", "Tools", "Полезные инструменты и утилиты.", '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 0 0 5-5.3l-2.7 2.7-3-3z"/>'],
-  ["/portfolio", "Portfolio", "Мои проекты и достижения.", '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/>'],
 ];
 
 export async function homePage({ request, env }) {
@@ -215,6 +214,47 @@ export async function loadPortfolio(env, lang = "ru") {
   }
 }
 
+const contactSection = `    <section class="section" id="contact">
+      <div class="wrap">
+        <h2 data-i18n="pf.contact">Связаться со мной</h2>
+        <form id="contact-form" class="form" novalidate>
+          <label for="c-name" data-i18n="cf.name">Имя</label>
+          <input id="c-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+
+          <label for="c-email" data-i18n="cf.email">Почта для ответа</label>
+          <input id="c-email" name="email" type="email" maxlength="120" autocomplete="email" required>
+
+          <label for="c-msg" data-i18n="cf.msg">Сообщение</label>
+          <textarea id="c-msg" name="message" rows="5" maxlength="2000" required></textarea>
+
+          <div class="hp" aria-hidden="true">
+            <label for="c-hp">Не заполняйте это поле</label>
+            <input id="c-hp" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <button class="btn primary" type="submit" data-i18n="cf.send">Отправить</button>
+          <p class="result" id="c-status" role="status"></p>
+        </form>
+        <p class="tool-note" data-i18n="cf.note">Сообщение сохраняется на сайте, владелец прочитает его в админ-панели.</p>
+      </div>
+    </section>`;
+
+export async function contactPage({ request, env }) {
+  const body = `    <section class="page-head">
+      <div class="wrap">
+        <h1>Контакты</h1>
+        <p>Как связаться с автором сайта.</p>
+      </div>
+    </section>
+
+${contactSection}`;
+  return htmlResponse(layout(request, env, {
+    title: "Контакты — CyberZen", desc: "Связаться с автором сайта CyberZen.",
+    body, active: "contact", canonical: "/contact", scripts: ["contact.js"],
+  }), 200, request);
+}
+
+// Страница портфолио временно отключена: /portfolio перенаправляется на /contact (functions/_middleware.js).
 export async function portfolioPage({ request, env }) {
   const pf = await loadPortfolio(env, langOf(request));
   const skills = pf.skills.map((s) => `<li>${esc(s)}</li>`).join("");
@@ -254,30 +294,7 @@ ${projects}
       </div>
     </section>
 
-    <section class="section" id="contact">
-      <div class="wrap">
-        <h2 data-i18n="pf.contact">Связаться со мной</h2>
-        <form id="contact-form" class="form" novalidate>
-          <label for="c-name" data-i18n="cf.name">Имя</label>
-          <input id="c-name" name="name" type="text" maxlength="80" autocomplete="name" required>
-
-          <label for="c-email" data-i18n="cf.email">Почта для ответа</label>
-          <input id="c-email" name="email" type="email" maxlength="120" autocomplete="email" required>
-
-          <label for="c-msg" data-i18n="cf.msg">Сообщение</label>
-          <textarea id="c-msg" name="message" rows="5" maxlength="2000" required></textarea>
-
-          <div class="hp" aria-hidden="true">
-            <label for="c-hp">Не заполняйте это поле</label>
-            <input id="c-hp" name="website" type="text" tabindex="-1" autocomplete="off">
-          </div>
-
-          <button class="btn primary" type="submit" data-i18n="cf.send">Отправить</button>
-          <p class="result" id="c-status" role="status"></p>
-        </form>
-        <p class="tool-note" data-i18n="cf.note">Сообщение сохраняется на сайте, владелец прочитает его в админ-панели.</p>
-      </div>
-    </section>`;
+${contactSection}`;
   return htmlResponse(layout(request, env, {
     title: "Портфолио — CyberZen", desc: "Zenfino: кибербезопасность и веб-разработка. Проекты и контакты.",
     body, active: "portfolio", canonical: "/portfolio", scripts: ["contact.js"],

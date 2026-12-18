@@ -121,7 +121,7 @@ a:hover { color: var(--ink); }
 .sec-head a { font: 500 .85rem var(--mono); text-decoration: none; }
 .pill { font: 500 .72rem var(--mono); border: 1px solid #44444d; padding: .2rem .6rem; }
 
-.h-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+.h-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
 .h-card { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem; color: var(--ink); text-decoration: none; background: var(--paper-2); border: 1px solid var(--line); transition: border-color .12s; }
 .h-card:hover { color: #fff; border-color: var(--red); }
 .h-card-t { font: 700 .92rem var(--mono); overflow-wrap: anywhere; }
@@ -147,10 +147,9 @@ a:hover { color: var(--ink); }
   60%  { text-shadow: -2px 0 var(--red), 2px 0 #00B7D4; transform: translate(-1px, 0); }
   100% { text-shadow: none; transform: translate(0); }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .hero h1.glitch { animation: glitch .55s steps(4) .3s 1; }
-  .logo.glitch:hover { animation: glitch .45s steps(4) 2; }
-}
+/* дрожь: главный заголовок каждой страницы дрожит постоянно, логотип при наведении; видна и при выключенных в системе эффектах */
+main h1 { animation: glitch .55s steps(4) .3s infinite; }
+.logo.glitch:hover { animation: glitch .45s steps(4) 2; }
 
 /* ===== Окно терминала ===== */
 .term {

@@ -34,7 +34,7 @@
   const SECTIONS = [
     ["blog", "/blog", "статьи и разборы задач"],
     ["cyphern", "/cyphern", "CYPHERN: кодирование, шифры, хеши"],
-    ["portfolio", "/portfolio", "обо мне и связь"],
+    ["contact", "/contact", "написать автору"],
   ];
   const pad = (s, n) => s + " ".repeat(Math.max(1, n - s.length));
 
@@ -81,7 +81,7 @@
   COMMANDS.tools = () => go("/cyphern");
   COMMANDS.lab = () => go("/cyphern");
   COMMANDS.decode = () => go("/cyphern");
-  COMMANDS.about = () => go("/portfolio");
+  COMMANDS.about = () => go("/contact");
 
   async function run(raw) {
     const text = raw.trim();
