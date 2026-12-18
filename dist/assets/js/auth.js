@@ -163,8 +163,9 @@
     dialog.append(close, body);
     close.addEventListener("click", () => dialog.close());
     let downOutside = false; // выделение текста мышью с выходом за край не должно закрывать окно
-    dialog.addEventListener("pointerdown", (e) => { downOutside = e.target === dialog; });
-    dialog.addEventListener("click", (e) => { if (downOutside && e.target === dialog) dialog.close(); });
+    const outside = (e) => { const r = dialog.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+    dialog.addEventListener("pointerdown", (e) => { downOutside = e.target === dialog && outside(e); });
+    dialog.addEventListener("click", (e) => { if (downOutside && e.target === dialog && outside(e)) dialog.close(); });
     const done = async () => { dialog.close(); body.replaceChildren(); delete loaded["/login"]; await loadMe(); };
 
     let seq = 0;

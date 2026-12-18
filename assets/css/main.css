@@ -590,8 +590,10 @@ body.page-term { color: var(--phos); }
 body:has(.auth-modal[open]) { overflow: hidden; }
 .auth-modal { width: min(440px, calc(100% - 1.5rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.5rem 1.5rem 1.25rem; background: #0c0c0e; color: #EDEDED; border: 1px solid #2c2c31; border-top: 3px solid var(--red); }
 .auth-modal::backdrop { background: rgba(0, 0, 0, .78); backdrop-filter: blur(3px); }
-.auth-modal .am-close { position: absolute; top: .5rem; right: .6rem; width: 2.25rem; height: 2.25rem; font: 400 1.6rem/1 var(--mono); color: #9a9a9a; background: none; border: 0; cursor: pointer; }
-.auth-modal .am-close:hover { color: #fff; }
+.auth-modal .am-close { position: absolute; z-index: 2; top: .6rem; right: .6rem; width: 2.75rem; height: 2.75rem; padding: 0; font-size: 0; color: #c4c4c8; background: #141417; border: 1px solid #38383f; cursor: pointer; }
+.auth-modal .am-close::before, .auth-modal .am-close::after { content: ""; position: absolute; left: 50%; top: 50%; width: 1.15rem; height: 2px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
+.auth-modal .am-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.auth-modal .am-close:hover { color: #fff; background: var(--red); border-color: var(--red); }
 .auth-modal .am-title { margin: 0 2.5rem .35rem 0; font: 800 1.45rem/1.2 var(--display); }
 .auth-modal .form { max-width: none; margin-top: 1.1rem; }
 .auth-modal .tool-note { color: #9d9da3; }

@@ -38,7 +38,11 @@
     dialog.append(close, make("h2", "am-title", "Поиск"), input, note, out);
     document.body.appendChild(dialog);
     close.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (e) => { if (e.target === dialog || e.target.closest("a")) dialog.close(); });
+    dialog.addEventListener("click", (e) => {
+      const r = dialog.getBoundingClientRect(); // клик по отступам внутри окна его не закрывает
+      const outside = e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+      if (outside || e.target.closest("a")) dialog.close();
+    });
 
     const show = () => {
       if (!index) return;
