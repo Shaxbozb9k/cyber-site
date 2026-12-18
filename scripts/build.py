@@ -83,6 +83,8 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 {robots}  <title>{title if shell else esc(title)}</title>
   <meta name="description" content="{desc if shell else esc(desc)}">
   <link rel="canonical" href="{canon}">
@@ -623,6 +625,7 @@ def main():
         shutil.rmtree(DIST / "assets")
     shutil.copytree(ROOT / "assets", DIST / "assets")
     shutil.copyfile(ROOT / "_headers", DIST / "_headers")
+    shutil.copyfile(ROOT / "assets" / "favicon.ico", DIST / "favicon.ico")
     # sitemap.xml отдаёт сервер (functions/sitemap.xml.js): он знает про статьи и страницы из базы
     (DIST / "robots.txt").write_text(
         "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /login\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset\n"
