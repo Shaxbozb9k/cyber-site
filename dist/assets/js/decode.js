@@ -682,7 +682,7 @@
   const tr = (k, v) => window.CZ.t(k, v);
   function pwdRows(text) {
     const a = A.assess(text);
-    return [R("Стойкость", tr("p.result", { level: tr("p.level" + a.level), bits: a.bits })), ...a.tips.map((k) => R("Совет", tr("p.tip." + k)))];
+    return [R("Стойкость", tr("p.result", { level: tr("p.level" + a.level), bits: a.bits }).replace(/^[^:]+:\s*/, "")), ...a.tips.map((k) => R("Совет", tr("p.tip." + k)))];
   }
   function phishRows(text) {
     const r = A.analyzeUrl(text.split("\n")[0]);
@@ -990,21 +990,17 @@
     if (out.note) note(out.note);
   }
 
-  const HELP = {
-    "*": [["help", "этот список"], ["clear", "очистить экран"], ["exit", "назад к категориям"]],
-    enc: [["check", "проверить, раскодируется ли обратно"], ["charset windows-1251", "кодировка символов"]],
-    cipher: [["key СЛОВО", "ключ Вижинера"]],
-    hash: [["key СЛОВО", "ключ для HMAC"]],
-    pwd: [["gen 20", "сгенерировать пароль"]],
-    filehash: [["expect ХЕШ", "сравнить с ожидаемым хешем"]],
+  // подсказки в help; сами инструменты берутся из кнопок категории
+  const EXTRA = {
+    shell: [["check", "проверить, раскодируется ли обратно"], ["charset windows-1251", "кодировка символов"], ["key СЛОВО", "ключ для cipher и hash"], ["gen 20", "сгенерировать пароль"]],
+    files: [["file", "выбрать файл"], ["expect ХЕШ", "сравнить с ожидаемым хешем"]],
   };
+  const ALIAS = { url: "phish" }; // команда url, инструмент внутри называется phish
+  const cmdOf = (m) => Object.keys(ALIAS).find((k) => ALIAS[k] === m) || m;
   function help() {
     const g = groupOf(mode);
-    const rows = namesIn(g).map((m) => [m, btnOf(m).textContent]);
-    if (g === "code") rows.push(...HELP.enc);
-    for (const m of namesIn(g)) if (m !== "enc" && HELP[m]) rows.push(...HELP[m]);
-    if (namesIn(g).some((m) => FILE_TOOLS[m])) rows.push(["file", "выбрать файл"]);
-    rows.push(...HELP["*"]);
+    const rows = [...namesIn(g).map((m) => [cmdOf(m), btnOf(m).textContent]), ...(EXTRA[g] || []), ["help", "этот список"], ["clear", "очистить экран"]];
+    if (g !== "shell") rows.push(["exit", "назад к общему терминалу"]);
     for (const [cmd, what] of rows) {
       const p = print("", "cyt-help");
       const c = el("b", "", cmd); c.setAttribute("data-noi18n", "");
@@ -1012,54 +1008,62 @@
     }
   }
 
+  // что это, если команду не написали: узнаём только то, что нельзя перепутать
+  const guess = (t) => {
+    if (t.includes("\n")) return null;
+    if (/^(\d{1,3}\.){3}\d{1,3}\s*(\/\s*\d{1,2}|\s255\.[\d.]+)$/.test(t)) return "subnet";
+    if (/^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(t)) return "jwt";
+    if (/^https?:\/\/\S+$/i.test(t) || /^[\w-]+(\.[\w-]+)*\.[a-z][a-z0-9-]+\/\S*$/i.test(t)) return "phish";
+    if (/^(\d{1,3}\.){3}\d{1,3}$|^[\w-]+(\.[\w-]+)*\.[a-z][a-z0-9-]+$/i.test(t)) return "ip";
+    return null;
+  };
+
   const CHARSETS = ["utf-8", "windows-1251", "koi8-r", "ibm866", "iso-8859-5", "windows-1252", "utf-16le"];
   async function run(value) {
     const text = value.replace(/\s+$/, "");
     const m = /^(\S+)(?:[ \t]+|\n|$)([\s\S]*)$/.exec(text);
     const word = m ? m[1].toLowerCase() : "", rest = m ? m[2] : "";
-    const g = groupOf(mode);
-    const secret = mode === "pwd" || word === "pwd" || word === "key";
-    const shown = secret && text && !["help", "clear", "exit", "gen", "pwd"].includes(word) ? (word === "key" ? "key ••••" : "••••••••") : secret && word === "pwd" && rest ? "pwd ••••••••" : text;
+    const g = groupOf(mode), shell = g === "shell";
+    const shown = word === "pwd" && rest ? "pwd ••••••••" : word === "key" && rest ? "key ••••" : text;
     print(`${ps1.textContent} ${shown.length > 400 ? shown.slice(0, 400) + "…" : shown}`, "cyt-cmd", true);
-    if (word === "help" && !rest) return help();
+    const waiting = ST.old !== null; // diff ждёт второй текст: тут всё — данные, кроме clear
     if (word === "clear" && !rest) { box.replaceChildren(); ST.old = null; return prompt(); }
-    if (word === "exit" && !rest) { history.pushState(null, "", location.pathname); return fromHash(); }
-    if (word === "file" && !rest && FILE_TOOLS[mode]) return fileIn.click();
-    if (word === "check" && !rest && g === "code") return checkBack();
-    if (word === "key" && (g === "cipher" || g === "hash")) { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
-    if (word === "charset" && g === "code") {
+    if (waiting) { const old_ = ST.old; ST.old = null; ST.text2 = text; prompt(); return exec(old_); }
+    if (word === "help" && !rest) return help();
+    if (word === "exit" && !rest && !shell) { history.pushState(null, "", location.pathname); return fromHash(); }
+    if (word === "file" && !rest && g === "files") return fileIn.click();
+    if (word === "check" && !rest && shell) return checkBack();
+    if (word === "key" && shell) { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
+    if (word === "charset" && shell) {
       if (!CHARSETS.includes(rest.toLowerCase())) return note(CHARSETS.join(", "));
       ST.cs = rest.toLowerCase(); return note(`charset: ${ST.cs}`);
     }
-    if (word === "gen" && mode === "pwd") {
+    if (word === "gen" && shell) {
+      mode = "pwd";
       const len = Math.min(64, Math.max(8, Number.parseInt(rest, 10) || 16));
       const made = A.generate(len, ["lower", "upper", "digits", "symbols"]);
       await reveal([line("Пароль", made)]);
       return exec(made);
     }
-    if (word === "expect" && mode === "filehash") {
+    if (word === "expect" && g === "files") {
       ST.expect = rest.trim();
       return lastFile ? exec("", lastFile) : note("Хеш запомнен. Теперь набери file.");
     }
-    // команда категории переключает инструмент; всё после неё — данные
+    // команда выбирает инструмент; всё после неё — данные
+    const named = ALIAS[word] || word;
     let data = text;
-    if (namesIn(g).includes(word)) {
-      if (word !== mode) open(word);
+    if (namesIn(g).includes(named) && (shell || g !== "diff")) {
+      if (shell) mode = named; else if (named !== mode) open(named);
       data = rest;
       if (!data) return note(HINTS[mode]);
+    } else if (shell) {
+      if (!text) return;
+      const found = guess(text.trim());
+      if (!found) return note("Команда не найдена. Набери help.");
+      mode = found; data = text.trim();
     }
     if (!data) return FILE_TOOLS[mode] ? fileIn.click() : note(HINTS[mode]);
-    // в «Сети» вид запроса виден по самому тексту: маска — это подсеть, адрес или домен — поиск
-    if (g === "net" && !namesIn(g).includes(word)) {
-      const one_ = data.trim();
-      const want = one_.includes("/") || /\s(255\.|\d{1,2}$)/.test(one_) ? "subnet" : /^(\d{1,3}\.){3}\d{1,3}$|^[\w.-]+\.[a-z][a-z0-9-]+$/i.test(one_) ? "ip" : "ports";
-      if (want !== mode) open(want);
-    }
-    if (mode === "diff") {
-      if (ST.old === null) { ST.old = data; ps1.textContent = "new>"; return note("Старый текст принят. Теперь вставь новый и нажми Enter."); }
-      const old_ = ST.old; ST.old = null; ST.text2 = data; prompt();
-      return exec(old_);
-    }
+    if (mode === "diff") { ST.old = data; ps1.textContent = "new>"; return note("Старый текст принят. Теперь вставь новый и нажми Enter."); }
     if (FILE_TOOLS[mode]) return note(HINTS[mode]);
     return exec(data);
   }
@@ -1086,12 +1090,13 @@
   const prompt = () => { ps1.textContent = "$"; };
   const submit = () => {
     const value = inp.value;
-    inp.value = ""; size();
-    if (value && groupOf(mode) !== "pwd" && !/^\s*key\s/i.test(value)) { history_.push(value); at = history_.length; }
+    inp.value = ""; inp.classList.remove("cyt-secret"); size();
+    if (value && !/^\s*(pwd|key)\s/i.test(value)) { history_.push(value); at = history_.length; }
     queue = queue.then(() => run(value)).catch(() => note("Не получилось выполнить команду."));
   };
   const size = () => { inp.style.height = "auto"; inp.style.height = `${Math.min(inp.scrollHeight, 220)}px`; };
-  inp.addEventListener("input", size);
+  // пароль и ключ в строке прячем точками
+  inp.addEventListener("input", () => { inp.classList.toggle("cyt-secret", /^\s*(pwd|key)\s/i.test(inp.value)); size(); });
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
     else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !inp.value.includes("\n") && history_.length) {
@@ -1111,40 +1116,51 @@
   });
 
   let shownGroup = "";
+  const logs = {}; // что напечатано в каждом окне, чтобы не пропадало при переходах
   const setMode = (m) => {
     mode = m;
-    const group = groupOf(m);
-    heads.forEach((h) => { h.hidden = h.dataset.sec !== group; });
-    // в разделе с одним инструментом переключать нечего
-    document.querySelector(".tm-modes").hidden = namesIn(group).length < 2;
+    const group = groupOf(m), shell = group === "shell";
+    heads.forEach((h) => { h.hidden = shell || h.dataset.sec !== group; });
+    // в общем терминале инструменты выбирают командой; в разделе с одним инструментом переключать нечего
+    document.querySelector(".tm-modes").hidden = shell || namesIn(group).length < 2;
+    document.querySelector(".tm-back").hidden = shell;
     modeBtns.forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === m));
       b.hidden = b.dataset.group !== group;
     });
     $("d-filerow").hidden = !FILE_TOOLS[m];
-    inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
-    inp.classList.toggle("cyt-secret", m === "pwd");
+    inp.maxLength = shell || ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     title.textContent = `cyberzen ~ ${group}`;
     ST.old = null; prompt();
-    if (group !== shownGroup) { // новая категория — чистый экран
+    if (group !== shownGroup) {
+      if (shownGroup) logs[shownGroup] = [...box.childNodes];
       shownGroup = group;
-      box.replaceChildren(); last = []; lastFile = null; ST.expect = ""; ST.key = "";
-      note("Набери help, чтобы увидеть команды. Enter — выполнить, Shift+Enter — новая строка.");
-      note(HINTS[m]);
+      last = []; lastFile = null; ST.expect = "";
+      box.replaceChildren(...(logs[group] || []));
+      if (!logs[group]) {
+        note("Набери help, чтобы увидеть команды. Enter — выполнить, Shift+Enter — новая строка.");
+        note(shell ? "IP, домен, ссылку и JWT можно вводить без команды." : HINTS[m]);
+      }
+      scroll();
     }
   };
-  // У инструмента свой адрес (/cyphern#jwt): ссылкой можно поделиться, «Назад» работает.
+  // У карточки свой адрес (/cyphern#json): ссылкой можно поделиться, «Назад» работает.
   // В адрес попадает только название инструмента, введённый текст — никогда.
   const open = (m) => {
     if (m !== mode) history.pushState(null, "", "#" + m);
     setMode(m);
   };
-  // Без якоря в адресе показаны карточки категорий, с якорем открыт инструмент.
-  const view = (tool) => { $("cy-head").hidden = tool; $("cy-cats").hidden = tool; $("cy-tool").hidden = !tool; };
+  // Без якоря и с якорем команды (#ip) виден общий терминал с карточками, с якорем карточки — только её окно.
+  const view = (card) => { $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").classList.toggle("cy-shell", !card); };
   const fromHash = () => {
     const h = location.hash.slice(1);
-    if (!h) { view(false); shownGroup = ""; setMode("enc"); }
-    else if (btnOf(h)) { view(true); setMode(h); window.scrollTo(0, 0); inp.focus({ preventScroll: true }); } // чужие якоря (например, #main) инструмент не меняют
+    const m = ALIAS[h] || h;
+    if (!h) { view(false); setMode("enc"); return; }
+    if (!btnOf(m)) return; // чужие якоря (например, #main) ничего не меняют
+    const card = groupOf(m) !== "shell";
+    view(card); setMode(m);
+    if (card) window.scrollTo(0, 0); else $("cy-tool").scrollIntoView();
+    inp.focus({ preventScroll: true });
   };
   modeBtns.forEach((b) => b.addEventListener("click", () => { open(b.dataset.mode); note(HINTS[mode]); inp.focus(); }));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
@@ -1154,7 +1170,7 @@
   const handed = safe(() => sessionStorage.getItem("cz-text"));
   if (handed) safe(() => sessionStorage.removeItem("cz-text"));
   fromHash();
-  if (handed) { inp.value = handed; submit(); }
+  if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };

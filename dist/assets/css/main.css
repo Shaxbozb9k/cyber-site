@@ -635,7 +635,7 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .cy-globe:active { cursor: grabbing; }
 .cy-head h1 { font: 400 clamp(2.8rem, 9vw, 6rem)/1 var(--display); margin: .75rem 0; }
 .cy-sub { margin: 0; max-width: 34ch; padding-left: 1.2rem; border-left: 2px solid var(--red); font: 400 .98rem/1.6 var(--mono); color: #cfcfd4; }
-.cy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.cy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .cy-card { position: relative; display: flex; align-items: center; gap: 1.25rem; min-width: 0; padding: 1.25rem; background: var(--paper-2); border: 1px solid var(--line); }
 .cy-card:hover, .cy-card:focus-within { border-color: var(--red); }
 .cy-card .cy-ico { flex: none; display: flex; padding: .9rem; border: 1px solid #4a1418; }
@@ -661,6 +661,8 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .tm .cyt-bar .dots i:first-child { background: var(--red); }
 .tm .cyt-screen { height: min(62vh, 36rem); overflow-y: auto; padding: .6rem .85rem; cursor: text; }
 .tm .cyt-log { margin: 0; padding: 0; }
+.tm.cy-shell { padding: 1.5rem 0 0; scroll-margin-top: 4.5rem; }
+.tm.cy-shell .cyt-screen { height: min(52vh, 28rem); }
 .tm .cyt-ln { margin: 0; font: 500 .82rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tm .cyt-cmd { color: #fff; margin-top: .5rem; }
 .tm .cyt-note, .tm .cyt-wait { color: var(--phos-dim); }

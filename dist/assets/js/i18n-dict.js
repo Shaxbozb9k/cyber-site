@@ -903,4 +903,12 @@ window.CZ_DICT = [
 ["У этого домена нет IPv4-записи.","This domain has no IPv4 record.","Bu domenda IPv4 yozuvi yöq."],
 ["DNS вернул непонятный ответ.","DNS returned an unreadable answer.","DNS tuşunarsiz javob qaytardi."],
 ["Команда поиска по IP в разделе CYPHERN отправляет введённый адрес или домен на сервер сайта, а тот спрашивает о нём DNS-сервисы Cloudflare и Team Cymru. Остальные инструменты работают в браузере.","The IP lookup command in CYPHERN sends the address or domain you type to the site's server, which asks the Cloudflare and Team Cymru DNS services about it. The other tools run in your browser.","CYPHERN bölimidagi IP böyiça qidiruv buyruği kiritilgan manzil yoki domenni sayt serveriga yuboradi, server esa u haqida Cloudflare va Team Cymru DNS xizmatlaridan söraydi. Qolgan vositalar brauzerda işlaydi."],
+["Терминал","Terminal","Terminal"],
+["Все команды в одном окне.","All commands in one window.","Barça buyruqlar bitta oynada."],
+["Что изменилось между двумя текстами.","What changed between two texts.","Ikki matn orasida nima özgargan."],
+["ключ для cipher и hash","key for cipher and hash","cipher va hash uçun kalit"],
+["назад к общему терминалу","back to the main terminal","umumiy terminalga qaytiş"],
+["← общий терминал","← main terminal","← umumiy terminal"],
+["Команда не найдена. Набери help.","Command not found. Type help.","Buyruq topilmadi. help deb yozing."],
+["IP, домен, ссылку и JWT можно вводить без команды.","An IP, a domain, a link or a JWT can be typed without a command.","IP, domen, havola va JWT’ni buyruqsiz kiritsa ham böladi."],
 ];

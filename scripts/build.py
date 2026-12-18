@@ -180,44 +180,24 @@ DC_SIGNS = [
 
 # разделы CYPHERN: (ключ, название, описание, значок, [(режим, название)])
 DC_SECTIONS = [
-    ("code", "Кодирование", "Base64, URL, HTML и другие кодеки, числа, даты.",
-     '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
-     [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета"), ("diff", "Сравнение")]),
-    ("cipher", "Шифры", "Цезарь, Вижинер, ROT13 и другие шифры.",
-     '<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
-     [("cipher", "Шифры")]),
-    ("hash", "Хеши", "MD5, SHA-1, SHA-256 и другие, HMAC.",
-     '<path d="M10 3L8 21M16 3l-2 18M4 9h17M3 15h17"/>',
-     [("hash", "Хеши и HMAC")]),
-    ("pwd", "Проверка пароля", "Проверка надёжности и генерация паролей.",
-     '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
-     [("pwd", "Пароль")]),
-    ("links", "Ссылки", "Проверка адреса ссылки на признаки фишинга.",
-     '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/>',
-     [("phish", "Фишинг")]),
-    ("jwt", "JWT", "Разбор заголовка и данных токена.",
-     '<path d="M9 3H8a2 2 0 0 0-2 2v4l-2 3 2 3v4a2 2 0 0 0 2 2h1M15 3h1a2 2 0 0 1 2 2v4l2 3-2 3v4a2 2 0 0 1-2 2h-1"/>',
-     [("jwt", "JWT")]),
-    ("base64", "Base64", "Кодирование и декодирование Base64.",
-     '<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/>',
-     [("base64", "Base64")]),
-    ("sha256", "SHA-256", "Вычисление хеша SHA-256 для текста или файла.",
-     '<path d="M5 11a7 7 0 0 1 14 0v3M8 20c1-2 1-4 1-9a3 3 0 0 1 6 0c0 4 0 7-1 10M12 11c0 5-.5 8-2 10M5 15v2M18 18l-.5 2"/>',
-     [("sha256", "SHA-256 текста"), ("sha256file", "SHA-256 файла")]),
-    ("json", "JSON", "Форматирование и проверка JSON.",
-     '<path d="M6 3h8l5 5v13H6zM14 3v5h5M11 12l-2 2.500 2 2.500M14 12l2 2.500-2 2.500"/>',
-     [("json", "JSON")]),
+    # первый раздел — общий терминал на странице CYPHERN, карточки у него нет; остальные открываются карточками
+    ("shell", "Терминал", "Все команды в одном окне.", "",
+     [("ip", "Поиск по IP"), ("subnet", "Подсети"), ("ports", "Порты"), ("enc", "Кодирование"), ("dec", "Декодирование"),
+      ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета"), ("base64", "Base64"), ("hash", "Хеши и HMAC"), ("sha256", "SHA-256"),
+      ("cipher", "Шифры"), ("phish", "Фишинг"), ("jwt", "JWT"), ("pwd", "Пароль")]),
+    ("files", "Файлы", "Метаданные фото, хеш и настоящий тип файла.",
+     '<path d="M3 6h6l2 2h10v11H3z"/>',
+     [("photo", "Метаданные фото"), ("filehash", "Хеш файла"), ("sha256file", "SHA-256 файла"), ("filetype", "Тип файла")]),
     ("mail", "Письма и сайты", "Разбор заголовков письма и HTTP-заголовков сайта.",
      '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 7l9 6 9-6"/>',
      [("mail", "Разбор письма"), ("headers", "Заголовки сайта")]),
-    ("files", "Файлы", "Метаданные фото, хеш и настоящий тип файла.",
-     '<path d="M3 6h6l2 2h10v11H3z"/>',
-     [("photo", "Метаданные фото"), ("filehash", "Хеш файла"), ("filetype", "Тип файла")]),
-    ("net", "Сеть", "Поиск по IP, подсети IPv4 и справочник портов.",
-     '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>',
-     [("ip", "Поиск по IP"), ("subnet", "Подсети"), ("ports", "Порты")]),
+    ("diff", "Сравнение", "Что изменилось между двумя текстами.",
+     '<path d="M8 4v10M3 9h10M13 18h8"/>',
+     [("diff", "Сравнение")]),
+    ("json", "JSON", "Форматирование и проверка JSON.",
+     '<path d="M6 3h8l5 5v13H6zM14 3v5h5M11 12l-2 2.500 2 2.500M14 12l2 2.500-2 2.500"/>',
+     [("json", "JSON")]),
 ]
-
 
 def icon(path):
     return f'<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{path}</svg>'
@@ -232,7 +212,7 @@ def build_decode():
               <p>{desc}</p>
             </div>
             <span class="cy-go" aria-hidden="true">→</span>
-          </article>""" for _, name, desc, svg, tools in DC_SECTIONS)
+          </article>""" for _, name, desc, svg, tools in DC_SECTIONS[1:])
     heads = "\n".join(
         f"""        <div class="tm-sec" data-sec="{key}"{"" if i == 0 else " hidden"}>
           <h2 class="tm-h1">{name}</h2>
@@ -251,18 +231,9 @@ def build_decode():
       </div>
     </section>
 
-    <section class="section" id="cy-cats">
+    <div class="tm cy-shell" id="cy-tool">
       <div class="wrap">
-        <h2 class="slash">Категории инструментов</h2>
-        <div class="cy-grid">
-{cards}
-        </div>
-      </div>
-    </section>
-
-    <div class="tm" id="cy-tool" hidden>
-      <div class="wrap">
-        <p class="tm-back"><a href="/cyphern">← все категории</a></p>
+        <p class="tm-back"><a href="/cyphern">← общий терминал</a></p>
 {heads}
         <div class="tm-modes" role="group" aria-label="Инструмент">
 {modes}
@@ -281,7 +252,16 @@ def build_decode():
           <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
       </div>
-    </div>"""
+    </div>
+
+    <section class="section" id="cy-cats">
+      <div class="wrap">
+        <h2 class="slash">Категории инструментов</h2>
+        <div class="cy-grid">
+{cards}
+        </div>
+      </div>
+    </section>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
                 desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.",
                 body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js", "land.js", "countries.js", "globe.js"), canonical="cyphern", body_class="page-term")
