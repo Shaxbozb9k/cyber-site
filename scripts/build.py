@@ -106,7 +106,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <header class="site-header">
     <div class="wrap">
       <a class="logo glitch" href="/">{SITE_NAME}<span class="caret" aria-hidden="true">_</span></a>
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Меню"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Меню"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg></button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
 {nav}
