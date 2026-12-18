@@ -955,15 +955,16 @@
 
   /* ---------- терминал: набрал, Enter — ответ печатается ниже ---------- */
   const modeBtns = [...document.querySelectorAll("[data-mode]")];
-  const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', mail: "From: … Received: … (все заголовки письма)", headers: "strict-transport-security: max-age=31536000", subnet: "192.168.1.10/24", ports: "22 или ssh", ip: "8.8.8.8 или example.com" };
   const heads = [...document.querySelectorAll("[data-sec]")];
   const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
-  const form = $("cyt-form"), ps1 = $("cyt-ps1"), title = $("cyt-title");
+  const screen = $("cyt-screen"), form = $("cyt-form"), ps1 = $("cyt-ps1"), title = $("cyt-title");
   const groupOf = (m) => btnOf(m).dataset.group;
   const namesIn = (g) => modeBtns.filter((b) => b.dataset.group === g).map((b) => b.dataset.mode);
   let queue = Promise.resolve(), history_ = [], at = 0, lastFile = null;
 
-  const scroll = () => { box.scrollTop = box.scrollHeight; };
+  const scroll = () => { screen.scrollTop = screen.scrollHeight; };
+  // щелчок по любому месту окна ставит курсор в строку, выделение мышью не сбивается
+  screen.addEventListener("click", (e) => { if (!e.target.closest("button, a") && !String(getSelection())) inp.focus({ preventScroll: true }); });
   const print = (text, cls, raw) => {
     const p = el("p", `cyt-ln ${cls || ""}`, text);
     if (raw) p.setAttribute("data-noi18n", "");
@@ -1121,7 +1122,6 @@
       b.hidden = b.dataset.group !== group;
     });
     $("d-filerow").hidden = !FILE_TOOLS[m];
-    inp.placeholder = PLACE[m] || PLACE.base;
     inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     inp.classList.toggle("cyt-secret", m === "pwd");
     title.textContent = `cyberzen ~ ${group}`;

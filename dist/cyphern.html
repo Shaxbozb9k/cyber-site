@@ -8,28 +8,28 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <script src="/assets/js/i18n-dict.js?v=16a987d8a8"></script>
-  <script src="/assets/js/i18n.js?v=16a987d8a8"></script>
+  <script src="/assets/js/i18n-dict.js?v=9999696712"></script>
+  <script src="/assets/js/i18n.js?v=9999696712"></script>
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
   <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.">
   <link rel="canonical" href="https://cyberzen.uz/cyphern">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16a987d8a8">
-  <script src="/assets/js/main.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/auth.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/search.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/hashlib.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/analyze.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/tools-text.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/tools-net.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/tools-check.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/tools-files.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/decode.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/land.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/countries.js?v=16a987d8a8" defer></script>
-  <script src="/assets/js/globe.js?v=16a987d8a8" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=9999696712">
+  <script src="/assets/js/main.js?v=9999696712" defer></script>
+  <script src="/assets/js/auth.js?v=9999696712" defer></script>
+  <script src="/assets/js/search.js?v=9999696712" defer></script>
+  <script src="/assets/js/hashlib.js?v=9999696712" defer></script>
+  <script src="/assets/js/analyze.js?v=9999696712" defer></script>
+  <script src="/assets/js/tools-text.js?v=9999696712" defer></script>
+  <script src="/assets/js/tools-net.js?v=9999696712" defer></script>
+  <script src="/assets/js/tools-check.js?v=9999696712" defer></script>
+  <script src="/assets/js/tools-files.js?v=9999696712" defer></script>
+  <script src="/assets/js/decode.js?v=9999696712" defer></script>
+  <script src="/assets/js/land.js?v=9999696712" defer></script>
+  <script src="/assets/js/countries.js?v=9999696712" defer></script>
+  <script src="/assets/js/globe.js?v=9999696712" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -248,13 +248,15 @@
         </div>
         <div class="cyt">
           <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
-          <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
-          <form class="cyt-line" id="cyt-form" autocomplete="off">
-            <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
-            <label class="sr-only" for="d-in">Команда или текст</label>
-            <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" placeholder="введи текст или вставь закодированное"></textarea>
-            <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
-          </form>
+          <div class="cyt-screen" id="cyt-screen">
+            <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
+            <form class="cyt-line" id="cyt-form" autocomplete="off">
+              <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
+              <label class="sr-only" for="d-in">Команда или текст</label>
+              <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go"></textarea>
+              <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
+            </form>
+          </div>
           <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
       </div>

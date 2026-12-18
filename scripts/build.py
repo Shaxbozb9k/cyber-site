@@ -269,13 +269,15 @@ def build_decode():
         </div>
         <div class="cyt">
           <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
-          <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
-          <form class="cyt-line" id="cyt-form" autocomplete="off">
-            <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
-            <label class="sr-only" for="d-in">Команда или текст</label>
-            <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" placeholder="введи текст или вставь закодированное"></textarea>
-            <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
-          </form>
+          <div class="cyt-screen" id="cyt-screen">
+            <div class="dc-results cyt-log" id="d-results" role="log" aria-live="polite"></div>
+            <form class="cyt-line" id="cyt-form" autocomplete="off">
+              <span class="ps1" id="cyt-ps1" aria-hidden="true" data-noi18n>$</span>
+              <label class="sr-only" for="d-in">Команда или текст</label>
+              <textarea id="d-in" rows="1" maxlength="20000" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go"></textarea>
+              <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
+            </form>
+          </div>
           <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
       </div>
