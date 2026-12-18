@@ -695,3 +695,13 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .lang button:hover { color: #fff; }
 .lang button[aria-pressed="true"] { color: #fff; background: var(--red); }
 
+
+/* ===== Полоса прокрутки в стиле сайта ===== */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #0b0b0d; }
+::-webkit-scrollbar-thumb { background: #8f1018; border: 2px solid #0b0b0d; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--red); }
+/* Firefox не понимает ::-webkit-scrollbar; в Chrome эти свойства отключили бы правила выше */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: #8f1018 #0b0b0d; scrollbar-width: thin; }
+}
