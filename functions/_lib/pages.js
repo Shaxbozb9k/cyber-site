@@ -14,6 +14,15 @@ const headBlock = (key, h1, lead) => `    <section class="page-head">
       </div>
     </section>`;
 
+// Подсказка поисковикам, как называется сайт и где его логотип. Это данные, а не код: CSP их не блокирует.
+const SITE_LD = `    <script type="application/ld+json">${JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": "https://cyberzen.uz/#org", name: "CyberZen", url: "https://cyberzen.uz/", logo: "https://cyberzen.uz/assets/favicon.svg" },
+    { "@type": "WebSite", "@id": "https://cyberzen.uz/#site", name: "CyberZen", url: "https://cyberzen.uz/", inLanguage: ["ru", "en", "uz"], publisher: { "@id": "https://cyberzen.uz/#org" } },
+  ],
+})}</script>`;
+
 const postCard = (lang) => (p) => `          <a class="post" href="/blog/${esc(p.slug)}" data-tag="${esc(p.tag)}">
             <span class="post-art" aria-hidden="true"></span>
             <span class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span></span>
@@ -56,7 +65,8 @@ export async function homePage({ request, env }) {
             <span class="h-card-t">${esc(t)}</span>
             <span class="h-card-d">${esc(d)}</span>
           </a>`).join("\n");
-  const body = `    <section class="hero">
+  const body = `${SITE_LD}
+    <section class="hero">
       <div class="hero-grid">
         <div class="hero-text">
           <p class="kicker">КИБЕРБЕЗОПАСНОСТЬ<br><span>УЧИСЬ / ИССЛЕДУЙ / ЗАЩИЩАЙ</span></p>
