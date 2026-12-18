@@ -225,13 +225,14 @@ def build_decode():
       <div class="wrap">
         <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
         <h1>CYPHERN</h1>
-        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер. Исключение: поиск по IP.</p>
         <canvas class="cy-globe" id="cy-globe" aria-hidden="true"></canvas>
         <ul class="cy-feed" id="cy-feed"></ul>
       </div>
     </section>
 
-    <div class="tm cy-shell" id="cy-tool">
+    <div class="cy-zone">
+    <div class="cy-lock" id="cy-lock"><div><p class="cy-lock-t">Ведутся работы</p><p>Инструменты скоро заработают.</p></div></div>
+    <div class="tm cy-shell" id="cy-tool" inert>
       <div class="wrap">
         <p class="tm-back"><a href="/cyphern">← общий терминал</a></p>
 {heads}
@@ -266,14 +267,15 @@ def build_decode():
       </div>
     </div>
 
-    <section class="section" id="cy-cats">
+    <section class="section" id="cy-cats" inert>
       <div class="wrap">
         <h2 class="slash">Категории инструментов</h2>
         <div class="cy-grid">
 {cards}
         </div>
       </div>
-    </section>"""
+    </section>
+    </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
                 desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.",
                 body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js", "land.js", "countries.js", "globe.js"), canonical="cyphern", body_class="page-term")

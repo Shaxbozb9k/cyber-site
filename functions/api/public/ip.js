@@ -1,7 +1,7 @@
 // GET /api/public/ip?q=8.8.8.8 — настоящие сведения об IPv4-адресе (или домене) для команды ip в CYPHERN.
 // Источники: DNS-over-HTTPS Cloudflare (A и PTR) и DNS-сервис Team Cymru (чей это блок адресов).
 // Ничего не выдумываем: нет записи — так и пишем, источник не ответил — тоже.
-import { json, fail, allow, clientIp } from "../../_lib/core.js";
+import { json, fail, allow, clientIp, getSession } from "../../_lib/core.js";
 
 const DOH = "https://cloudflare-dns.com/dns-query";
 
@@ -32,7 +32,15 @@ async function dns(name, type) {
 }
 const fields = (rows) => (rows && rows.length ? rows[0].split("|").map((x) => x.trim()) : null);
 
+// CYPHERN ещё не запущен: снаружи поиск доступен только админу, прошедшему второй шаг
+async function mayUse(env, request) {
+  if (["localhost", "127.0.0.1"].includes(new URL(request.url).hostname)) return true;
+  const s = await getSession(env, request);
+  return !!(s && s.user.admin && s.user.mfa === "ok");
+}
+
 export async function onRequestGet({ request, env }) {
+  if (!(await mayUse(env, request))) return fail("CYPHERN ещё не запущен", 403);
   const q = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
   if (!q || q.length > 253) return fail("Введи IPv4-адрес или домен.");
   let octets = parseV4(q), domain = null, all = null;

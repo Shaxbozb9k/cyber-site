@@ -18,7 +18,7 @@ function fakeDns(broken = false) {
     return new Response(JSON.stringify({ Status: 0, Answer: (ZONES[key] || []).map((data) => ({ type, data })) }));
   };
 }
-const ask = async (q) => (await onRequestGet({ request: new Request(`https://x.test/api/public/ip?q=${encodeURIComponent(q)}`), env: {} })).json();
+const ask = async (q) => (await onRequestGet({ request: new Request(`http://localhost/api/public/ip?q=${encodeURIComponent(q)}`), env: {} })).json();
 
 test("ip: настоящие поля из ответов DNS", async () => {
   fakeDns();
@@ -43,4 +43,10 @@ test("ip: мусор отклоняется, домен разрешается",
   assert.equal((await ask("example.test")).ip, "93.184.216.34");
   assert.equal(parseV4("1.2.3"), null);
   assert.equal(isSpecial([172, 32, 0, 1]), false);
+});
+test("ip: пока раздел не запущен, посторонний получает отказ и ничего не спрашивается", async () => {
+  fakeDns(); asked.length = 0;
+  const res = await onRequestGet({ request: new Request("https://x.test/api/public/ip?q=8.8.8.8"), env: {} });
+  assert.equal(res.status, 403);
+  assert.equal(asked.length, 0);
 });

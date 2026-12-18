@@ -653,6 +653,15 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .cy-card:hover, .cy-card:focus-within { transform: translateY(-6px); box-shadow: 0 10px 26px rgba(225, 29, 46, .28); }
 .cy-card:hover .cy-ico, .cy-card:focus-within .cy-ico { transform: scale(1.12) rotate(-6deg); border-color: var(--red); color: var(--red-text); background-color: rgba(225, 29, 46, .12); }
 .cy-card:hover .cy-go, .cy-card:focus-within .cy-go { transform: translateX(7px); }
+/* CYPHERN пока закрыт: табличка поверх терминала и карточек, под ней ничего не нажимается (inert) */
+.cy-zone { position: relative; }
+.cy-lock { position: absolute; inset: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-start; padding: 7rem 1rem 1rem; }
+.cy-lock[hidden] { display: none; }
+.cy-lock > div { position: sticky; top: 7rem; background: var(--red); color: #fff; text-align: center; padding: 1.5rem 2rem; box-shadow: 0 1rem 3rem #000c; }
+.cy-lock p { margin: .5rem 0 0; font: 500 1rem/1.5 var(--mono); }
+.cy-lock .cy-lock-t { margin: 0; font: 800 clamp(1.6rem, 5vw, 3rem)/1.15 var(--display); }
+#cy-tool[inert], #cy-cats[inert] { opacity: .25; filter: grayscale(1) blur(2px); }
+
 /* окно терминала CYPHERN */
 .tm .cyt { border: 1px solid var(--line); background: #000; margin-top: .5rem; }
 .tm .cyt-bar { display: flex; align-items: center; gap: .75rem; padding: .45rem .75rem; border-bottom: 1px solid var(--line); background: #101014; color: var(--phos-dim); font-size: .76rem; }
@@ -676,7 +685,7 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .tm .cyt-help b { color: var(--neon); }
 .tm .cyt-line { display: flex; gap: .6rem; align-items: flex-start; margin-top: .5rem; }
 .tm .cyt-line .ps1, .tm .cyt-line textarea { font: 500 .82rem/1.6 var(--mono); padding: 0; }
-.tm .cyt-line textarea { flex: 1; min-width: 0; height: 1.6em; max-height: 220px; resize: none; overflow-x: hidden; background: transparent; border: 0; box-shadow: none; color: #fff; caret-color: var(--neon); caret-shape: block; }
+.tm .cyt-line textarea { flex: 1; min-width: 0; height: 1.6em; max-height: 220px; resize: none; overflow-x: hidden; scrollbar-width: none; background: transparent; border: 0; box-shadow: none; color: #fff; caret-color: var(--neon); caret-shape: block; }
 .tm .cyt-line textarea:focus-visible { outline: 0; } /* где ты находишься, показывает курсор */
 .tm .cyt-line .btn { display: none; }
 @media (pointer: coarse) { .tm .cyt-line .btn { display: inline-block; } }

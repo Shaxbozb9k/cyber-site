@@ -919,4 +919,8 @@ window.CZ_DICT = [
 ["Раскодировать Base64","Decode Base64","Base64’ni oçiş"],
 ["Придумать пароль","Make a password","Parol yaratib beriş"],
 ["Все команды","All commands","Barça buyruqlar"],
+["CYPHERN ещё не запущен","CYPHERN is not launched yet","CYPHERN hali işga tuşmagan"],
+["Раздел в разработке, инструменты пока выключены. Скоро откроем.","This section is in development and the tools are switched off for now. Opening soon.","Bölim hali tayyorlanmoqda, vositalar hozirça öçirilgan. Tez orada oçamiz."],
+["Ведутся работы","Work in progress","Işlar olib borilmoqda"],
+["Инструменты скоро заработают.","The tools will be working soon.","Vositalar tez orada işga tuşadi."],
 ];

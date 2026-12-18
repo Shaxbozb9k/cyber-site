@@ -1088,7 +1088,9 @@
   }
 
   const prompt = () => { ps1.textContent = "$"; };
+  let locked = true; // раздел ещё не запущен: работает только локально и для админа
   const submit = () => {
+    if (locked) return;
     const value = inp.value;
     inp.value = ""; inp.classList.remove("cyt-secret"); size();
     if (value && !/^\s*(pwd|key)\s/i.test(value)) { history_.push(value); at = history_.length; }
@@ -1154,7 +1156,8 @@
     setMode(m);
   };
   // Без якоря и с якорем команды (#ip) виден общий терминал с карточками, с якорем карточки — только её окно.
-  const view = (card) => { $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").classList.toggle("cy-shell", !card); };
+  const view = (wanted_) => { const card = wanted_ && !locked; // пока закрыто, глобус и карточки всегда на месте
+    $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").classList.toggle("cy-shell", !card); };
   const fromHash = () => {
     const h = location.hash.slice(1);
     const m = ALIAS[h] || h;
@@ -1173,7 +1176,22 @@
   const handed = safe(() => sessionStorage.getItem("cz-text"));
   if (handed) safe(() => sessionStorage.removeItem("cz-text"));
   fromHash();
-  if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
+
+  async function mayUse() {
+    if (["localhost", "127.0.0.1"].includes(location.hostname)) return true;
+    try {
+      const { user } = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+      return !!(user && user.admin && user.mfa === "ok");
+    } catch (_) { return false; }
+  }
+  mayUse().then((yes) => {
+    if (!yes) return;
+    locked = false;
+    $("cy-lock").hidden = true;
+    $("cy-tool").inert = false; $("cy-cats").inert = false;
+    fromHash();
+    if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
+  });
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };

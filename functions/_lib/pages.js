@@ -106,7 +106,6 @@ ${cards}
       <div class="wrap home-cols">
         <div class="cy-panel">
           <h2 class="slash">CYPHERN <span class="pill">18 инструментов</span></h2>
-          <p class="cat-desc">Инструменты работают в браузере и ничего не отправляют на сервер. Исключение: поиск по IP.</p>
           <form id="quick-form" class="quick" autocomplete="off">
             <label class="sr-only" for="quick-in">Текст</label>
             <input id="quick-in" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Введите текст…">
