@@ -359,6 +359,8 @@ body.page-term { background: #000; color: var(--phos); }
 .tm textarea { width: 100%; }
 .tm input[type="number"] { width: 5rem; }
 .tm input[type="text"] { width: 20rem; max-width: 100%; }
+.tm input[type="file"] { max-width: 100%; color: var(--phos); font: 500 .85rem var(--mono); }
+.tm input[type="file"]::file-selector-button { margin-right: .75rem; padding: .35rem .75rem; font: inherit; color: var(--neon); background: transparent; border: 1px solid var(--neon); cursor: pointer; }
 .tm select { width: auto; max-width: 100%; }
 .tm select option { background: #000; color: var(--neon); }
 .tm textarea:focus-visible, .tm input:focus-visible, .tm select:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }

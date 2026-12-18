@@ -728,6 +728,9 @@
     jwt: "Вставь токен JWT (три части через точку), и сайт разберёт его на части.",
     diff: "Вставь два текста: старый сверху, новый снизу. Покажу, какие строки добавились и пропали.",
     json: "Вставь JSON, и сайт проверит его, разложит по отступам и сожмёт.",
+    photo: "Выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
+    filehash: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256, SHA-1 и SHA-512. Файл никуда не отправляется.",
+    filetype: "Выбери файл, и сайт посмотрит по первым байтам, что это на самом деле. Файл никуда не отправляется.",
     subnet: "Введи адрес IPv4 с маской, например 192.168.1.10/24.",
     ports: "Введи номер порта или название службы.",
     mail: "Вставь заголовки письма. Gmail: открой письмо, ⋮, «Показать оригинал». Mail.ru: открой письмо, «Ещё», «Служебные заголовки».",
@@ -809,8 +812,73 @@
     },
   };
 
+  /* ---------- инструменты для файлов ---------- */
+  const F = window.CZFiles, fileIn = $("d-file"), expectIn = $("d-expect");
+  const MB = 1024 * 1024;
+  const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
+  const hashes = new WeakMap(); // большой файл считаем один раз, пока вводят ожидаемый хеш
+  function download(data, type, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  const FILE_TOOLS = {
+    async photo(file) {
+      if (file.size > 50 * MB) return { note: "Фото больше 50 МБ, такие здесь не разбираются." };
+      const data = await bytesOf(file);
+      const r = F.readPhoto(data);
+      if (r.error) return { note: r.error };
+      const nodes = r.rows.map(([n, v]) => line(n, v));
+      if (!r.found.length) return { nodes, note: `${r.format}: метаданных не нашлось, чистить нечего.` };
+      // если очистка ничего не меняет, в файле остался только поворот снимка
+      const now = F.stripPhoto(data).bytes;
+      if (now && now.length === data.length && now.every((x, i) => x === data[i])) return { nodes, note: `${r.format}: уже чисто, остался только поворот снимка.` };
+      nodes.push(line("Что есть в файле кроме картинки", r.found.join(", ")));
+      const save = el("button", "btn small", "Скачать без метаданных");
+      save.type = "button";
+      save.addEventListener("click", () => {
+        const clean = F.stripPhoto(data);
+        if (clean.error) { info.textContent = clean.error; return; }
+        download(clean.bytes, `image/${clean.ext === "jpg" ? "jpeg" : clean.ext}`, `${file.name.replace(/\.[^.]*$/, "")}-clean.${clean.ext}`);
+      });
+      nodes.push(save);
+      return { nodes, note: `${r.format}. Копия без метаданных не пережимается. То, что видно на самом снимке (лица, адреса, номера), она не убирает.` };
+    },
+    async filehash(file) {
+      if (file.size > 200 * MB) return { note: "Файл больше 200 МБ, браузер такой не потянет. Посчитай командой Get-FileHash или sha256sum." };
+      if (!(window.crypto && crypto.subtle)) return { note: "Этот браузер не умеет считать хеши на этой странице." };
+      if (!hashes.has(file)) hashes.set(file, bytesOf(file).then(F.hashAll));
+      const list = await hashes.get(file);
+      const m = F.matchHash(expectIn.value, list);
+      const note = !m ? "Вставь ожидаемый хеш, и сайт сравнит." : m.error ? m.error
+        : m.match ? `✓ Совпал (${m.algo}).` : "✗ Не совпал: это не тот файл или он изменён.";
+      return { nodes: list.map(([n, v]) => line(n, v)), note };
+    },
+    async filetype(file) {
+      const r = F.detectType(await bytesOf(file.slice(0, 4096)), file.name);
+      const nodes = [line("По содержимому", r.type), line("Расширение", r.ext ? `.${r.ext}` : "нет"),
+        ...r.warnings.map(([level, text]) => line(`${MARK[level]}Внимание`, text))];
+      return { nodes, note: r.known ? "Смотрю только начало файла. Вирусы здесь не проверяются." : "Не опознан не значит безопасен. Вирусы здесь не проверяются." };
+    },
+  };
+
   async function update() {
     const my = ++seq;
+    if (FILE_TOOLS[mode]) {
+      const file = fileIn.files[0];
+      box.replaceChildren();
+      last = [];
+      if (!file) { info.textContent = HINTS[mode]; return; }
+      info.textContent = "Считаю…";
+      let out;
+      try { out = await FILE_TOOLS[mode](file); } catch (_) { out = { note: "Не получилось прочитать файл." }; }
+      if (my !== seq) return;
+      box.replaceChildren(...(out.nodes || []));
+      info.textContent = out.note;
+      return;
+    }
     if (TOOLS[mode]) {
       const { nodes = [], note = "" } = TOOLS[mode](inp.value);
       box.replaceChildren(...nodes);
@@ -894,7 +962,10 @@
     $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
     $("d-genrow").hidden = m !== "pwd";
     $("d-in2row").hidden = m !== "diff";
-    $("d-csrow").hidden = !!TOOLS[m]; // этим инструментам выбор кодировки символов не нужен
+    $("d-csrow").hidden = !!(TOOLS[m] || FILE_TOOLS[m]); // этим инструментам выбор кодировки символов не нужен
+    $("d-filerow").hidden = !FILE_TOOLS[m];
+    $("d-inrow").hidden = !!FILE_TOOLS[m];
+    $("d-hashrow").hidden = m !== "filehash";
     inp.placeholder = PLACE[m] || PLACE.base;
     inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     inp.rows = m === "subnet" || m === "ports" ? 2 : 8;
@@ -918,7 +989,9 @@
   }));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
   window.addEventListener("popstate", fromHash);
-  $("d-clear").addEventListener("click", () => { inp.value = ""; inp2.value = ""; update(); inp.focus(); });
+  $("d-clear").addEventListener("click", () => { inp.value = ""; inp2.value = ""; fileIn.value = ""; expectIn.value = ""; update(); if (!FILE_TOOLS[mode]) inp.focus(); });
+  fileIn.addEventListener("change", update);
+  expectIn.addEventListener("input", schedule);
   $("d-check").addEventListener("click", checkBack);
   $("d-gen").addEventListener("click", () => {
     const len = Math.min(64, Math.max(8, Number.parseInt($("d-glen").value, 10) || 16));

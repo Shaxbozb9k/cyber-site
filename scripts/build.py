@@ -171,6 +171,7 @@ DC_TOOLS = [
     ("code", "Кодирование", [("enc", "Кодирование"), ("dec", "Декодирование"), ("auto", "Авто-декодер"), ("conv", "Числа, даты, цвета"), ("diff", "Сравнение"), ("json", "JSON")]),
     ("crypto", "Крипто", [("cipher", "Шифры"), ("hash", "Хеши и HMAC"), ("jwt", "JWT")]),
     ("check", "Проверки", [("pwd", "Пароль"), ("phish", "Фишинг"), ("mail", "Разбор письма"), ("headers", "Заголовки сайта")]),
+    ("files", "Файлы", [("photo", "Метаданные фото"), ("filehash", "Хеш файла"), ("filetype", "Тип файла")]),
     ("net", "Сеть", [("subnet", "Подсети"), ("ports", "Порты")]),
 ]
 
@@ -185,7 +186,7 @@ def build_decode():
     body = f"""    <div class="tm">
       <div class="wrap">
         <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, метаданные фото, хеш и тип файла, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -207,7 +208,9 @@ def build_decode():
         </div>
         <div class="tm-opts" id="d-keyrow" hidden><label class="tm-k" for="d-key">ключ</label><input id="d-key" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="для Вижинера и HMAC"></div>
         <div class="tm-opts" id="d-genrow" hidden><label class="tm-k" for="d-glen">длина</label><input id="d-glen" type="number" min="8" max="64" value="16"><button class="btn small" type="button" id="d-gen">сгенерировать пароль</button></div>
-        <div class="tm-in">
+        <div class="tm-opts" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
+        <div class="tm-opts" id="d-hashrow" hidden><label class="tm-k" for="d-expect">ожидаемый хеш</label><input id="d-expect" type="text" maxlength="300" spellcheck="false" autocomplete="off" placeholder="с сайта, откуда скачан файл"></div>
+        <div class="tm-in" id="d-inrow">
           <label class="sr-only" for="d-in">Текст или закодированная строка</label>
           <textarea id="d-in" rows="8" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="введи текст или вставь закодированную строку"></textarea>
         </div>
@@ -220,8 +223,8 @@ def build_decode():
       </div>
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
-                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
-                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "decode.js"), canonical="decode", body_class="page-term")
+                desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
+                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js"), canonical="decode", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------
