@@ -347,3 +347,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "F12" || tools || source) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 })();
+
+// Академия: своё название в шапке и свой значок вкладки (на поддомене academy. и на страницах /academy).
+(() => {
+  if (!location.hostname.startsWith("academy.") && !location.pathname.startsWith("/academy")) return;
+  const caret = document.querySelector(".logo .caret");
+  if (caret) {
+    const word = document.createElement("span");
+    word.className = "ac-word";
+    word.textContent = " Academy";
+    caret.before(word);
+  }
+  for (const old of document.querySelectorAll('link[rel="icon"]')) old.remove();
+  const icon = document.createElement("link");
+  icon.rel = "icon";
+  icon.type = "image/svg+xml";
+  icon.href = "/assets/academy.svg";
+  document.head.append(icon);
+})();

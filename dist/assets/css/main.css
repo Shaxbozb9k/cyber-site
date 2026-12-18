@@ -777,3 +777,5 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-level li { margin-bottom: .55rem; }
 .ac-level li.soon > span { color: var(--muted); }
 .ac-level small { display: block; color: var(--muted); }
+.logo .ac-word { color: var(--red-text); white-space: pre; }
+@media (max-width: 420px) { .logo .ac-word { font-size: .8em; } }
