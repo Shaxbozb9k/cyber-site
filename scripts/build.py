@@ -36,10 +36,14 @@ CSP = (
 )
 
 NAV = [
-    ("/blog", "blog", "блог"),
+    ("/", "home", "Home"),
+    ("/blog", "blog", "Blog"),
     ("/decode", "decode", "CYPHERN"),
-    ("/portfolio", "portfolio", "портфолио"),
+    ("/portfolio", "portfolio", "Portfolio"),
+    ("/portfolio#contact", "contact", "Contact"),
 ]
+
+SEARCH_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>'
 
 
 def esc(s):
@@ -56,15 +60,16 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     items = []
     for href, key, label in NAV:
         cur = f"{{{{CUR_{key}}}}}" if shell else (' aria-current="page"' if key == active else "")
-        items.append(f'          <li><a href="{href}"{cur} data-i18n="nav.{key}">{label}</a></li>')
+        items.append(f'          <li><a href="{href}"{cur}>{label}</a></li>')
     nav = "\n".join(items)
     # блок входа в меню: до проверки сессии видны «Войти» и «Регистрация», после — «Аккаунт» и «Выйти»
-    nav += """
+    nav += f"""
+          <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск">{SEARCH_ICON}</button></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
           <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>"""
-    names = ("main.js", "auth.js", *scripts)
+    names = ("main.js", "auth.js", "search.js", *scripts)
     script_tags = "\n".join(f'  <script src="/assets/js/{s}?v={ASSET_V}" defer></script>' for s in names)
     if shell:
         script_tags += "\n{{SCRIPTS}}"
@@ -83,7 +88,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <link rel="canonical" href="{canon}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/main.css?v={ASSET_V}">
 {script_tags}
 </head>
@@ -109,9 +114,9 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© <span id="year">2026</span> Zenfino</p>
+      <p>© <span id="year">2026</span> CyberZen.</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
-      <p class="foot-nav"><a href="/blog#tips">советы</a> <a href="/portfolio#contact">контакты</a> <a href="/terms">правила</a></p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/portfolio#contact">Контакты</a> <a href="/terms">Правила</a></p>
     </div>
   </footer>
 </body>
@@ -176,16 +181,64 @@ DC_TOOLS = [
 ]
 
 
+def icon(path):
+    return f'<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{path}</svg>'
+
+
+# значок и подпись карточки каждой категории
+DC_CARDS = {
+    "code": ('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>', "Base64, URL, HTML и другие кодеки, числа, JSON."),
+    "crypto": ('<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>', "Шифры Цезаря и Вижинера, хеши, HMAC, JWT."),
+    "check": ('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', "Пароли, фишинговые ссылки, письма, защита сайта."),
+    "files": ('<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/>', "Метаданные фото, хеш и настоящий тип файла."),
+    "net": ('<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>', "Подсети IPv4 и справочник портов."),
+}
+
+
 def build_decode():
+    cards = "\n".join(
+        f"""          <article class="cy-card">
+            <span class="cy-ico">{icon(DC_CARDS[key][0])}</span>
+            <div class="cy-main">
+              <h3><a href="#{tools[0][0]}">{name}</a></h3>
+              <p>{DC_CARDS[key][1]}</p>
+              <ul>{"".join(f'<li><a href="#{m}">{label}</a></li>' for m, label in tools)}</ul>
+            </div>
+          </article>""" for key, name, tools in DC_TOOLS)
     cats = "\n".join(
         f'          <button class="cat" type="button" data-cat="{key}" aria-pressed="{"true" if i == 0 else "false"}">{name}</button>'
         for i, (key, name, _) in enumerate(DC_TOOLS))
     modes = "\n".join(
         f'          <button class="mode" type="button" data-mode="{m}" data-group="{key}" aria-pressed="{"true" if m == "enc" else "false"}"{"" if i == 0 else " hidden"}>{label}</button>'
         for i, (key, _, tools) in enumerate(DC_TOOLS) for m, label in tools)
-    body = f"""    <div class="tm">
+    body = f"""    <section class="cy-head" id="cy-head">
       <div class="wrap">
-        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
+        <p class="kicker">CYBERZEN TOOLS</p>
+        <h1>CYPHERN</h1>
+        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+      </div>
+    </section>
+
+    <section class="section" id="cy-cats">
+      <div class="wrap">
+        <h2 class="slash">Категории инструментов</h2>
+        <div class="cy-grid">
+{cards}
+          <article class="cy-card">
+            <span class="cy-ico">{icon('<path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h4"/>')}</span>
+            <div class="cy-main">
+              <h3><a href="/blog#tips">Советы</a></h3>
+              <p>Простые правила безопасности для тех, кто не работает в IT.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="tm" id="cy-tool" hidden>
+      <div class="wrap">
+        <p class="tm-back"><a href="/decode">← все категории</a></p>
+        <h2 class="tm-h1">CYPHERN</h2>
         <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, метаданные фото, хеш и тип файла, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
@@ -235,7 +288,8 @@ def form_page(key, h1, lead, cmd, form_html, canonical, title, scripts=()):
 {form_html}
       </div>
     </section>"""
-    return page(title=f"{title} — {SITE_NAME}", desc=lead, body=body, active="", canonical=canonical, noindex=True, scripts=scripts)
+    return page(title=f"{title} — {SITE_NAME}", desc=lead, body=body, active="", canonical=canonical, noindex=True, scripts=scripts,
+                body_class="page-auth" if key in ("au.login", "au.signup", "au.forgot") else "")
 
 
 # ---------- правила и обработка данных ----------
@@ -533,11 +587,12 @@ def build_admin():
 
 
 def build_404():
-    body = """    <section class="page-head">
+    body = """    <section class="page-head e404">
       <div class="wrap">
         <h1>404</h1>
-        <p data-i18n="e404.lead">Такой страницы нет. Возможно, ссылка устарела.</p>
-        <p><a class="btn primary" href="/" data-i18n="e404.home">На главную</a></p>
+        <h2>Страница не найдена</h2>
+        <p>Возможно, страница была удалена или вы ввели неправильный адрес.</p>
+        <p><a class="btn outline" href="/">На главную →</a></p>
       </div>
     </section>"""
     return page(title=f"404 — {SITE_NAME}", desc="Страница не найдена.", body=body, active="", canonical="404")

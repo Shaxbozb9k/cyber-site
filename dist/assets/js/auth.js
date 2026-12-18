@@ -108,7 +108,8 @@
   }
 
   // ---------- вход ----------
-  function initLogin() {
+  // onDone задаёт окно входа: после входа человек остаётся там, где был.
+  function initLogin(onDone) {
     const form = $("login-form");
     if (!form) return;
     const resend = $("resend-btn");
@@ -127,7 +128,9 @@
         form.elements.password.value = "";
         // Админу после пароля нужен второй шаг (настройка или ввод кода), остальным — сразу аккаунт.
         const m = r.data.user && r.data.user.mfa;
-        location.href = m === "enroll" || m === "required" ? "mfa.html" : "account.html";
+        if (m === "enroll" || m === "required") location.href = "/mfa";
+        else if (onDone) await onDone();
+        else location.href = "/account";
         return;
       }
       setStatus(errKey(r), "bad");
@@ -141,6 +144,75 @@
       resend.disabled = false;
       if (r.status === 202) setStatus("au.s.resent", "ok");
       else setStatus(errKey(r), "bad");
+    });
+  }
+
+  // ---------- окно входа и регистрации поверх любой страницы ----------
+  // Формы не копируются: окно берёт их с готовых страниц /login, /signup и /forgot, поэтому старые адреса работают как раньше.
+  const AUTH_PAGES = { "/login": initLogin, "/signup": initSignup, "/forgot": initForgot };
+  function initAuthModal() {
+    if (!window.HTMLDialogElement) return;
+    const loaded = {}; // уже открывавшиеся формы: введённое не пропадает при переключении
+    const make = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+    const dialog = make("dialog", "auth-modal");
+    const close = make("button", "am-close");
+    close.type = "button";
+    close.textContent = "×";
+    close.setAttribute("aria-label", "Закрыть");
+    const body = make("div", "am-body");
+    dialog.append(close, body);
+    close.addEventListener("click", () => dialog.close());
+    let downOutside = false; // выделение текста мышью с выходом за край не должно закрывать окно
+    dialog.addEventListener("pointerdown", (e) => { downOutside = e.target === dialog; });
+    dialog.addEventListener("click", (e) => { if (downOutside && e.target === dialog) dialog.close(); });
+    const done = async () => { dialog.close(); body.replaceChildren(); delete loaded["/login"]; await loadMe(); };
+
+    let seq = 0;
+    async function open(path) {
+      const my = ++seq;
+      let box = loaded[path];
+      if (!box) {
+        try {
+          const res = await fetch(path, { credentials: "same-origin" });
+          if (!res.ok) throw new Error(path);
+          const page = new DOMParser().parseFromString(await res.text(), "text/html");
+          const head = page.querySelector("main .page-head h1"), wrap = page.querySelector("main .section .wrap");
+          if (!head || !wrap) throw new Error(path);
+          box = document.createElement("div");
+          const title = make("h2", "am-title");
+          title.id = "am-title";
+          title.textContent = head.textContent;
+          const lead = make("p", "tool-note");
+          lead.textContent = page.querySelector("main .page-head p")?.textContent || "";
+          box.append(title, lead, ...[...wrap.children].map((n) => document.importNode(n, true)));
+        } catch (_) {
+          location.href = path; // не вышло открыть окно: обычный переход на страницу
+          return;
+        }
+      }
+      if (my !== seq) return;
+      const fresh = !loaded[path];
+      loaded[path] = box;
+      body.replaceChildren(box);
+      if (!dialog.isConnected) document.body.appendChild(dialog);
+      dialog.setAttribute("aria-labelledby", "am-title");
+      if (!dialog.open) dialog.showModal();
+      if (fresh) AUTH_PAGES[path](path === "/login" ? done : undefined); // после вставки: обработчики ищут поля по id
+      dialog.scrollTop = 0;
+      box.querySelector("input")?.focus();
+    }
+
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest?.("a[href]");
+      if (!link || link.target || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const path = link.getAttribute("href");
+      if (!Object.hasOwn(AUTH_PAGES, path) || me) return;
+      // на самих страницах входа, сброса и т. п. уже есть форма с теми же id: там обычный переход
+      if ($("a-status") && !dialog.contains($("a-status"))) return;
+      e.preventDefault();
+      const menu = $("nav");
+      if (menu?.classList.contains("open")) document.querySelector(".menu-btn").click();
+      open(path);
     });
   }
 
@@ -698,6 +770,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     initLogout();
     initLogin();
+    initAuthModal();
     initSignup();
     initVerify();
     initForgot();

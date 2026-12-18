@@ -11,17 +11,18 @@
   <link rel="canonical" href="https://cyberzen.uz/decode">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=f13c48849e">
-  <script src="/assets/js/main.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/auth.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/hashlib.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/analyze.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/tools-text.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/tools-net.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/tools-check.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/tools-files.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/decode.js?v=f13c48849e" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=16bdb1315c">
+  <script src="/assets/js/main.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/auth.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/search.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/hashlib.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/analyze.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/tools-text.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/tools-net.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/tools-check.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/tools-files.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/decode.js?v=16bdb1315c" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -33,9 +34,12 @@
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
-          <li><a href="/decode" aria-current="page" data-i18n="nav.decode">CYPHERN</a></li>
-          <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
+          <li><a href="/">Home</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/decode" aria-current="page">CYPHERN</a></li>
+          <li><a href="/portfolio">Portfolio</a></li>
+          <li><a href="/portfolio#contact">Contact</a></li>
+          <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
@@ -46,9 +50,73 @@
   </header>
 
   <main id="main">
-    <div class="tm">
+    <section class="cy-head" id="cy-head">
       <div class="wrap">
-        <h1 class="tm-h1"><span class="tm-user">cyberzen@code:~$</span> CYPHERN</h1>
+        <p class="kicker">CYBERZEN TOOLS</p>
+        <h1>CYPHERN</h1>
+        <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+      </div>
+    </section>
+
+    <section class="section" id="cy-cats">
+      <div class="wrap">
+        <h2 class="slash">Категории инструментов</h2>
+        <div class="cy-grid">
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#enc">Кодирование</a></h3>
+              <p>Base64, URL, HTML и другие кодеки, числа, JSON.</p>
+              <ul><li><a href="#enc">Кодирование</a></li><li><a href="#dec">Декодирование</a></li><li><a href="#auto">Авто-декодер</a></li><li><a href="#conv">Числа, даты, цвета</a></li><li><a href="#diff">Сравнение</a></li><li><a href="#json">JSON</a></li></ul>
+            </div>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#cipher">Крипто</a></h3>
+              <p>Шифры Цезаря и Вижинера, хеши, HMAC, JWT.</p>
+              <ul><li><a href="#cipher">Шифры</a></li><li><a href="#hash">Хеши и HMAC</a></li><li><a href="#jwt">JWT</a></li></ul>
+            </div>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#pwd">Проверки</a></h3>
+              <p>Пароли, фишинговые ссылки, письма, защита сайта.</p>
+              <ul><li><a href="#pwd">Пароль</a></li><li><a href="#phish">Фишинг</a></li><li><a href="#mail">Разбор письма</a></li><li><a href="#headers">Заголовки сайта</a></li></ul>
+            </div>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#photo">Файлы</a></h3>
+              <p>Метаданные фото, хеш и настоящий тип файла.</p>
+              <ul><li><a href="#photo">Метаданные фото</a></li><li><a href="#filehash">Хеш файла</a></li><li><a href="#filetype">Тип файла</a></li></ul>
+            </div>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#subnet">Сеть</a></h3>
+              <p>Подсети IPv4 и справочник портов.</p>
+              <ul><li><a href="#subnet">Подсети</a></li><li><a href="#ports">Порты</a></li></ul>
+            </div>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h4"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="/blog#tips">Советы</a></h3>
+              <p>Простые правила безопасности для тех, кто не работает в IT.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="tm" id="cy-tool" hidden>
+      <div class="wrap">
+        <p class="tm-back"><a href="/decode">← все категории</a></p>
+        <h2 class="tm-h1">CYPHERN</h2>
         <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, метаданные фото, хеш и тип файла, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
@@ -110,9 +178,9 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© <span id="year">2026</span> Zenfino</p>
+      <p>© <span id="year">2026</span> CyberZen.</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
-      <p class="foot-nav"><a href="/blog#tips">советы</a> <a href="/portfolio#contact">контакты</a> <a href="/terms">правила</a></p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/portfolio#contact">Контакты</a> <a href="/terms">Правила</a></p>
     </div>
   </footer>
 </body>

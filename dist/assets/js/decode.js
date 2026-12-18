@@ -977,10 +977,12 @@
     if (m !== mode) history.pushState(null, "", "#" + m);
     setMode(m);
   };
+  // Без якоря в адресе показаны карточки категорий, с якорем открыт инструмент.
+  const view = (tool) => { $("cy-head").hidden = tool; $("cy-cats").hidden = tool; $("cy-tool").hidden = !tool; };
   const fromHash = () => {
     const h = location.hash.slice(1);
-    if (!h) setMode("enc");
-    else if (btnOf(h)) setMode(h); // чужие якоря (например, #main) инструмент не меняют
+    if (!h) { view(false); setMode("enc"); }
+    else if (btnOf(h)) { view(true); setMode(h); window.scrollTo(0, 0); } // чужие якоря (например, #main) инструмент не меняют
   };
   modeBtns.forEach((b) => b.addEventListener("click", () => open(b.dataset.mode)));
   catBtns.forEach((c) => c.addEventListener("click", () => {
@@ -999,6 +1001,9 @@
     update();
   });
   setMode("enc");
+  // текст из строки «Запустить» на главной
+  const handed = safe(() => sessionStorage.getItem("cz-text"));
+  if (handed) { safe(() => sessionStorage.removeItem("cz-text")); inp.value = handed; }
   fromHash();
 
   // Открыто для проверки схем из консоли браузера.

@@ -14,6 +14,7 @@ const headBlock = (key, h1, lead) => `    <section class="page-head">
     </section>`;
 
 const postCard = (p) => `          <a class="post" href="/blog/${esc(p.slug)}" data-tag="${esc(p.tag)}">
+            <span class="post-art" aria-hidden="true"></span>
             <span class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span></span>
             <span class="post-title">${esc(p.title)}</span>
             <span class="post-sum">${esc(p.summary)}</span>
@@ -25,73 +26,92 @@ const listPosts = (env, limit = 200) =>
   ).bind(limit).all().then((r) => r.results);
 
 export async function notFound(request, env) {
-  const body = `    <section class="page-head">
+  const body = `    <section class="page-head e404">
       <div class="wrap">
         <h1>404</h1>
-        <p data-i18n="e404.lead">Такой страницы нет. Возможно, ссылка устарела.</p>
-        <p><a class="btn primary" href="/" data-i18n="e404.home">На главную</a></p>
+        <h2>Страница не найдена</h2>
+        <p>Возможно, страница была удалена или вы ввели неправильный адрес.</p>
+        <p><a class="btn outline" href="/">На главную →</a></p>
       </div>
     </section>`;
   return htmlResponse(layout(request, env, { title: "404 — CyberZen", desc: "Страница не найдена.", body, noindex: true }), 404, request);
 }
 
-const LAB_TILES = [
-  ["/decode", "CYPHERN", "Кодирование, шифры, хеши, проверка пароля, ссылки и JWT в одном поле.", "9 режимов"],
+const icon = (path) => `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+
+// Карточки разделов на главной: [адрес, название, подпись, значок]
+const HOME_CARDS = [
+  ["/blog", "Cybersecurity", "Защита и безопасность в цифровом мире.", '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v6"/>'],
+  ["/decode#subnet", "Networking", "Сети и сетевые технологии.", '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/>'],
+  ["/blog#tips", "Советы", "Простые правила безопасности.", '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.7.7-1 1.5-1 2.5H9c0-1-.3-1.8-1-2.5A6 6 0 0 1 12 3z"/>'],
+  ["/decode#cipher", "Cryptography", "Шифры, хеши и алгоритмы.", '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'],
+  ["/decode", "Tools", "Полезные инструменты и утилиты.", '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 0 0 5-5.3l-2.7 2.7-3-3z"/>'],
+  ["/portfolio", "Portfolio", "Мои проекты и достижения.", '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/>'],
 ];
 
 export async function homePage({ request, env }) {
   const latest = (await listPosts(env, 3)).map(postCard).join("\n");
-  const tiles = LAB_TILES.map(([href, t, d, n]) => `          <a class="area" href="${href}">
-            <h3>${esc(t)}</h3>
-            <p>${esc(d)}</p>
-            <span class="area-meta">${esc(n)}</span>
+  const cards = HOME_CARDS.map(([href, t, d, i]) => `          <a class="h-card" href="${href}">
+            <span class="cy-ico">${icon(i)}</span>
+            <span class="h-card-t">${esc(t)}</span>
+            <span class="h-card-d">${esc(d)}</span>
           </a>`).join("\n");
   const body = `    <section class="hero">
-      <div class="wrap hero-grid">
+      <div class="hero-grid">
         <div class="hero-text">
-          <h1 class="glitch" data-i18n="home.title">Безопасность без лишней магии</h1>
+          <p class="kicker">CYBERSECURITY<br><span>LEARN / EXPLORE / PROTECT</span></p>
+          <h1 class="glitch">STRUCTURE <span class="hero-red">OVER</span> CHAOS</h1>
           <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
           <div class="btns">
-            <a class="btn primary" href="/decode">Открыть CYPHERN</a>
+            <a class="btn primary" href="/decode">Открыть CYPHERN →</a>
             <a class="btn" href="/blog">Читать блог</a>
           </div>
         </div>
-        <div class="term" id="term" role="group" aria-label="Терминал сайта">
-          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ guest</span></div>
-          <div class="term-body">
-            <div class="term-out" id="term-out" role="log" aria-live="polite" aria-label="Вывод терминала"></div>
-            <form class="term-line" id="term-form" autocomplete="off">
-              <label class="sr-only" for="term-in">Команда</label>
-              <span class="ps1" aria-hidden="true">$</span>
-              <input class="term-in" id="term-in" type="text" maxlength="200" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="help">
-            </form>
-          </div>
+        <div class="hero-art" role="img" aria-label="Небоскрёбы">
+          <span class="hero-geo" aria-hidden="true">41.3111° N &nbsp; 69.2401° E</span>
         </div>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
-        <h2 data-i18n="home.latest">Последние материалы</h2>
-        <div class="posts">
+        <div class="sec-head"><h2 class="slash">Категории</h2><a href="/decode">Все разделы →</a></div>
+        <div class="h-cards">
+${cards}
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap home-cols">
+        <div class="cy-panel">
+          <h2 class="slash">CYPHERN <span class="pill">18 инструментов</span></h2>
+          <p class="cat-desc">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+          <form id="quick-form" class="quick" autocomplete="off">
+            <label class="sr-only" for="quick-in">Текст</label>
+            <input id="quick-in" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Введите текст…">
+            <button class="btn primary" type="submit">Запустить →</button>
+          </form>
+          <ul class="quick-list">
+            <li><a href="/decode#enc">Кодирование</a></li>
+            <li><a href="/decode#cipher">Шифры</a></li>
+            <li><a href="/decode#hash">Хеши</a></li>
+            <li><a href="/decode#pwd">Проверка пароля</a></li>
+            <li><a href="/decode#jwt">JWT и многое другое</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="sec-head"><h2 class="slash" data-i18n="home.latest">Последние материалы</h2><a href="/blog">Все статьи →</a></div>
+          <div class="posts posts-3">
 ${latest}
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <h2>CYPHERN</h2>
-        <p class="cat-desc">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
-        <div class="areas">
-${tiles}
+          </div>
         </div>
       </div>
     </section>`;
   return htmlResponse(layout(request, env, {
     title: "CyberZen — кибербезопасность",
     desc: "Учебные материалы, разборы задач и инструменты по кибербезопасности.",
-    body, active: "", canonical: "/", scripts: ["home.js"],
+    body, active: "home", canonical: "/", scripts: ["home.js"],
   }), 200, request);
 }
 

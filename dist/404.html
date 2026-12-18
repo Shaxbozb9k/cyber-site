@@ -11,10 +11,11 @@
   <link rel="canonical" href="https://cyberzen.uz/404">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=f13c48849e">
-  <script src="/assets/js/main.js?v=f13c48849e" defer></script>
-  <script src="/assets/js/auth.js?v=f13c48849e" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=16bdb1315c">
+  <script src="/assets/js/main.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/auth.js?v=16bdb1315c" defer></script>
+  <script src="/assets/js/search.js?v=16bdb1315c" defer></script>
 </head>
 <body>
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -26,9 +27,12 @@
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/blog" data-i18n="nav.blog">блог</a></li>
-          <li><a href="/decode" data-i18n="nav.decode">CYPHERN</a></li>
-          <li><a href="/portfolio" data-i18n="nav.portfolio">портфолио</a></li>
+          <li><a href="/">Home</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/decode">CYPHERN</a></li>
+          <li><a href="/portfolio">Portfolio</a></li>
+          <li><a href="/portfolio#contact">Contact</a></li>
+          <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
@@ -39,20 +43,21 @@
   </header>
 
   <main id="main">
-    <section class="page-head">
+    <section class="page-head e404">
       <div class="wrap">
         <h1>404</h1>
-        <p data-i18n="e404.lead">Такой страницы нет. Возможно, ссылка устарела.</p>
-        <p><a class="btn primary" href="/" data-i18n="e404.home">На главную</a></p>
+        <h2>Страница не найдена</h2>
+        <p>Возможно, страница была удалена или вы ввели неправильный адрес.</p>
+        <p><a class="btn outline" href="/">На главную →</a></p>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© <span id="year">2026</span> Zenfino</p>
+      <p>© <span id="year">2026</span> CyberZen.</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
-      <p class="foot-nav"><a href="/blog#tips">советы</a> <a href="/portfolio#contact">контакты</a> <a href="/terms">правила</a></p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/portfolio#contact">Контакты</a> <a href="/terms">Правила</a></p>
     </div>
   </footer>
 </body>
