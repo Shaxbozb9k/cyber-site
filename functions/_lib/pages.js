@@ -67,8 +67,18 @@ export async function homePage({ request, env }) {
             <a class="btn" href="/blog">Читать блог</a>
           </div>
         </div>
-        <div class="hero-art" role="img" aria-label="Небоскрёбы">
-          <span class="hero-geo" aria-hidden="true">41.3111° N &nbsp; 69.2401° E</span>
+        <div class="hero-term">
+        <div class="term" id="term" role="group" aria-label="Терминал сайта">
+          <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>cyberzen ~ guest</span><span class="term-geo" aria-hidden="true">41.3111° N · 69.2401° E</span></div>
+          <div class="term-body">
+            <div class="term-out" id="term-out" role="log" aria-live="polite" aria-label="Вывод терминала"></div>
+            <form class="term-line" id="term-form" autocomplete="off">
+              <label class="sr-only" for="term-in">Команда</label>
+              <span class="ps1" aria-hidden="true">$</span>
+              <input class="term-in" id="term-in" type="text" maxlength="200" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="help">
+            </form>
+          </div>
+        </div>
         </div>
       </div>
     </section>

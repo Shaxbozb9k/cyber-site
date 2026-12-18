@@ -110,11 +110,7 @@ a:hover { color: var(--ink); }
 .hero h1 { font: 400 clamp(2.5rem, 5.6vw, 4.9rem)/.98 var(--display); letter-spacing: .01em; margin: 1.5rem 0 1.25rem; max-width: 7.5em; }
 .hero-red { display: block; color: var(--red); }
 .hero .lead { font: 400 1rem/1.6 var(--mono); color: #cfcfd4; max-width: 40ch; margin: 0 0 1.75rem; }
-.hero-art { position: relative; min-height: 440px; border-left: 1px solid var(--line); background: url("/assets/img/hero.jpg") center / cover no-repeat; }
-.hero-art::after { content: ""; position: absolute; inset: 1.25rem; background: linear-gradient(#aaa,#aaa) left top / 26px 1px, linear-gradient(#aaa,#aaa) left top / 1px 26px, linear-gradient(#aaa,#aaa) right bottom / 26px 1px, linear-gradient(#aaa,#aaa) right bottom / 1px 26px; background-repeat: no-repeat; }
-.hero-geo { position: absolute; top: 1.4rem; right: 2.4rem; z-index: 1; font: 500 .75rem var(--mono); color: #fff; }
-.hero-geo::after { content: ""; position: absolute; right: -1rem; top: .3rem; width: 7px; height: 7px; background: var(--red); }
-
+.hero-term { min-width: 0; align-self: center; padding: 2.25rem max(var(--pad), calc((100vw - var(--wrap)) / 2 + var(--pad))) 2.25rem var(--pad); }
 .kicker { display: inline-block; margin: 0; padding: .55rem 1rem; font: 500 .75rem/1.7 var(--mono); letter-spacing: .08em; color: var(--muted);
   background: linear-gradient(var(--red),var(--red)) left top / 18px 1px, linear-gradient(var(--red),var(--red)) left top / 1px 100%, linear-gradient(var(--red),var(--red)) left bottom / 18px 1px; background-repeat: no-repeat; }
 .kicker span { color: #fff; }
@@ -160,30 +156,31 @@ a:hover { color: var(--ink); }
 .term {
   position: relative; min-width: 0;
   background: var(--screen); color: var(--phos);
-  border: 1px solid var(--line); box-shadow: none;
+  border: 1px solid var(--line); border-top: 2px solid var(--red);
   font-family: var(--mono);
 }
 .term::after { /* строки развёртки */
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
 }
-.term-bar { display: flex; align-items: center; gap: .75rem; padding: .4rem .8rem; background: var(--ink); color: var(--paper); font-size: .8rem; }
+.term-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .65rem .9rem; background: var(--paper-2); color: var(--muted); border-bottom: 1px solid var(--line); font-size: .8rem; }
+.term-geo { margin-left: auto; font-size: .72rem; }
 .dots { display: inline-flex; gap: 5px; }
-.dots i { width: 10px; height: 10px; background: var(--paper); display: block; }
+.dots i { width: 10px; height: 10px; background: #44444d; display: block; }
 .dots i:first-child { background: var(--red); }
 .term-body { padding: 1rem 1.15rem 1.25rem; display: flex; flex-direction: column; gap: .75rem; }
 .term label { font: 500 .85rem var(--mono); color: var(--phos); }
-.term .tool-note { color: #A9C9B0; }
+.term .tool-note { color: var(--muted); }
 .term a { color: var(--phos); }
 .term a:hover { color: #fff; }
 
-.term-out { min-height: 15rem; max-height: 19rem; overflow-y: auto; font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+.term-out { scrollbar-width: thin; scrollbar-color: #33333b transparent; height: 19rem; overflow-y: auto; font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
 .term-out .ln { white-space: pre-wrap; min-height: 1.55em; }
 .term-out .cmd { color: #fff; }
 .term-out .err { color: #FF8A80; }
 .term-out .dim { color: var(--phos-dim); }
 .term-line { display: flex; align-items: center; gap: .6rem; border-top: 1px dashed var(--phos-dim); padding-top: .75rem; }
-.ps1 { color: var(--phos); font-weight: 600; }
+.ps1 { color: var(--red-text); font-weight: 600; }
 .term .term-line .term-in { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--phos); font: 500 .95rem var(--mono); padding: 0; caret-color: var(--phos); box-shadow: none; }
 .term .term-line .term-in::placeholder { color: var(--phos-dim); }
 .term .term-line .term-in:focus-visible { outline: none; }
@@ -532,7 +529,7 @@ body.page-term { color: var(--phos); }
 @media (max-width: 1080px) {
   .hero-grid, .home-cols { grid-template-columns: minmax(0, 1fr); }
   .hero-text { padding-left: var(--pad); }
-  .hero-art { min-height: 260px; border-left: 0; border-top: 1px solid var(--line); }
+  .hero-term { padding: 0 var(--pad) 2.25rem; }
   .h-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 980px) {
