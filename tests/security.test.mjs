@@ -14,6 +14,8 @@ import { onRequestPost as contact } from "../functions/api/contact.js";
 import { onRequestGet as account } from "../functions/api/account.js";
 import { onRequestGet as profile } from "../functions/api/profile.js";
 import { onRequestGet as me } from "../functions/api/me.js";
+import { onRequest as admin } from "../functions/api/admin/[[path]].js";
+import { portfolioPage, postPage } from "../functions/_lib/pages.js";
 
 const ORIGIN = "http://localhost";
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
@@ -226,4 +228,44 @@ test("сессия админа живёт сутки, в том числе вы
   assert.match(setCookie, new RegExp(`Max-Age=${DAY}(;|$)`));
   await sql(s, `UPDATE sessions SET created_at = created_at - ${DAY + 60}, expires_at = expires_at + ${13 * DAY}`);
   assert.equal((await get(me)).body.user, null);
+});
+
+// ---------- переводы контента ----------
+test("переводы: админ сохраняет, посетитель видит свой язык, без перевода — русский", async (t) => {
+  const s = setup(t);
+  s.env.ADMIN_EMAIL = ADMIN;
+  const { setCookie, get } = await signIn(s, ADMIN);
+  await sql(s, "UPDATE users SET totp_enabled = 1");
+  await sql(s, "UPDATE sessions SET mfa_ok = 1");
+  const csrf = (await get(me)).body.csrf ?? s.env.DB.one("SELECT csrf FROM sessions").csrf;
+  const api = async (method, path, body) => {
+    const request = new Request(`${ORIGIN}/api/admin/${path}`, {
+      method, headers: { Cookie: setCookie.split(";")[0], Origin: ORIGIN, "Content-Type": "application/json", "X-CSRF": csrf },
+      body: body && JSON.stringify(body),
+    });
+    const res = await admin({ request, env: s.env, params: { path: path.split("/") } });
+    return { status: res.status, body: await res.json() };
+  };
+  const see = async (handler, lang, slug) => (await handler({
+    request: new Request(`${ORIGIN}/x`, { headers: lang ? { Cookie: `cz_lang=${lang}` } : {} }), env: s.env, params: { slug },
+  })).text();
+
+  const post = { slug: "t1", title: "Заголовок", tag: "article", summary: "Кратко", body: "<p>Текст</p>", post_date: "2026-01-01", published: 1 };
+  const made = await api("POST", "posts", { ...post, title_en: "Heading", summary_en: "Short", body_en: "<p>Words</p>", title_uz: "" });
+  assert.equal(made.status, 201);
+  assert.match(await see(postPage, null, "t1"), /<h1>Heading<\/h1>[\s\S]*<p>Words<\/p>/, "по умолчанию английский");
+  assert.match(await see(postPage, "ru", "t1"), /<h1>Заголовок<\/h1>[\s\S]*<p>Текст<\/p>/);
+  assert.match(await see(postPage, "uz", "t1"), /<h1>Заголовок<\/h1>/, "нет перевода — русский");
+
+  // сохранение без полей перевода их не стирает, пустое поле — стирает
+  assert.equal((await api("PUT", `posts/${made.body.id}`, post)).status, 200);
+  assert.match(await see(postPage, "en", "t1"), /<h1>Heading<\/h1>/);
+  assert.equal((await api("PUT", `posts/${made.body.id}`, { ...post, title_en: "" })).status, 200);
+  assert.match(await see(postPage, "en", "t1"), /<h1>Заголовок<\/h1>/);
+  assert.equal((await api("PUT", `posts/${made.body.id}`, { ...post, title_en: 5 })).status, 400);
+
+  assert.equal((await api("PUT", "portfolio_uz", { about: "Men haqimda matn", skills: [], projects: [] })).status, 200);
+  assert.match(await see(portfolioPage, "uz"), /Men haqimda matn/);
+  assert.doesNotMatch(await see(portfolioPage, "ru"), /Men haqimda matn/);
+  assert.equal((await api("PUT", "portfolio_de", { about: "", skills: [], projects: [] })).status, 404);
 });

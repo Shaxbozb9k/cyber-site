@@ -2,6 +2,7 @@
 // Вёрстка та же, что была в scripts/build.py; общий каркас (шапка, меню, подвал) берётся из shell.js.
 import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize, VISIBLE_POST } from "./render.js";
 import { countPostView, postViews } from "./visits.js";
+import { langOf, pick } from "./lang.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
@@ -13,16 +14,16 @@ const headBlock = (key, h1, lead) => `    <section class="page-head">
       </div>
     </section>`;
 
-const postCard = (p) => `          <a class="post" href="/blog/${esc(p.slug)}" data-tag="${esc(p.tag)}">
+const postCard = (lang) => (p) => `          <a class="post" href="/blog/${esc(p.slug)}" data-tag="${esc(p.tag)}">
             <span class="post-art" aria-hidden="true"></span>
             <span class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span></span>
-            <span class="post-title">${esc(p.title)}</span>
-            <span class="post-sum">${esc(p.summary)}</span>
+            <span class="post-title">${esc(pick(p, "title", lang))}</span>
+            <span class="post-sum">${esc(pick(p, "summary", lang))}</span>
           </a>`;
 
 const listPosts = (env, limit = 200) =>
   env.DB.prepare(
-    `SELECT slug, title, tag, summary, post_date FROM posts WHERE ${VISIBLE_POST} ORDER BY post_date DESC, id DESC LIMIT ?1`
+    `SELECT * FROM posts WHERE ${VISIBLE_POST} ORDER BY post_date DESC, id DESC LIMIT ?1`
   ).bind(limit).all().then((r) => r.results);
 
 export async function notFound(request, env) {
@@ -50,7 +51,7 @@ const HOME_CARDS = [
 ];
 
 export async function homePage({ request, env }) {
-  const latest = (await listPosts(env, 3)).map(postCard).join("\n");
+  const latest = (await listPosts(env, 3)).map(postCard(langOf(request))).join("\n");
   const cards = HOME_CARDS.map(([href, t, d, i]) => `          <a class="h-card" href="${href}">
             <span class="cy-ico">${icon(i)}</span>
             <span class="h-card-t">${esc(t)}</span>
@@ -59,8 +60,8 @@ export async function homePage({ request, env }) {
   const body = `    <section class="hero">
       <div class="hero-grid">
         <div class="hero-text">
-          <p class="kicker">CYBERSECURITY<br><span>LEARN / EXPLORE / PROTECT</span></p>
-          <h1 class="glitch">STRUCTURE <span class="hero-red">OVER</span> CHAOS</h1>
+          <p class="kicker">КИБЕРБЕЗОПАСНОСТЬ<br><span>УЧИСЬ / ИССЛЕДУЙ / ЗАЩИЩАЙ</span></p>
+          <h1 class="glitch">ПОРЯДОК <span class="hero-red">ВЫШЕ</span> ХАОСА</h1>
           <p class="lead" data-i18n="home.lead">Учебные материалы, разборы задач и практические инструменты по кибербезопасности.</p>
           <div class="btns">
             <a class="btn primary" href="/decode">Открыть CYPHERN →</a>
@@ -126,11 +127,12 @@ ${latest}
 }
 
 export async function blogPage({ request, env }) {
-  const cards = (await listPosts(env)).map(postCard).join("\n");
-  const { results: tipRows } = await env.DB.prepare("SELECT title, body FROM tips WHERE published = 1 ORDER BY sort, id").all();
+  const lang = langOf(request);
+  const cards = (await listPosts(env)).map(postCard(lang)).join("\n");
+  const { results: tipRows } = await env.DB.prepare("SELECT * FROM tips WHERE published = 1 ORDER BY sort, id").all();
   const tips = tipRows.map((t) => `          <article class="tip">
-            <h3>${esc(t.title)}</h3>
-            <p>${esc(t.body)}</p>
+            <h3>${esc(pick(t, "title", lang))}</h3>
+            <p>${esc(pick(t, "body", lang))}</p>
           </article>`).join("\n");
   const body = `${headBlock("blog", "Блог и разборы", "Статьи об уязвимостях и разборы задач с TryHackMe и Hack The Box.")}
 
@@ -166,18 +168,20 @@ export async function postPage({ request, env, params }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
   const p = await env.DB.prepare(
-    `SELECT slug, title, tag, summary, body, post_date FROM posts WHERE slug = ?1 AND ${VISIBLE_POST}`
+    `SELECT * FROM posts WHERE slug = ?1 AND ${VISIBLE_POST}`
   ).bind(slug).first();
   if (!p) return notFound(request, env);
   // Прочтения: сначала засчитываем (функция сама ловит ошибки), потом показываем число вместе с этим читателем.
   // Ноль и ошибка базы: число не показываем.
   if (request.method === "GET") await countPostView(env, request, p.slug);
   const views = await postViews(env, p.slug);
+  const lang = langOf(request);
+  const title = pick(p, "title", lang);
   const viewsHtml = views ? ` <span class="post-views">Прочитали: ${views}</span>` : "";
   const body = `    <section class="page-head">
       <div class="wrap">
         <p class="crumbs"><a href="/blog" data-i18n="back.blog">← все статьи</a></p>
-        <h1>${esc(p.title)}</h1>
+        <h1>${esc(title)}</h1>
         <p class="post-meta"><time datetime="${esc(p.post_date)}">${fmtDate(p.post_date)}</time> <span class="tag tag-${esc(p.tag)}" data-i18n="tag.${esc(p.tag)}">${tagLabel(p.tag)}</span>${viewsHtml}</p>
       </div>
     </section>
@@ -185,19 +189,20 @@ export async function postPage({ request, env, params }) {
     <section class="section">
       <div class="wrap">
         <article class="prose">
-${sanitize(p.body)}
+${sanitize(pick(p, "body", lang))}
         </article>
       </div>
     </section>`;
   return htmlResponse(layout(request, env, {
-    title: `${p.title} — CyberZen`, desc: p.summary, body, active: "blog", canonical: `/blog/${p.slug}`,
+    title: `${title} — CyberZen`, desc: pick(p, "summary", lang), body, active: "blog", canonical: `/blog/${p.slug}`,
   }), 200, request);
 }
 
 const DEFAULT_PORTFOLIO = { about: "", skills: [], projects: [] };
 
-export async function loadPortfolio(env) {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'portfolio'").first();
+export async function loadPortfolio(env, lang = "ru") {
+  const get = (key) => env.DB.prepare("SELECT value FROM settings WHERE key = ?1").bind(key).first();
+  const row = (lang !== "ru" && (await get(`portfolio_${lang}`))) || (await get("portfolio"));
   try {
     const v = JSON.parse(row ? row.value : "{}");
     return {
@@ -211,7 +216,7 @@ export async function loadPortfolio(env) {
 }
 
 export async function portfolioPage({ request, env }) {
-  const pf = await loadPortfolio(env);
+  const pf = await loadPortfolio(env, langOf(request));
   const skills = pf.skills.map((s) => `<li>${esc(s)}</li>`).join("");
   const projects = pf.projects.map((p) => {
     const url = safeUrl(p.url);
@@ -282,23 +287,25 @@ ${projects}
 export async function customPage({ request, env, params }) {
   const slug = String(params.slug || "");
   if (!SLUG.test(slug)) return notFound(request, env);
-  const p = await env.DB.prepare("SELECT slug, title, body FROM pages WHERE slug = ?1 AND published = 1").bind(slug).first();
+  const p = await env.DB.prepare("SELECT * FROM pages WHERE slug = ?1 AND published = 1").bind(slug).first();
   if (!p) return notFound(request, env);
+  const lang = langOf(request);
+  const title = pick(p, "title", lang);
   const body = `    <section class="page-head">
       <div class="wrap">
-        <h1>${esc(p.title)}</h1>
+        <h1>${esc(title)}</h1>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
         <article class="prose">
-${sanitize(p.body)}
+${sanitize(pick(p, "body", lang))}
         </article>
       </div>
     </section>`;
   return htmlResponse(layout(request, env, {
-    title: `${p.title} — CyberZen`, desc: p.title, body, canonical: `/p/${p.slug}`,
+    title: `${title} — CyberZen`, desc: title, body, canonical: `/p/${p.slug}`,
   }), 200, request);
 }
 

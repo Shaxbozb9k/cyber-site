@@ -118,6 +118,10 @@
   const bad = (r) => h("p", { class: "result", "data-level": "bad" }, errText(r));
 
   // ---------- статьи / советы / страницы ----------
+  // поля перевода: [имя, подпись, предел, строк (для многострочных)]
+  const translations = (list) => [["en", "English"], ["uz", "Oʻzbekcha"]].flatMap(([lang, langName]) =>
+    list.map(([n, label, max, rows]) => ({ n: `${n}_${lang}`, label: `${label} — ${langName} (не обязательно)`, type: rows ? "textarea" : "text", rows, max })));
+
   const SPEC = {
     posts: {
       noun: "статью", head: ["Заголовок", "Тип", "Дата", "Статус"],
@@ -129,6 +133,7 @@
         { n: "post_date", label: "Дата", type: "date" },
         { n: "summary", label: "Краткое описание (до 400 символов)", type: "textarea", rows: 3, max: 400 },
         { n: "body", label: "Текст (HTML: p, h2, h3, ul, ol, li, strong, em, code, pre, blockquote, a, table)", type: "textarea", rows: 18, max: 100000 },
+        ...translations([["title", "Заголовок", 200], ["summary", "Краткое описание", 400, 3], ["body", "Текст (HTML)", 100000, 12]]),
       ],
       blank: () => ({ title: "", slug: "", tag: "article", post_date: today(), summary: "", body: "", published: 0 }),
       url: (i) => `/blog/${i.slug}`,
@@ -140,6 +145,7 @@
         { n: "title", label: "Заголовок", type: "text", max: 120 },
         { n: "body", label: "Текст", type: "textarea", rows: 4, max: 500 },
         { n: "sort", label: "Порядок (меньше: выше)", type: "number" },
+        ...translations([["title", "Заголовок", 120], ["body", "Текст", 500, 3]]),
       ],
       blank: () => ({ title: "", body: "", sort: 0, published: 0 }),
     },
@@ -152,6 +158,7 @@
         { n: "body", label: "Текст (HTML, те же теги, что в статьях)", type: "textarea", rows: 18, max: 100000 },
         { n: "in_menu", label: "Показывать в меню сайта", type: "checkbox" },
         { n: "sort", label: "Порядок в меню (меньше: левее)", type: "number" },
+        ...translations([["title", "Заголовок", 120], ["body", "Текст (HTML)", 100000, 12]]),
       ],
       blank: () => ({ title: "", slug: "", body: "", in_menu: 0, sort: 0, published: 0 }),
       url: (i) => `/p/${i.slug}`,
@@ -234,8 +241,8 @@
   }
 
   // ---------- портфолио ----------
-  async function portfolioView() {
-    const r = await api("GET", "portfolio");
+  async function portfolioView(key = "portfolio") {
+    const r = await api("GET", key);
     clear(root);
     if (!r.ok) return root.append(bad(r));
     const pf = r.data.item;
@@ -271,10 +278,13 @@
         projects: [...projBox.children].map((b) => ({ title: b.fields.title.value, label: b.fields.label.value, desc: b.fields.desc.value, url: b.fields.url.value })),
       };
       if (!confirm("Опубликовать изменения в портфолио? Их сразу увидят все посетители.")) return;
-      const res = await api("PUT", "portfolio", body);
+      const res = await api("PUT", key, body);
       say(res.ok ? "Портфолио сохранено." : errText(res), res.ok ? "ok" : "bad");
     });
-    root.append(form, h("p", { class: "tool-note" }, "Страница: ", h("a", { href: "/portfolio" }, "/portfolio")));
+    root.append(h("p", { class: "row" }, [["portfolio", "Русский"], ["portfolio_en", "English"], ["portfolio_uz", "Oʻzbekcha"]]
+      .map(([k, l]) => button(l, () => portfolioView(k), k === key ? "btn primary small" : "btn small"))),
+      h("p", { class: "tool-note" }, "Пустой перевод не нужен: без него сайт показывает русский вариант."),
+      form, h("p", { class: "tool-note" }, "Страница: ", h("a", { href: "/portfolio" }, "/portfolio")));
   }
 
   // ---------- сообщения ----------

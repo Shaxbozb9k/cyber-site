@@ -225,18 +225,30 @@
   }
   async function initGeo(form) {
     const cSel = form.elements.country, ySel = form.elements.city, other = form.elements.city_other;
-    const collator = new Intl.Collator("ru");
+    const lang = window.CZLang || "ru";
+    const collator = new Intl.Collator(lang);
     const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
     const setCity = (placeholder, disabled) => { ySel.replaceChildren(opt("", placeholder)); ySel.disabled = disabled; other.hidden = true; other.value = ""; };
     try {
       const list = await loadJson("/assets/data/countries.json");
       const names = (() => { try { return new Intl.DisplayNames(["ru"], { type: "region" }); } catch (_) { return null; } })();
+      // Показываем название на выбранном языке, а в базу пишем русское (option.dataset.ru).
+      let local = null;
+      try { local = lang === "ru" || !Intl.DisplayNames.supportedLocalesOf([lang]).length ? null : new Intl.DisplayNames([lang], { type: "region", fallback: "none" }); } catch (_) { local = null; }
+      // узбекские названия браузер отдаёт старым алфавитом
+      const newUz = (x) => x.replace(/([OoGg])[ʻʼ‘’']/g, (m, c) => ({ O: "Ö", o: "ö", G: "Ğ", g: "ğ" })[c])
+        .replace(/S[Hh]/g, "Ş").replace(/sh/g, "ş").replace(/C[Hh]/g, "Ç").replace(/ch/g, "ç");
+      const nameOf = (src, code) => { try { const n = src && src.of(code); return n && n !== code ? n : null; } catch (_) { return null; } };
       const items = list.map(([code, en]) => {
-        let ru = null;
-        try { ru = names && names.of(code); } catch (_) { ru = null; }
-        return { code, name: ru && ru !== code ? ru : en };
+        const ru = nameOf(names, code) || en;
+        let name = ru;
+        if (lang !== "ru") name = nameOf(local, code) || en;
+        // Chrome заявляет узбекский, но часть названий отдаёт кириллицей системного языка — тогда берём английское
+        if (lang !== "ru" && /[\u0400-\u04FF]/.test(name)) name = en;
+        else if (lang === "uz" && nameOf(local, code)) name = newUz(name);
+        return { code, name, ru };
       }).sort((a, b) => collator.compare(a.name, b.name));
-      for (const it of items) cSel.appendChild(opt(it.code, it.name));
+      for (const it of items) { const o = opt(it.code, it.name); o.dataset.ru = it.ru; cSel.appendChild(o); }
     } catch (_) {
       cSel.replaceChildren(opt("", "Не удалось загрузить список стран"));
       return;
@@ -261,7 +273,7 @@
     // Подставляет сохранённые страну и город (страна по названию, город из списка или как «другой»).
     return {
       async set(country, city) {
-        const o = [...cSel.options].find((x) => x.value && x.text === country);
+        const o = [...cSel.options].find((x) => x.value && x.dataset.ru === country);
         if (!o) return;
         cSel.value = o.value;
         await loadCities();
@@ -308,7 +320,7 @@
       if (!v("first_name")) return setStatus("au.e.bad_first", "bad");
       if (!v("birth_date")) return setStatus("au.e.bad_birth", "bad");
       const cSel = form.elements.country, ySel = form.elements.city;
-      const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
+      const country = cSel.value ? cSel.options[cSel.selectedIndex].dataset.ru : "";
       const city = ySel.value === OTHER ? form.elements.city_other.value.trim() : ySel.value;
       if (!country) return setStatus("au.e.bad_country", "bad");
       if (!city) return setStatus("au.e.bad_city", "bad");
@@ -442,7 +454,7 @@
       e.preventDefault();
       const v = (n) => form.elements[n].value.trim();
       const cSel = form.elements.country, ySel = form.elements.city;
-      const country = cSel.value ? cSel.options[cSel.selectedIndex].text : "";
+      const country = cSel.value ? cSel.options[cSel.selectedIndex].dataset.ru : "";
       const city = ySel.value === OTHER ? v("city_other") : ySel.value;
       const isAdmin = !!(p && p.admin);
       if (!isAdmin) {
@@ -704,8 +716,9 @@
   }
   // ---------- сводка аккаунта: шапка, плитки, активные входы ----------
   const DT = { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" };
-  const fmt = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", DT);
-  const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString("ru-RU", { dateStyle: "long", timeZone: "Asia/Tashkent" });
+  const uz = window.CZLang === "uz", loc = window.CZLang === "en" ? "en-GB" : "ru-RU";
+  const fmt = (ts) => new Date(ts * 1000).toLocaleString(loc, uz ? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: DT.timeZone } : DT);
+  const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString(loc, { dateStyle: uz ? "short" : "long", timeZone: "Asia/Tashkent" });
   async function initSummary() {
     const name = $("acc-name");
     if (!name) return;

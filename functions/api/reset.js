@@ -2,6 +2,7 @@
 // Токен «сгорает» атомарным DELETE: две одновременные попытки не пройдут обе. После смены закрываются все сессии,
 // ссылка из письма доказывает владение почтой, поэтому почта
 // становится подтверждённой; второй фактор (2FA) не затрагивается: админу всё равно нужен код из приложения.
+import { langOf } from "../_lib/lang.js";
 import {
   allow, audit, checkPost, clientIp, fail, json, now, passwordProblem, passwordRecord, readJson,
   sendPasswordChangedMail, sha256hex,
@@ -38,7 +39,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(row.user_id),
   ]);
   await audit(env, request, "reset.ok", row.email);
-  const job = sendPasswordChangedMail(env, row.email, "ru");
+  const job = sendPasswordChangedMail(env, row.email, langOf(request));
   if (typeof waitUntil === "function") waitUntil(job);
   else await job;
   return json({ ok: true });

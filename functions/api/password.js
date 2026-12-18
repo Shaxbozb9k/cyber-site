@@ -1,6 +1,7 @@
 // POST /api/password { current, password, lang } — смена пароля залогиненным пользователем.
 // Нужен старый пароль (если кто-то оставил открытую вкладку, одной сессии мало). Для админа ещё и пройденный второй шаг.
 // После смены закрываются все остальные сессии, текущая остаётся.
+import { langOf } from "../_lib/lang.js";
 import {
   allow, audit, checkPassword, checkPost, fail, getSession, json, passwordProblem, passwordRecord, readJson,
   sendPasswordChangedMail,
@@ -38,7 +39,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1 AND purpose = 'reset'").bind(row.id),
   ]);
   await audit(env, request, "password.changed", row.email);
-  const job = sendPasswordChangedMail(env, row.email, "ru");
+  const job = sendPasswordChangedMail(env, row.email, langOf(request));
   if (typeof waitUntil === "function") waitUntil(job);
   else await job;
   return json({ ok: true });

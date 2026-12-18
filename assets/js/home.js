@@ -12,6 +12,7 @@
   let hpos = 0;
   let busy = false;
 
+  const tr = (s) => (window.CZtr ? window.CZtr(s) : s);
   function line(text, cls) {
     const d = document.createElement("div");
     d.className = "ln" + (cls ? " " + cls : "");
@@ -21,6 +22,7 @@
     return d;
   }
   async function typeLine(text, cls) {
+    text = tr(text);
     if (reduce) { line(text, cls); return; }
     const d = line("", cls);
     for (const ch of text) {
@@ -50,7 +52,7 @@
   const COMMANDS = {
     help() {
       line("команды:");
-      for (const [n, , d] of SECTIONS) line(`  ${pad(n, 12)}${d}`);
+      for (const [n, , d] of SECTIONS) line(`  ${pad(n, 12)}${tr(d)}`);
       line(`  ${pad("whoami", 12)}кто ты для сайта`);
       line(`  ${pad("hash <текст>", 12)}SHA-256 строки`);
       line(`  ${pad("b64 <текст>", 12)}строка в Base64`);
@@ -133,7 +135,7 @@
   // Демонстрация в строке ввода: команду «набирает живой человек» (неровный ритм, паузы между словами), держит, потом стирает по словам.
   // Курсор мигает всё время. Это только показ: команда не выполняется. Клик в поле останавливает демо и очищает поле.
   // соседние команды начинаются одинаково: при смене стирается только отличающийся хвост (по словам), начало остаётся
-  const DEMOS = ["help", "hash zero trust", "hash zero day", "hash привет мир", "b64 привет мир", "b64 CyberZen", "rot13 CyberZen", "rot13 Hello world", "ls", "whoami", "cyphern"];
+  const DEMOS = ["help", "hash zero trust", "hash zero day", tr("hash привет мир"), tr("b64 привет мир"), "b64 CyberZen", "rot13 CyberZen", "rot13 Hello world", "ls", "whoami", "cyphern"];
   const CARET = "\u258D";
   let demoText = "";                 // что сейчас показывает демо вместе с курсором (пусто, если демо молчит)
   let userTook = false;              // человек взял управление на себя

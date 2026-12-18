@@ -27,11 +27,14 @@ function vPage(b) {
 
 const RES = {
   posts: { cols: ["slug", "title", "tag", "summary", "body", "post_date", "published"], v: vPost,
-    list: "id, slug, title, tag, post_date, published, updated_at", order: "post_date DESC, id DESC" },
+    list: "id, slug, title, tag, post_date, published, updated_at", order: "post_date DESC, id DESC",
+    tr: { title: 200, summary: 400, body: 100000 } },
   tips: { cols: ["title", "body", "sort", "published"], v: vTip,
-    list: "id, title, sort, published, updated_at", order: "sort, id" },
+    list: "id, title, sort, published, updated_at", order: "sort, id",
+    tr: { title: 120, body: 500 } },
   pages: { cols: ["slug", "title", "body", "in_menu", "sort", "published"], v: vPage,
-    list: "id, slug, title, in_menu, sort, published, updated_at", order: "sort, id" },
+    list: "id, slug, title, in_menu, sort, published, updated_at", order: "sort, id",
+    tr: { title: 120, body: 100000 } },
 };
 
 const isUnique = (e) => /UNIQUE|constraint/i.test(String(e && e.message));
@@ -56,22 +59,34 @@ async function crud(env, request, name, id, actor) {
   }
   if (m === "POST" || m === "PUT") {
     if ((m === "PUT") === (id === null)) return fail("bad_id");
-    const body = await readJson(request, 130000);
+    const body = await readJson(request, name === "tips" ? 20000 : 400000);
     if (!body) return fail("bad_json");
     const { vals, error } = r.v(body);
     if (error) return fail(error);
+    // Необязательные переводы: пустое поле стирает перевод, отсутствующее не трогает его.
+    const trCols = [];
+    for (const [field, max] of Object.entries(r.tr)) {
+      for (const lang of ["en", "uz"]) {
+        const col = `${field}_${lang}`;
+        if (body[col] === undefined) continue;
+        if (typeof body[col] !== "string" || body[col].length > max) return fail(`bad_${field}`);
+        vals[col] = body[col].replace(CONTROL, "").trim() || null;
+        trCols.push(col);
+      }
+    }
+    const allCols = [...r.cols, ...trCols];
     try {
       if (m === "POST") {
-        const cols = [...r.cols, "created_at", "updated_at"];
+        const cols = [...allCols, "created_at", "updated_at"];
         const t = now();
         const res = await env.DB.prepare(`INSERT INTO ${name} (${cols.join(", ")}) VALUES (${cols.map((_, i) => `?${i + 1}`).join(", ")})`)
-          .bind(...r.cols.map((c) => vals[c]), t, t).run();
+          .bind(...allCols.map((c) => vals[c]), t, t).run();
         await audit(env, request, `admin.${name}.create`, actor, `id ${res.meta.last_row_id}`);
         return json({ ok: true, id: res.meta.last_row_id }, 201);
       }
-      const sets = r.cols.map((c, i) => `${c} = ?${i + 1}`).join(", ");
-      const res = await env.DB.prepare(`UPDATE ${name} SET ${sets}, updated_at = ?${r.cols.length + 1} WHERE id = ?${r.cols.length + 2}`)
-        .bind(...r.cols.map((c) => vals[c]), now(), id).run();
+      const sets = allCols.map((c, i) => `${c} = ?${i + 1}`).join(", ");
+      const res = await env.DB.prepare(`UPDATE ${name} SET ${sets}, updated_at = ?${allCols.length + 1} WHERE id = ?${allCols.length + 2}`)
+        .bind(...allCols.map((c) => vals[c]), now(), id).run();
       if (res.meta.changes !== 1) return fail("not_found", 404);
       await audit(env, request, `admin.${name}.update`, actor, `id ${id}`);
       return json({ ok: true });
@@ -85,9 +100,9 @@ async function crud(env, request, name, id, actor) {
 
 // ---------- портфолио ----------
 
-async function portfolio(env, request, actor) {
+async function portfolio(env, request, actor, key) {
   if (request.method === "GET") {
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'portfolio'").first();
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?1").bind(key).first();
     let v = { about: "", skills: [], projects: [] };
     try { if (row) v = JSON.parse(row.value); } catch (_) { /* пустые настройки */ }
     return json({ item: v });
@@ -98,8 +113,8 @@ async function portfolio(env, request, actor) {
   const { value, error } = vPortfolio(body);
   if (error) return fail(error);
   await env.DB.prepare(
-    "INSERT INTO settings (key, value, updated_at) VALUES ('portfolio', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2"
-  ).bind(JSON.stringify(value), now()).run();
+    "INSERT INTO settings (key, value, updated_at) VALUES (?3, ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2"
+  ).bind(JSON.stringify(value), now(), key).run();
   await audit(env, request, "admin.portfolio.update", actor);
   return json({ ok: true });
 }
@@ -180,7 +195,7 @@ export async function onRequest({ request, env, params }) {
   const actor = a.s.user.email;
 
   if (RES[name]) return crud(env, request, name, id, actor);
-  if (name === "portfolio" && id === null) return portfolio(env, request, actor);
+  if (/^portfolio(_en|_uz)?$/.test(name) && id === null) return portfolio(env, request, actor, name);
   if (name === "messages") return messages(env, request, id, actor);
   if (name === "users") return users(env, request, id, actor, a.s.user.id);
   if (name === "log" && id === null) return log(env, request);

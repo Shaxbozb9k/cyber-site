@@ -8,16 +8,18 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/i18n-dict.js?v=e19ac5f170"></script>
+  <script src="/assets/js/i18n.js?v=e19ac5f170"></script>
   <title>Правила использования сайта — CyberZen</title>
   <meta name="description" content="Правила использования сайта CyberZen и обработка персональных данных.">
   <link rel="canonical" href="https://cyberzen.uz/terms">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=3d8f7f6a9f">
-  <script src="/assets/js/main.js?v=3d8f7f6a9f" defer></script>
-  <script src="/assets/js/auth.js?v=3d8f7f6a9f" defer></script>
-  <script src="/assets/js/search.js?v=3d8f7f6a9f" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=e19ac5f170">
+  <script src="/assets/js/main.js?v=e19ac5f170" defer></script>
+  <script src="/assets/js/auth.js?v=e19ac5f170" defer></script>
+  <script src="/assets/js/search.js?v=e19ac5f170" defer></script>
 </head>
 <body>
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -29,12 +31,13 @@
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-i18n="menu">меню</button>
       <nav class="nav" id="nav" aria-label="Основное меню">
         <ul>
-          <li><a href="/">Home</a></li>
-          <li><a href="/blog">Blog</a></li>
+          <li><a href="/">Главная</a></li>
+          <li><a href="/blog">Блог</a></li>
           <li><a href="/decode">CYPHERN</a></li>
-          <li><a href="/portfolio">Portfolio</a></li>
-          <li><a href="/portfolio#contact">Contact</a></li>
+          <li><a href="/portfolio">Портфолио</a></li>
+          <li><a href="/portfolio#contact">Контакты</a></li>
           <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></li>
+          <li class="auth-li lang-li" data-noi18n><span class="lang" role="group" aria-label="Language"><button type="button" data-set-lang="en" lang="en" aria-pressed="false">EN</button><button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">RU</button><button type="button" data-set-lang="uz" lang="uz" aria-pressed="false">UZ</button></span></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
@@ -74,7 +77,7 @@
           <p class="clause"><span class="num">4.2</span> Эти данные нужны, чтобы создать аккаунт, пускать вас на сайт, отправлять письма (подтверждение почты, сброс и смена пароля) и защищать сайт от злоупотреблений.</p>
           <p class="clause"><span class="num">4.3</span> Пароль не хранится в открытом виде: сайт сохраняет только его необратимый хеш.</p>
           <p class="clause"><span class="num">4.4</span> Для безопасности ведётся журнал событий: входы, ошибки входа, смена пароля, правка профиля. В журнал записывается IP-адрес.</p>
-          <p class="clause"><span class="num">4.5</span> Сайт использует только необходимый cookie сессии, чтобы вы оставались в аккаунте после входа. Рекламы и сторонних счётчиков на сайте нет. Шрифты загружаются с Google Fonts, поэтому при открытии страницы ваш браузер обращается к этому сервису.</p>
+          <p class="clause"><span class="num">4.5</span> Сайт использует только необходимый cookie сессии, чтобы вы оставались в аккаунте после входа, и cookie с выбранным языком. Рекламы и сторонних счётчиков на сайте нет. Шрифты загружаются с Google Fonts, поэтому при открытии страницы ваш браузер обращается к этому сервису.</p>
           <p class="clause"><span class="num">4.6</span> Данные не продаются и не передаются для рекламы. Технически их обрабатывают сервисы, на которых работает сайт: хостинг Cloudflare и почтовый сервис Resend, через который уходят письма.</p>
           <p class="clause"><span class="num">4.7</span> Свои данные вы видите и можете править в разделе «Аккаунт». Чтобы удалить аккаунт или получить копию своих данных, напишите через форму на странице «Портфолио» в разделе «Контакты».</p>
         <h2 id="liability">5. Ответственность</h2>

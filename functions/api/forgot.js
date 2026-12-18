@@ -1,6 +1,7 @@
 // POST /api/forgot { email, lang } — запрос ссылки для сброса пароля.
 // Всегда отвечает 202, есть такая почта или нет, и тратит примерно одно и то же время:
 // по ответу нельзя узнать, кто зарегистрирован.
+import { langOf } from "../_lib/lang.js";
 import {
   allowAll, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newResetToken, readJson, sendResetMail,
 } from "../_lib/core.js";
@@ -13,7 +14,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const body = await readJson(request);
   const email = body && cleanEmail(body.email);
   if (!email) return fail("bad_email");
-  const lang = "ru";
+  const lang = langOf(request);
 
   const ip = clientIp(request);
   const allowed = await allowAll(env, [

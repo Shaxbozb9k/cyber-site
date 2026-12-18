@@ -186,7 +186,7 @@
     if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new Error("jwt");
     return obj;
   }
-  const fmtTs = (sec) => new Date(sec * 1000).toLocaleString("ru-RU");
+  const fmtTs = (sec) => new Date(sec * 1000).toLocaleString(typeof window !== "undefined" && window.CZLang === "en" ? "en-GB" : "ru-RU");
   function jwtNotes(head, body) {
     const notes = [];
     const now = Date.now() / 1000;

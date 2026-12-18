@@ -1,5 +1,6 @@
 // POST /api/signup  { email, password, password2, first_name, last_name, middle_name?, birth_date, country, city, username, terms }
 // Всегда отвечает одинаково (202), есть такая почта или нет: по ответу нельзя узнать, кто зарегистрирован.
+import { langOf } from "../_lib/lang.js";
 import {
   allowAll, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
   passwordProblem, passwordRecord, readJson, sendVerifyMail, now,
@@ -32,7 +33,7 @@ export async function onRequestPost({ request, env }) {
   const prof = readProfile(body);
   if (prof.error) return fail(prof.error);
   const pf = prof.profile;
-  const lang = "ru";
+  const lang = langOf(request);
 
   const ip = clientIp(request);
   const allowed = await allowAll(env, [

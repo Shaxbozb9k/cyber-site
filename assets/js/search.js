@@ -3,6 +3,7 @@
   const btn = document.getElementById("search-btn");
   if (!btn || !window.HTMLDialogElement) return;
   const make = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+  const tr = (x) => (window.CZtr ? window.CZtr(x) : x);
   let index = null, ui = null;
 
   const load = async (path) => {
@@ -12,7 +13,7 @@
   };
   async function buildIndex() {
     const [tools, blog] = await Promise.all([load("/decode"), load("/blog").catch(() => null)]);
-    const list = [...tools.querySelectorAll("[data-mode]")].map((b) => ({ kind: "инструмент", title: b.textContent.trim(), href: `/decode#${b.dataset.mode}`, extra: "" }));
+    const list = [...tools.querySelectorAll("[data-mode]")].map((b) => ({ kind: "инструмент", title: tr(b.textContent.trim()), href: `/decode#${b.dataset.mode}`, extra: "" }));
     for (const a of blog ? blog.querySelectorAll("#posts a.post") : []) {
       const href = a.getAttribute("href");
       if (!/^\/blog\/[a-z0-9-]+$/.test(href)) continue;

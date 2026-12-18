@@ -346,7 +346,7 @@
       R(`W3C-DTF (${tz})`, local),
       R("RFC 2822 (UTC)", `${DOW[u.getUTCDay()]}, ${p2(u.getUTCDate())} ${MON[u.getUTCMonth()]} ${u.getUTCFullYear()} ${p2(u.getUTCHours())}:${p2(u.getUTCMinutes())}:${p2(u.getUTCSeconds())} +0000`),
       R("ctime (UTC)", `${DOW[u.getUTCDay()]} ${MON[u.getUTCMonth()]} ${String(u.getUTCDate()).padStart(2, " ")} ${p2(u.getUTCHours())}:${p2(u.getUTCMinutes())}:${p2(u.getUTCSeconds())} ${u.getUTCFullYear()}`),
-      R(`Местное время (${tz})`, d.toLocaleString("ru-RU", { dateStyle: "full", timeStyle: "medium" })),
+      R(`Местное время (${tz})`, d.toLocaleString(typeof window !== "undefined" && window.CZLang === "en" ? "en-GB" : "ru-RU", { dateStyle: typeof window !== "undefined" && window.CZLang === "uz" ? "short" : "full", timeStyle: "medium" })),
     ];
   }
 

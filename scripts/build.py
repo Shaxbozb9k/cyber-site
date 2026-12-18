@@ -36,14 +36,17 @@ CSP = (
 )
 
 NAV = [
-    ("/", "home", "Home"),
-    ("/blog", "blog", "Blog"),
+    ("/", "home", "Главная"),
+    ("/blog", "blog", "Блог"),
     ("/decode", "decode", "CYPHERN"),
-    ("/portfolio", "portfolio", "Portfolio"),
-    ("/portfolio#contact", "contact", "Contact"),
+    ("/portfolio", "portfolio", "Портфолио"),
+    ("/portfolio#contact", "contact", "Контакты"),
 ]
 
 SEARCH_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>'
+
+
+LANG_BUTTONS = "".join(f'<button type="button" data-set-lang="{c}" lang="{c}" aria-pressed="false">{c.upper()}</button>' for c in ("en", "ru", "uz"))
 
 
 def esc(s):
@@ -65,6 +68,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     # блок входа в меню: до проверки сессии видны «Войти» и «Регистрация», после — «Аккаунт» и «Выйти»
     nav += f"""
           <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск">{SEARCH_ICON}</button></li>
+          <li class="auth-li lang-li" data-noi18n><span class="lang" role="group" aria-label="Language">{LANG_BUTTONS}</span></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
@@ -85,6 +89,8 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/i18n-dict.js?v={ASSET_V}"></script>
+  <script src="/assets/js/i18n.js?v={ASSET_V}"></script>
 {robots}  <title>{title if shell else esc(title)}</title>
   <meta name="description" content="{desc if shell else esc(desc)}">
   <link rel="canonical" href="{canon}">
@@ -215,7 +221,7 @@ def build_decode():
         for i, (key, _, tools) in enumerate(DC_TOOLS) for m, label in tools)
     body = f"""    <section class="cy-head" id="cy-head">
       <div class="wrap">
-        <p class="kicker">CYBERZEN TOOLS</p>
+        <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
         <h1>CYPHERN</h1>
         <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
       </div>
@@ -321,7 +327,7 @@ TERMS = [
         "Эти данные нужны, чтобы создать аккаунт, пускать вас на сайт, отправлять письма (подтверждение почты, сброс и смена пароля) и защищать сайт от злоупотреблений.",
         "Пароль не хранится в открытом виде: сайт сохраняет только его необратимый хеш.",
         "Для безопасности ведётся журнал событий: входы, ошибки входа, смена пароля, правка профиля. В журнал записывается IP-адрес.",
-        "Сайт использует только необходимый cookie сессии, чтобы вы оставались в аккаунте после входа. Рекламы и сторонних счётчиков на сайте нет. Шрифты загружаются с Google Fonts, поэтому при открытии страницы ваш браузер обращается к этому сервису.",
+        "Сайт использует только необходимый cookie сессии, чтобы вы оставались в аккаунте после входа, и cookie с выбранным языком. Рекламы и сторонних счётчиков на сайте нет. Шрифты загружаются с Google Fonts, поэтому при открытии страницы ваш браузер обращается к этому сервису.",
         "Данные не продаются и не передаются для рекламы. Технически их обрабатывают сервисы, на которых работает сайт: хостинг Cloudflare и почтовый сервис Resend, через который уходят письма.",
         "Свои данные вы видите и можете править в разделе «Аккаунт». Чтобы удалить аккаунт или получить копию своих данных, напишите через форму на странице «Портфолио» в разделе «Контакты».",
     ]),

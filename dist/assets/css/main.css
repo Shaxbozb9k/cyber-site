@@ -686,3 +686,10 @@ body:has(.auth-modal[open]) { overflow: hidden; }
   .auth-modal .am-body > div { animation-name: am-slide; }
   @keyframes am-slide { from { opacity: 0; transform: translateX(18px); } }
 }
+
+/* ===== Выбор языка ===== */
+.lang { display: inline-flex; border: 1px solid var(--line); }
+.lang button { font: 600 .74rem var(--mono); padding: .35rem .5rem; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.lang button:hover { color: #fff; }
+.lang button[aria-pressed="true"] { color: #fff; background: var(--red); }
+
