@@ -71,7 +71,7 @@ a:hover { color: var(--ink); }
 .menu-btn {
   display: none; margin-left: auto;
   font: 500 .9rem var(--mono); color: #fff;
-  background: transparent; border: 1px solid #55555e; padding: .4rem .8rem; cursor: pointer;
+  background: transparent; border: 1px solid #55555e; padding: .5rem; cursor: pointer;
 }
 
 /* ===== Кнопки ===== */
@@ -533,7 +533,7 @@ body.page-term { color: var(--phos); }
   .h-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 980px) {
-  .menu-btn { display: inline-block; }
+  .menu-btn { display: inline-flex; }
   .nav { display: none; position: absolute; left: 0; right: 0; top: 100%; background: var(--paper); border-bottom: 1px solid var(--red); margin: 0; }
   .nav.open { display: block; }
   .nav ul { flex-direction: column; align-items: stretch; gap: 0; padding: .5rem var(--pad) 1rem; }
