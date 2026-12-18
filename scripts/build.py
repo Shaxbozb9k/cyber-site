@@ -247,6 +247,8 @@ def build_decode():
         <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
         <h1>CYPHERN</h1>
         <p class="cy-sub">Инструменты работают в браузере и ничего не отправляют на сервер.</p>
+        <canvas class="cy-globe" id="cy-globe" aria-hidden="true"></canvas>
+        <ul class="cy-feed" id="cy-feed"></ul>
       </div>
     </section>
 
@@ -297,7 +299,7 @@ def build_decode():
     </div>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
                 desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.",
-                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js"), canonical="cyphern", body_class="page-term")
+                body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js", "land.js", "countries.js", "globe.js"), canonical="cyphern", body_class="page-term")
 
 
 # ---------- вход и регистрация ----------

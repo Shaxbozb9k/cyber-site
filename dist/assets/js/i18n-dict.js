@@ -832,4 +832,8 @@ window.CZ_DICT = [
 ["Введи текст, чтобы закодировать в Base64, или вставь Base64, чтобы раскодировать.","Enter text to encode it as Base64, or paste Base64 to decode it.","Base64 ga kodlaş uçun matn kiriting yoki dekodlaş uçun Base64 qöying."],
 ["Введи текст, и сайт посчитает SHA-256.","Enter text and the site will compute SHA-256.","Matn kiriting, sayt SHA-256 ni hisoblaydi."],
 ["Выбери файл (до 200 МБ), и сайт посчитает SHA-256. Файл никуда не отправляется.","Choose a file (up to 200 MB) and the site will compute SHA-256. The file is not sent anywhere.","Fayl tanlang (200 MB gaça), sayt SHA-256 ni hisoblaydi. Fayl heç qayerga yuborilmaydi."],
+["Атаки за сутки, доля","Attacks in 24h, share","Bir sutkalik hujumlar, uluşi"],
+["Свежие атаки шифровальщиков по странам","Recent ransomware attacks by country","Davlatlar böyiça yangi ransomware hujumlari"],
+["новое","new","yangi"],
+["Данные об атаках сейчас недоступны.","Attack data is unavailable right now.","Hujumlar haqida maʼlumot hozir mavjud emas."],
 ];

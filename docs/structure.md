@@ -60,6 +60,8 @@
 ## CYPHERN (/cyphern)
 
 Без якоря: 12 карточек разделов (`DC_SECTIONS` в `build.py`). Карточка открывает только свой раздел: заголовок, его инструменты, поле ввода и результат.
+Шар в шапке: `globe.js` (canvas 2D) + `land.js` (суша из Natural Earth) + `countries.js`.
+Данные об атаках: `GET /api/public/threats` (ransomware.live; с секретом `CF_RADAR_TOKEN` — Cloudflare Radar), кеш 1 час.
 Код: `decode.js` (+ `hashlib.js`). Разделы Base64 и SHA-256 — быстрые входы с отдельным выводом.
 
 ```

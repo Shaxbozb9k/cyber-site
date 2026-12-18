@@ -4,7 +4,7 @@
   "description": "CyberZen: статический сайт + вход на Cloudflare Pages Functions",
   "scripts": {
     "build": "python -I scripts/build.py",
-    "test": "node --test tests/security.test.mjs tests/tools.test.mjs tests/files.test.mjs",
+    "test": "node --test tests/security.test.mjs tests/tools.test.mjs tests/files.test.mjs tests/threats.test.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler pages dev dist --port 8788"
   },
