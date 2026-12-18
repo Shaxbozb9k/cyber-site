@@ -462,11 +462,6 @@ body.page-term { color: var(--phos); }
 .tm .mode:hover { background: #1a1a20; }
 .tm .mode[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
 .tm .mode:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.tm .tm-cats { display: flex; flex-wrap: wrap; gap: 0 .25rem; margin: .5rem 0 0; border-bottom: 1px solid var(--phos-dim); }
-.tm .cat { padding: .35rem .75rem; font: 700 .85rem var(--mono); color: var(--phos-dim); background: transparent; border: 1px solid transparent; border-bottom: 0; cursor: pointer; }
-.tm .cat:hover { color: var(--neon); }
-.tm .cat[aria-pressed="true"] { color: #fff; background: var(--red); border-color: var(--red); }
-.tm .cat:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tm .diff { font: 500 .82rem/1.5 var(--mono); border: 1px solid #22222a; padding: .3rem 0; max-height: 32rem; overflow: auto; }
 .tm .diff > div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 .6rem; }
 .tm .diff-add { background: #0b3d12; color: #CFFFD6; }
@@ -622,17 +617,16 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .cy-head h1 { font: 400 clamp(2.8rem, 9vw, 6rem)/1 var(--display); margin: .75rem 0; }
 .cy-sub { margin: 0; max-width: 34ch; padding-left: 1.2rem; border-left: 2px solid var(--red); font: 400 .98rem/1.6 var(--mono); color: #cfcfd4; }
 .cy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.cy-card { display: flex; gap: 1rem; min-width: 0; padding: 1.25rem; background: var(--paper-2); border: 1px solid var(--line); }
+.cy-card { position: relative; display: flex; align-items: center; gap: 1.25rem; min-width: 0; padding: 1.25rem; background: var(--paper-2); border: 1px solid var(--line); }
 .cy-card:hover, .cy-card:focus-within { border-color: var(--red); }
-.cy-card .cy-ico { align-self: flex-start; padding: .7rem; border: 1px solid #4a1418; }
-.cy-main { min-width: 0; }
+.cy-card .cy-ico { flex: none; display: flex; padding: .9rem; border: 1px solid #4a1418; }
+.cy-main { flex: 1; min-width: 0; }
 .cy-card h3 { margin: 0 0 .35rem; font: 700 1.05rem var(--mono); }
 .cy-card h3 a { color: var(--ink); text-decoration: none; }
-.cy-card h3 a::after { content: " →"; color: var(--red-text); }
-.cy-card p { margin: 0 0 .75rem; font: 400 .82rem/1.55 var(--mono); color: var(--muted); }
-.cy-card ul { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; }
-.cy-card li a { display: block; padding: .15rem .55rem; font: 500 .76rem var(--mono); color: #d6d6da; border: 1px solid #33333b; text-decoration: none; }
-.cy-card li a:hover { color: #fff; border-color: var(--red); }
+.cy-card h3 a::after { content: ""; position: absolute; inset: 0; } /* нажимается вся карточка */
+.cy-card p { margin: 0; font: 400 .82rem/1.55 var(--mono); color: var(--muted); }
+.cy-go { align-self: flex-end; font: 400 1.3rem/1 var(--mono); color: var(--ink); }
+.cy-card:hover .cy-go { color: var(--red-text); }
 .tm .tm-back { margin: 0 0 .75rem; font: 500 .85rem var(--mono); }
 .tm .tm-back a { text-decoration: none; }
 @media (max-width: 980px) { .cy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

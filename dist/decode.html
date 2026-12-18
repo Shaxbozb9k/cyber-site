@@ -8,25 +8,25 @@
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <script src="/assets/js/i18n-dict.js?v=41b7f9328d"></script>
-  <script src="/assets/js/i18n.js?v=41b7f9328d"></script>
+  <script src="/assets/js/i18n-dict.js?v=5d2ef82017"></script>
+  <script src="/assets/js/i18n.js?v=5d2ef82017"></script>
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
   <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.">
   <link rel="canonical" href="https://cyberzen.uz/decode">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=41b7f9328d">
-  <script src="/assets/js/main.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/auth.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/search.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/hashlib.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/analyze.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/tools-text.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/tools-net.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/tools-check.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/tools-files.js?v=41b7f9328d" defer></script>
-  <script src="/assets/js/decode.js?v=41b7f9328d" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=5d2ef82017">
+  <script src="/assets/js/main.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/auth.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/search.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/hashlib.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/analyze.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/tools-text.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/tools-net.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/tools-check.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/tools-files.js?v=5d2ef82017" defer></script>
+  <script src="/assets/js/decode.js?v=5d2ef82017" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -71,48 +71,97 @@
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>
             <div class="cy-main">
               <h3><a href="#enc">Кодирование</a></h3>
-              <p>Base64, URL, HTML и другие кодеки, числа, JSON.</p>
-              <ul><li><a href="#enc">Кодирование</a></li><li><a href="#dec">Декодирование</a></li><li><a href="#auto">Авто-декодер</a></li><li><a href="#conv">Числа, даты, цвета</a></li><li><a href="#diff">Сравнение</a></li><li><a href="#json">JSON</a></li></ul>
+              <p>Base64, URL, HTML и другие кодеки, числа, даты.</p>
             </div>
+            <span class="cy-go" aria-hidden="true">→</span>
           </article>
           <article class="cy-card">
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
             <div class="cy-main">
-              <h3><a href="#cipher">Крипто</a></h3>
-              <p>Шифры Цезаря и Вижинера, хеши, HMAC, JWT.</p>
-              <ul><li><a href="#cipher">Шифры</a></li><li><a href="#hash">Хеши и HMAC</a></li><li><a href="#jwt">JWT</a></li></ul>
+              <h3><a href="#cipher">Шифры</a></h3>
+              <p>Цезарь, Вижинер, ROT13 и другие шифры.</p>
             </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L8 21M16 3l-2 18M4 9h17M3 15h17"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#hash">Хеши</a></h3>
+              <p>MD5, SHA-1, SHA-256 и другие, HMAC.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
           </article>
           <article class="cy-card">
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
             <div class="cy-main">
-              <h3><a href="#pwd">Проверки</a></h3>
-              <p>Пароли, фишинговые ссылки, письма, защита сайта.</p>
-              <ul><li><a href="#pwd">Пароль</a></li><li><a href="#phish">Фишинг</a></li><li><a href="#mail">Разбор письма</a></li><li><a href="#headers">Заголовки сайта</a></li></ul>
+              <h3><a href="#pwd">Проверка пароля</a></h3>
+              <p>Проверка надёжности и генерация паролей.</p>
             </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#phish">Ссылки</a></h3>
+              <p>Проверка адреса ссылки на признаки фишинга.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H8a2 2 0 0 0-2 2v4l-2 3 2 3v4a2 2 0 0 0 2 2h1M15 3h1a2 2 0 0 1 2 2v4l2 3-2 3v4a2 2 0 0 1-2 2h-1"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#jwt">JWT</a></h3>
+              <p>Разбор заголовка и данных токена.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
           </article>
           <article class="cy-card">
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/></svg></span>
             <div class="cy-main">
+              <h3><a href="#base64">Base64</a></h3>
+              <p>Кодирование и декодирование Base64.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0v3M8 20c1-2 1-4 1-9a3 3 0 0 1 6 0c0 4 0 7-1 10M12 11c0 5-.5 8-2 10M5 15v2M18 18l-.5 2"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#sha256">SHA-256</a></h3>
+              <p>Вычисление хеша SHA-256 для текста или файла.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6zM14 3v5h5M11 12l-2 2.500 2 2.500M14 12l2 2.500-2 2.500"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#json">JSON</a></h3>
+              <p>Форматирование и проверка JSON.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 7l9 6 9-6"/></svg></span>
+            <div class="cy-main">
+              <h3><a href="#mail">Письма и сайты</a></h3>
+              <p>Разбор заголовков письма и HTTP-заголовков сайта.</p>
+            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
+          </article>
+          <article class="cy-card">
+            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg></span>
+            <div class="cy-main">
               <h3><a href="#photo">Файлы</a></h3>
               <p>Метаданные фото, хеш и настоящий тип файла.</p>
-              <ul><li><a href="#photo">Метаданные фото</a></li><li><a href="#filehash">Хеш файла</a></li><li><a href="#filetype">Тип файла</a></li></ul>
             </div>
+            <span class="cy-go" aria-hidden="true">→</span>
           </article>
           <article class="cy-card">
             <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/></svg></span>
             <div class="cy-main">
               <h3><a href="#subnet">Сеть</a></h3>
               <p>Подсети IPv4 и справочник портов.</p>
-              <ul><li><a href="#subnet">Подсети</a></li><li><a href="#ports">Порты</a></li></ul>
             </div>
-          </article>
-          <article class="cy-card">
-            <span class="cy-ico"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h4"/></svg></span>
-            <div class="cy-main">
-              <h3><a href="/blog#tips">Советы</a></h3>
-              <p>Простые правила безопасности для тех, кто не работает в IT.</p>
-            </div>
+            <span class="cy-go" aria-hidden="true">→</span>
           </article>
         </div>
       </div>
@@ -121,8 +170,54 @@
     <div class="tm" id="cy-tool" hidden>
       <div class="wrap">
         <p class="tm-back"><a href="/decode">← все категории</a></p>
-        <h2 class="tm-h1">CYPHERN</h2>
-        <p class="tm-lead">Выбери категорию и инструмент, введи текст в поле, и результат появится ниже сразу: кодирование, декодирование, авто-декодер цепочек, числа, даты, цвета, шифры, хеши, пароли, фишинг, заголовки писем и сайтов, метаданные фото, хеш и тип файла, JWT, сравнение текстов, JSON, подсети и порты. Всё считается в твоём браузере.</p>
+        <div class="tm-sec" data-sec="code">
+          <h2 class="tm-h1">Кодирование</h2>
+          <p class="tm-lead">Base64, URL, HTML и другие кодеки, числа, даты.</p>
+        </div>
+        <div class="tm-sec" data-sec="cipher" hidden>
+          <h2 class="tm-h1">Шифры</h2>
+          <p class="tm-lead">Цезарь, Вижинер, ROT13 и другие шифры.</p>
+        </div>
+        <div class="tm-sec" data-sec="hash" hidden>
+          <h2 class="tm-h1">Хеши</h2>
+          <p class="tm-lead">MD5, SHA-1, SHA-256 и другие, HMAC.</p>
+        </div>
+        <div class="tm-sec" data-sec="pwd" hidden>
+          <h2 class="tm-h1">Проверка пароля</h2>
+          <p class="tm-lead">Проверка надёжности и генерация паролей.</p>
+        </div>
+        <div class="tm-sec" data-sec="links" hidden>
+          <h2 class="tm-h1">Ссылки</h2>
+          <p class="tm-lead">Проверка адреса ссылки на признаки фишинга.</p>
+        </div>
+        <div class="tm-sec" data-sec="jwt" hidden>
+          <h2 class="tm-h1">JWT</h2>
+          <p class="tm-lead">Разбор заголовка и данных токена.</p>
+        </div>
+        <div class="tm-sec" data-sec="base64" hidden>
+          <h2 class="tm-h1">Base64</h2>
+          <p class="tm-lead">Кодирование и декодирование Base64.</p>
+        </div>
+        <div class="tm-sec" data-sec="sha256" hidden>
+          <h2 class="tm-h1">SHA-256</h2>
+          <p class="tm-lead">Вычисление хеша SHA-256 для текста или файла.</p>
+        </div>
+        <div class="tm-sec" data-sec="json" hidden>
+          <h2 class="tm-h1">JSON</h2>
+          <p class="tm-lead">Форматирование и проверка JSON.</p>
+        </div>
+        <div class="tm-sec" data-sec="mail" hidden>
+          <h2 class="tm-h1">Письма и сайты</h2>
+          <p class="tm-lead">Разбор заголовков письма и HTTP-заголовков сайта.</p>
+        </div>
+        <div class="tm-sec" data-sec="files" hidden>
+          <h2 class="tm-h1">Файлы</h2>
+          <p class="tm-lead">Метаданные фото, хеш и настоящий тип файла.</p>
+        </div>
+        <div class="tm-sec" data-sec="net" hidden>
+          <h2 class="tm-h1">Сеть</h2>
+          <p class="tm-lead">Подсети IPv4 и справочник портов.</p>
+        </div>
         <div class="tm-opts" id="d-csrow">
           <label class="tm-k" for="d-cs">кодировка</label>
           <select id="d-cs">
@@ -136,27 +231,23 @@
           </select>
         </div>
 
-        <div class="tm-cats" role="group" aria-label="Категория">
-          <button class="cat" type="button" data-cat="code" aria-pressed="true">Кодирование</button>
-          <button class="cat" type="button" data-cat="crypto" aria-pressed="false">Крипто</button>
-          <button class="cat" type="button" data-cat="check" aria-pressed="false">Проверки</button>
-          <button class="cat" type="button" data-cat="files" aria-pressed="false">Файлы</button>
-          <button class="cat" type="button" data-cat="net" aria-pressed="false">Сеть</button>
-        </div>
         <div class="tm-modes" role="group" aria-label="Инструмент">
           <button class="mode" type="button" data-mode="enc" data-group="code" aria-pressed="true">Кодирование</button>
           <button class="mode" type="button" data-mode="dec" data-group="code" aria-pressed="false">Декодирование</button>
           <button class="mode" type="button" data-mode="auto" data-group="code" aria-pressed="false">Авто-декодер</button>
           <button class="mode" type="button" data-mode="conv" data-group="code" aria-pressed="false">Числа, даты, цвета</button>
           <button class="mode" type="button" data-mode="diff" data-group="code" aria-pressed="false">Сравнение</button>
-          <button class="mode" type="button" data-mode="json" data-group="code" aria-pressed="false">JSON</button>
-          <button class="mode" type="button" data-mode="cipher" data-group="crypto" aria-pressed="false" hidden>Шифры</button>
-          <button class="mode" type="button" data-mode="hash" data-group="crypto" aria-pressed="false" hidden>Хеши и HMAC</button>
-          <button class="mode" type="button" data-mode="jwt" data-group="crypto" aria-pressed="false" hidden>JWT</button>
-          <button class="mode" type="button" data-mode="pwd" data-group="check" aria-pressed="false" hidden>Пароль</button>
-          <button class="mode" type="button" data-mode="phish" data-group="check" aria-pressed="false" hidden>Фишинг</button>
-          <button class="mode" type="button" data-mode="mail" data-group="check" aria-pressed="false" hidden>Разбор письма</button>
-          <button class="mode" type="button" data-mode="headers" data-group="check" aria-pressed="false" hidden>Заголовки сайта</button>
+          <button class="mode" type="button" data-mode="cipher" data-group="cipher" aria-pressed="false" hidden>Шифры</button>
+          <button class="mode" type="button" data-mode="hash" data-group="hash" aria-pressed="false" hidden>Хеши и HMAC</button>
+          <button class="mode" type="button" data-mode="pwd" data-group="pwd" aria-pressed="false" hidden>Пароль</button>
+          <button class="mode" type="button" data-mode="phish" data-group="links" aria-pressed="false" hidden>Фишинг</button>
+          <button class="mode" type="button" data-mode="jwt" data-group="jwt" aria-pressed="false" hidden>JWT</button>
+          <button class="mode" type="button" data-mode="base64" data-group="base64" aria-pressed="false" hidden>Base64</button>
+          <button class="mode" type="button" data-mode="sha256" data-group="sha256" aria-pressed="false" hidden>SHA-256 текста</button>
+          <button class="mode" type="button" data-mode="sha256file" data-group="sha256" aria-pressed="false" hidden>SHA-256 файла</button>
+          <button class="mode" type="button" data-mode="json" data-group="json" aria-pressed="false" hidden>JSON</button>
+          <button class="mode" type="button" data-mode="mail" data-group="mail" aria-pressed="false" hidden>Разбор письма</button>
+          <button class="mode" type="button" data-mode="headers" data-group="mail" aria-pressed="false" hidden>Заголовки сайта</button>
           <button class="mode" type="button" data-mode="photo" data-group="files" aria-pressed="false" hidden>Метаданные фото</button>
           <button class="mode" type="button" data-mode="filehash" data-group="files" aria-pressed="false" hidden>Хеш файла</button>
           <button class="mode" type="button" data-mode="filetype" data-group="files" aria-pressed="false" hidden>Тип файла</button>

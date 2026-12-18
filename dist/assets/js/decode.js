@@ -731,6 +731,9 @@
     photo: "Выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
     filehash: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256, SHA-1 и SHA-512. Файл никуда не отправляется.",
     filetype: "Выбери файл, и сайт посмотрит по первым байтам, что это на самом деле. Файл никуда не отправляется.",
+    base64: "Введи текст, чтобы закодировать в Base64, или вставь Base64, чтобы раскодировать.",
+    sha256: "Введи текст, и сайт посчитает SHA-256.",
+    sha256file: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256. Файл никуда не отправляется.",
     subnet: "Введи адрес IPv4 с маской, например 192.168.1.10/24.",
     ports: "Введи номер порта или название службы.",
     mail: "Вставь заголовки письма. Gmail: открой письмо, ⋮, «Показать оригинал». Mail.ru: открой письмо, «Ещё», «Служебные заголовки».",
@@ -856,6 +859,10 @@
         : m.match ? `✓ Совпал (${m.algo}).` : "✗ Не совпал: это не тот файл или он изменён.";
       return { nodes: list.map(([n, v]) => line(n, v)), note };
     },
+    async sha256file(file) {
+      const out = await FILE_TOOLS.filehash(file);
+      return { ...out, nodes: out.nodes && out.nodes.filter((n) => n.querySelector(".dc-name").textContent === "SHA-256") };
+    },
     async filetype(file) {
       const r = F.detectType(await bytesOf(file.slice(0, 4096)), file.name);
       const nodes = [line("По содержимому", r.type), line("Расширение", r.ext ? `.${r.ext}` : "нет"),
@@ -898,6 +905,21 @@
       const pick = wanted[mode] === wanted.enc ? (r) => wanted.enc(r) : wanted.dec;
       last = [];
       for (const { s, rows } of results) for (const r of rows) if (pick(r)) { lines.push([nameOf(s, r), r.value]); if (mode === "enc") last.push({ s, r }); }
+    } else if (mode === "base64") {
+      last = [];
+      const seen = new Set();
+      for (const s of SCHEMES.filter((x) => x.id === "base64" || x.id === "base64url")) {
+        for (const r of await s.run(text, ctx)) {
+          if (seen.has(r.value)) continue;
+          seen.add(r.value);
+          lines.push([wanted.dec(r) ? r.label : s.name, r.value]);
+        }
+      }
+      lines.sort((a, b) => b[0].startsWith("←") - a[0].startsWith("←")); // раскодированное — сверху
+    } else if (mode === "sha256") {
+      last = [];
+      const keep = ["Введённое похоже на хеш", "SHA-256", "HMAC-SHA-256"];
+      lines = (await hashRows(text, ctx, key)).filter((r) => keep.includes(r.label)).map((r) => [r.label, r.value]);
     } else {
       last = [];
       const rows = mode === "auto" ? await autoDecode(text, ctx) : mode === "conv" ? convRows(text) : mode === "cipher" ? cipherRows(text, key) : mode === "pwd" ? pwdRows(text) : mode === "phish" ? phishRows(text) : mode === "jwt" ? jwtRows(text) : await hashRows(text, ctx, key);
@@ -914,6 +936,8 @@
       cipher: "В тексте нет букв для шифров.",
       hash: "Не получилось посчитать. Попробуй другую кодировку символов.",
       pwd: "", phish: "", jwt: "",
+      base64: "Для этого текста ничего не получилось.",
+      sha256: "Не получилось посчитать. Попробуй другую кодировку символов.",
     };
     info.textContent = lines.length ? (mode === "auto" ? `Найдено цепочек: ${lines.length}` : `Строк: ${lines.length}`) : empty[mode];
   }
@@ -946,26 +970,26 @@
   csSel.addEventListener("change", update);
   const modeBtns = [...document.querySelectorAll("[data-mode]")];
   const PLACE = { base: inp.placeholder, diff: "первый текст (старый вариант)", json: '{"name": "CyberZen"}', mail: "From: … Received: … (все заголовки письма)", headers: "strict-transport-security: max-age=31536000", subnet: "192.168.1.10/24", ports: "22 или ssh" };
-  const catBtns = [...document.querySelectorAll("[data-cat]")];
-  const lastIn = {}; // последний открытый инструмент в каждой категории
+  const heads = [...document.querySelectorAll("[data-sec]")];
   const btnOf = (m) => modeBtns.find((b) => b.dataset.mode === m);
   const setMode = (m) => {
     mode = m;
     const group = btnOf(m).dataset.group;
-    lastIn[group] = m;
-    catBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === group)));
+    heads.forEach((h) => { h.hidden = h.dataset.sec !== group; });
+    // в разделе с одним инструментом переключать нечего
+    document.querySelector(".tm-modes").hidden = modeBtns.filter((b) => b.dataset.group === group).length < 2;
     modeBtns.forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === m));
       b.hidden = b.dataset.group !== group;
     });
     $("d-check").hidden = m !== "enc";
-    $("d-keyrow").hidden = !(m === "cipher" || m === "hash");
+    $("d-keyrow").hidden = !["cipher", "hash", "sha256"].includes(m);
     $("d-genrow").hidden = m !== "pwd";
     $("d-in2row").hidden = m !== "diff";
     $("d-csrow").hidden = !!(TOOLS[m] || FILE_TOOLS[m]); // этим инструментам выбор кодировки символов не нужен
     $("d-filerow").hidden = !FILE_TOOLS[m];
     $("d-inrow").hidden = !!FILE_TOOLS[m];
-    $("d-hashrow").hidden = m !== "filehash";
+    $("d-hashrow").hidden = !["filehash", "sha256file"].includes(m);
     inp.placeholder = PLACE[m] || PLACE.base;
     inp.maxLength = ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
     inp.rows = m === "subnet" || m === "ports" ? 2 : 8;
@@ -985,10 +1009,6 @@
     else if (btnOf(h)) { view(true); setMode(h); window.scrollTo(0, 0); } // чужие якоря (например, #main) инструмент не меняют
   };
   modeBtns.forEach((b) => b.addEventListener("click", () => open(b.dataset.mode)));
-  catBtns.forEach((c) => c.addEventListener("click", () => {
-    const key = c.dataset.cat;
-    open(lastIn[key] || modeBtns.find((b) => b.dataset.group === key).dataset.mode);
-  }));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
   window.addEventListener("popstate", fromHash);
   $("d-clear").addEventListener("click", () => { inp.value = ""; inp2.value = ""; fileIn.value = ""; expectIn.value = ""; update(); if (!FILE_TOOLS[mode]) inp.focus(); });
