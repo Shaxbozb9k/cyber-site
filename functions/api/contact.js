@@ -1,7 +1,7 @@
 // POST /api/contact { name, email, message, website } — сообщение из формы связи сохраняется в базе.
 // Защита: Origin и JSON, поле-ловушка для ботов (website), ограничение частоты по адресу и общий дневной предел,
 // проверка длины и формата, удаление управляющих символов. Читает сообщения только админ.
-import { allow, checkPost, cleanEmail, clientIp, fail, json, now, readJson } from "../_lib/core.js";
+import { allowAll, checkPost, cleanEmail, clientIp, fail, json, now, readJson } from "../_lib/core.js";
 import { maskEmail, sendOwner, tgEscape } from "../_lib/telegram.js";
 
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -24,9 +24,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!email) return fail("bad_email");
   if (message.length < 10 || message.length > 2000) return fail("bad_msg");
 
-  const okIp = await allow(env, `contact:ip:${clientIp(request)}`, 5, 3600);
-  const okAll = await allow(env, "contact:all", 300, 86400); // потолок на случай распределённого спама
-  if (!okIp || !okAll) return fail("rate", 429, { "Retry-After": "3600" });
+  const allowed = await allowAll(env, [
+    [`contact:ip:${clientIp(request)}`, 5, 3600],
+    ["contact:all", 300, 86400], // потолок на случай распределённого спама
+  ]);
+  if (!allowed) return fail("rate", 429, { "Retry-After": "3600" });
 
   await env.DB.prepare("INSERT INTO messages (name, email, body, created_at, is_read) VALUES (?1, ?2, ?3, ?4, 0)")
     .bind(name, email, message, now()).run();

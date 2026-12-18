@@ -1,0 +1,229 @@
+// Регресс-тесты защиты: настоящие обработчики API и миграции, база — SQLite в памяти. Сети нет.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+
+import { onRequestPost as login } from "../functions/api/login.js";
+import { onRequestPost as signup } from "../functions/api/signup.js";
+import { onRequestPost as verify } from "../functions/api/verify.js";
+import { onRequestPost as resend } from "../functions/api/resend.js";
+import { onRequestPost as forgot } from "../functions/api/forgot.js";
+import { onRequestPost as reset } from "../functions/api/reset.js";
+import { onRequestPost as contact } from "../functions/api/contact.js";
+import { onRequestGet as account } from "../functions/api/account.js";
+import { onRequestGet as profile } from "../functions/api/profile.js";
+import { onRequestGet as me } from "../functions/api/me.js";
+
+const ORIGIN = "http://localhost";
+const MIGRATIONS = new URL("../migrations/", import.meta.url);
+const OWNER_PW = "owner passphrase 123";
+const OTHER_PW = "stranger passphrase 456";
+
+// Мини-замена D1: ровно те методы, которыми пользуется код.
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  for (const f of readdirSync(MIGRATIONS).filter((n) => n.endsWith(".sql")).sort()) db.exec(readFileSync(new URL(f, MIGRATIONS), "utf8"));
+  const prepare = (sql, args = []) => {
+    const stmt = () => db.prepare(sql.replace(/\?(\d+)/g, "$$p$1"));
+    const params = () => {
+      const used = [...new Set([...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1])))];
+      return used.length ? [Object.fromEntries(used.map((n) => [`$p${n}`, args[n - 1]]))] : [];
+    };
+    return {
+      bind: (...a) => prepare(sql, a),
+      first: async () => stmt().get(...params()) ?? null,
+      all: async () => ({ results: stmt().all(...params()) }),
+      run: async () => {
+        const r = stmt().run(...params());
+        return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
+      },
+    };
+  };
+  return {
+    prepare,
+    batch: async (list) => {
+      const out = [];
+      for (const s of list) out.push(await s.run());
+      return out;
+    },
+    one: (sql, ...a) => db.prepare(sql).get(...a),
+  };
+}
+
+// Окружение с перехватом писем: в DEV_MODE ссылка выводится в console.log.
+function setup(t) {
+  const mails = [];
+  t.mock.method(console, "log", (line) => {
+    const m = /^\[DEV MAIL\] to=(\S+) .*link=(\S+)$/.exec(String(line));
+    if (m) mails.push({ to: m[1], link: m[2] });
+  });
+  const env = { DB: d1(), DEV_MODE: "1" };
+  const call = async (handler, body, ip = "10.0.0.1") => {
+    const jobs = [];
+    const request = new Request(`${ORIGIN}/api/x`, {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", "CF-Connecting-IP": ip },
+      body: JSON.stringify(body),
+    });
+    const res = await handler({ request, env, waitUntil: (p) => jobs.push(p) });
+    await Promise.all(jobs);
+    return { status: res.status, body: await res.json(), cookie: res.headers.get("Set-Cookie") };
+  };
+  const lastToken = (to) => {
+    const m = mails.filter((x) => x.to === to && x.link !== "-").at(-1);
+    return m && new URL(m.link).searchParams.get("token");
+  };
+  return { env, call, mails, lastToken };
+}
+
+const form = (email, password, username) => ({
+  email, password, password2: password, username, first_name: "Иван", last_name: "Петров",
+  birth_date: "1990-01-01", country: "Узбекистан", city: "Ташкент", terms: true,
+});
+const verified = (env, email) => env.DB.one("SELECT email_verified AS v FROM users WHERE email = ?", email).v;
+
+// Регистрация и подтверждение почты её владельцем.
+async function makeUser(s, email) {
+  assert.equal((await s.call(signup, form(email, OWNER_PW, "owner_nick"), "10.9.9.9")).status, 202);
+  assert.equal((await s.call(verify, { token: s.lastToken(email), password: OWNER_PW }, "10.9.9.9")).status, 200);
+}
+
+// ---------- 1. нельзя запереть чужой вход ----------
+test("вход: перебор с чужого адреса не закрывает вход владельцу", async (t) => {
+  const s = setup(t);
+  await makeUser(s, "owner@example.com");
+  const statuses = [];
+  for (let i = 0; i < 60; i++) statuses.push((await s.call(login, { email: "owner@example.com", password: "wrong" }, "6.6.6.6")).status);
+  assert.equal(statuses.filter((x) => x === 401).length, 10, "с одного адреса по одной почте только 10 попыток");
+  assert.equal(statuses.at(-1), 429);
+  assert.equal((await s.call(login, { email: "owner@example.com", password: OWNER_PW }, "7.7.7.7")).status, 200);
+});
+
+test("вход: перебор с многих адресов упирается в общий потолок по почте", async (t) => {
+  const s = setup(t);
+  let passed = 0;
+  for (let i = 0; i < 150; i++) {
+    const r = await s.call(login, { email: "owner@example.com", password: "wrong" }, `6.6.${Math.floor(i / 10)}.1`);
+    if (r.status === 401) passed++;
+  }
+  assert.equal(passed, 100);
+});
+
+for (const [name, handler, body] of [
+  ["сброс пароля", forgot, () => ({ email: "owner@example.com" })],
+  ["повторное письмо", resend, () => ({ email: "owner@example.com" })],
+  ["регистрация", signup, () => form("owner@example.com", OTHER_PW, "somebody")],
+]) {
+  test(`${name}: чужой адрес не расходует лимит владельца почты`, async (t) => {
+    const s = setup(t);
+    for (let i = 0; i < 30; i++) await s.call(handler, body(), "6.6.6.6");
+    assert.equal((await s.call(handler, body(), "7.7.7.7")).status, 202);
+  });
+}
+
+// ---------- 2. чужой пароль на чужой почте ----------
+test("подтверждение почты требует пароль, заданный при регистрации", async (t) => {
+  const s = setup(t);
+  const email = "victim@example.com";
+  await s.call(signup, form(email, OTHER_PW, "stranger"), "6.6.6.6");
+  await s.call(signup, form(email, OWNER_PW, "victim"), "7.7.7.7"); // владелец получает новую ссылку
+  const token = s.lastToken(email);
+  assert.equal((await s.call(verify, { token })).status, 403, "одной ссылки мало");
+  assert.equal((await s.call(verify, { token, password: OWNER_PW })).status, 403);
+  assert.equal(verified(s.env, email), 0);
+  assert.equal((await s.call(login, { email, password: OTHER_PW }, "6.6.6.6")).status, 403, "чужой так и не вошёл");
+});
+
+test("владелец почты забирает неподтверждённый аккаунт через сброс пароля", async (t) => {
+  const s = setup(t);
+  const email = "victim@example.com";
+  await s.call(signup, form(email, OTHER_PW, "stranger"), "6.6.6.6");
+  const oldVerify = s.lastToken(email);
+  assert.equal((await s.call(forgot, { email }, "7.7.7.7")).status, 202);
+  const token = s.lastToken(email);
+  assert.notEqual(token, oldVerify, "пришла ссылка сброса");
+  assert.equal((await s.call(reset, { token, password: OWNER_PW }, "7.7.7.7")).status, 200);
+  assert.equal(verified(s.env, email), 1);
+  assert.equal((await s.call(login, { email, password: OWNER_PW }, "7.7.7.7")).status, 200);
+  assert.equal((await s.call(login, { email, password: OTHER_PW }, "6.6.6.6")).status, 401);
+  assert.equal((await s.call(verify, { token: oldVerify, password: OTHER_PW }, "6.6.6.6")).status, 400, "старая ссылка сгорела");
+});
+
+test("обычная регистрация: ссылка и свой пароль подтверждают почту один раз", async (t) => {
+  const s = setup(t);
+  const email = "owner@example.com";
+  await s.call(signup, form(email, OWNER_PW, "owner_nick"));
+  const token = s.lastToken(email);
+  assert.equal((await s.call(verify, { token, password: "typo typo typo" })).status, 403);
+  assert.equal((await s.call(verify, { token, password: OWNER_PW })).status, 200, "после опечатки ссылка жива");
+  assert.equal(verified(s.env, email), 1);
+  assert.equal((await s.call(verify, { token, password: OWNER_PW })).status, 400);
+});
+
+// ---------- 3. форма связи ----------
+test("форма связи: один адрес не выключает её всем", async (t) => {
+  const s = setup(t);
+  const msg = { name: "Имя", email: "a@example.com", message: "достаточно длинное сообщение" };
+  for (let i = 0; i < 400; i++) await s.call(contact, msg, "6.6.6.6");
+  assert.equal((await s.call(contact, msg, "7.7.7.7")).status, 202);
+  assert.equal(s.env.DB.one("SELECT count(*) AS n FROM messages").n, 6);
+});
+
+// ---------- админ: второй шаг для чтения данных и короткая сессия ----------
+const DAY = 86400;
+const ADMIN = "boss@example.com";
+
+async function signIn(s, email) {
+  await makeUser(s, email);
+  const r = await s.call(login, { email, password: OWNER_PW });
+  assert.equal(r.status, 200);
+  const cookie = r.cookie.split(";")[0];
+  const get = async (handler) => {
+    const res = await handler({ request: new Request(`${ORIGIN}/api/x`, { headers: { Cookie: cookie } }), env: s.env });
+    return { status: res.status, body: await res.json() };
+  };
+  return { setCookie: r.cookie, get };
+}
+const sql = (s, q) => s.env.DB.prepare(q).run();
+const lifetime = (s) => s.env.DB.one("SELECT expires_at - created_at AS n FROM sessions").n;
+
+test("админ без второго шага не читает анкету и список входов", async (t) => {
+  const s = setup(t);
+  s.env.ADMIN_EMAIL = ADMIN;
+  const { get } = await signIn(s, ADMIN);
+  for (const state of ["enroll", "required"]) {
+    if (state === "required") await sql(s, "UPDATE users SET totp_enabled = 1");
+    assert.equal((await get(me)).body.user.mfa, state);
+    for (const handler of [account, profile]) {
+      const r = await get(handler);
+      assert.equal(r.status, 403, state);
+      assert.equal(r.body.error, "mfa");
+    }
+  }
+  await sql(s, "UPDATE sessions SET mfa_ok = 1");
+  assert.equal((await get(account)).status, 200);
+  assert.equal((await get(profile)).status, 200);
+});
+
+test("обычный пользователь читает свои данные как раньше, сессия 14 дней", async (t) => {
+  const s = setup(t);
+  s.env.ADMIN_EMAIL = ADMIN;
+  const { get, setCookie } = await signIn(s, "user@example.com");
+  assert.equal((await get(account)).status, 200);
+  assert.equal((await get(profile)).status, 200);
+  assert.equal(lifetime(s), 14 * DAY);
+  assert.match(setCookie, new RegExp(`Max-Age=${14 * DAY}(;|$)`));
+  await sql(s, `UPDATE sessions SET created_at = created_at - ${2 * DAY}`);
+  assert.equal((await get(account)).status, 200);
+});
+
+test("сессия админа живёт сутки, в том числе выданная раньше на 14 дней", async (t) => {
+  const s = setup(t);
+  s.env.ADMIN_EMAIL = ADMIN;
+  const { get, setCookie } = await signIn(s, ADMIN);
+  assert.equal(lifetime(s), DAY);
+  assert.match(setCookie, new RegExp(`Max-Age=${DAY}(;|$)`));
+  await sql(s, `UPDATE sessions SET created_at = created_at - ${DAY + 60}, expires_at = expires_at + ${13 * DAY}`);
+  assert.equal((await get(me)).body.user, null);
+});

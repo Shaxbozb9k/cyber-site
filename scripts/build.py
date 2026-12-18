@@ -376,8 +376,14 @@ def build_reset():
 
 def build_verify():
     form = """        <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
+        <form id="verify-form" class="form" novalidate hidden>
+          <label for="a-pw">Пароль, который вы задали при регистрации</label>
+          <input id="a-pw" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="btn primary" type="submit">Подтвердить почту</button>
+        </form>
+        <p class="tool-note" id="v-forgot" hidden>Не помните пароль или регистрировались не вы? <a href="/forgot">Задайте новый по ссылке на почту</a>: это тоже подтвердит адрес.</p>
         <p><a class="btn primary" id="v-go" href="/login" hidden data-i18n="au.v.go">Перейти ко входу</a></p>"""
-    return form_page("au.verify", "Подтверждение почты", "Одну секунду.", "$ verify", form, "verify", "Подтверждение почты")
+    return form_page("au.verify", "Подтверждение почты", "Введите пароль, чтобы подтвердить адрес.", "$ verify", form, "verify", "Подтверждение почты")
 
 
 def build_account():

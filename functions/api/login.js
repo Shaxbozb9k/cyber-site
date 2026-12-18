@@ -1,6 +1,6 @@
 // POST /api/login  { email, password }
 import {
-  allow, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson, tgFactorOn,
+  allowAll, audit, checkPassword, checkPost, cleanEmail, cleanup, clientIp, createSession, fail, isAdmin, json, mfaState, readJson, tgFactorOn,
   withBlockedColumn,
 } from "../_lib/core.js";
 import { adminLockedUntil } from "../_lib/tglogin.js";
@@ -15,9 +15,12 @@ export async function onRequestPost({ request, env }) {
   if (!email) return fail("invalid", 401);
 
   const ip = clientIp(request);
-  const okIp = await allow(env, `login:ip:${ip}`, 30, 900);
-  const okMail = await allow(env, `login:email:${email}`, 10, 900);
-  if (!okIp || !okMail) {
+  const allowed = await allowAll(env, [
+    [`login:ip:${ip}`, 30, 900],
+    [`login:pair:${ip}:${email}`, 10, 900],
+    [`login:email:${email}`, 100, 900], // потолок против перебора с многих адресов
+  ]);
+  if (!allowed) {
     await audit(env, request, "login.blocked", email);
     return fail("rate", 429, { "Retry-After": "900" });
   }
@@ -50,8 +53,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   await cleanup(env);
-  const s = await createSession(env, request, row.id);
   const admin = isAdmin(env, row);
+  const s = await createSession(env, request, row.id, admin);
   await audit(env, request, admin ? "login.ok.admin" : "login.ok", email);
   // Для админа вход по паролю — только первый шаг: до ввода кода из приложения админские запросы закрыты.
   return json(

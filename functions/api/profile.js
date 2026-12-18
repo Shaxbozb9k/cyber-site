@@ -1,6 +1,7 @@
 // GET  /api/profile — анкета вошедшего пользователя (и его почта: её показываем, но менять нельзя).
 // POST /api/profile { first_name, last_name, middle_name?, birth_date, country, city, username? } — сохранить правки.
 // Почта не меняется: она связана со входом и письмами. Никнейм меняют обычные пользователи, у администратора он закреплён.
+// Администратору анкета доступна только после второго шага.
 // У администратора личные поля необязательны: его учётка заведена раньше анкеты.
 import { allow, audit, checkPost, fail, getSession, json, readJson } from "../_lib/core.js";
 import { readPerson, readUsername } from "../_lib/profile.js";
@@ -10,6 +11,7 @@ const COLS = "first_name, last_name, middle_name, birth_date, country, city, use
 export async function onRequestGet({ request, env }) {
   const s = await getSession(env, request);
   if (!s) return fail("auth", 401);
+  if (s.user.admin && s.user.mfa !== "ok") return fail("mfa", 403);
   const p = await env.DB.prepare(`SELECT ${COLS} FROM users WHERE id = ?1`).bind(s.user.id).first();
   return json({ profile: { ...(p || {}), email: s.user.email, admin: s.user.admin } });
 }

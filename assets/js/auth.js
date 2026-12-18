@@ -398,13 +398,30 @@
     const token = params.get("token");
     history.replaceState(null, "", location.pathname); // токен не остаётся в адресной строке и истории
     if (!token) return setStatus("au.v.bad", "bad");
-    const r = await api("verify", { token });
-    if (r.data && r.data.ok) {
-      setStatus("au.v.ok", "ok");
-      $("v-go").hidden = false;
-    } else {
-      setStatus(r.net ? "au.e.net" : "au.v.bad", "bad");
-    }
+    const form = $("verify-form");
+    form.hidden = false;
+    $("v-forgot").hidden = false;
+    setStatus("", "");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = form.elements.password.value;
+      if (!password) return setStatus("au.v.pw", "bad");
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      setStatus("au.s.wait", "warn");
+      const r = await api("verify", { token, password });
+      btn.disabled = false;
+      if (r.data && r.data.ok) {
+        form.hidden = true;
+        $("v-forgot").hidden = true;
+        setStatus("au.v.ok", "ok");
+        $("v-go").hidden = false;
+        return;
+      }
+      const code = r.data && r.data.error;
+      if (code === "bad_password") return setStatus("au.v.pw", "bad");
+      setStatus(code === "invalid" ? "au.v.bad" : errKey(r), "bad");
+    });
   }
 
   // ---------- аккаунт ----------
@@ -666,6 +683,13 @@
     showRole();
     $("acc").hidden = false;
     setStatus("", "");
+    // Админу до второго шага сервер не отдаёт ни анкету, ни входы: прячем эти блоки, остаётся кнопка «Пройти второй шаг».
+    if (me.admin && me.mfa !== "ok") {
+      $("acc-name").textContent = me.email;
+      $("acc-ava").textContent = (Array.from(me.email.trim())[0] || "?").toUpperCase();
+      document.querySelectorAll("#acc .acc-card").forEach((e) => { e.hidden = true; });
+      return;
+    }
     initSummary();
     initProfile();
     initChange();

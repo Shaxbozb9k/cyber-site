@@ -1,7 +1,7 @@
 // POST /api/signup  { email, password, password2, first_name, last_name, middle_name?, birth_date, country, city, username, terms }
 // Всегда отвечает одинаково (202), есть такая почта или нет: по ответу нельзя узнать, кто зарегистрирован.
 import {
-  allow, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
+  allowAll, audit, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken,
   passwordProblem, passwordRecord, readJson, sendVerifyMail, now,
 } from "../_lib/core.js";
 import { readPerson, readUsername } from "../_lib/profile.js";
@@ -35,9 +35,12 @@ export async function onRequestPost({ request, env }) {
   const lang = "ru";
 
   const ip = clientIp(request);
-  const okIp = await allow(env, `signup:ip:${ip}`, 5, 3600);
-  const okMail = await allow(env, `signup:email:${email}`, 3, 3600);
-  if (!okIp || !okMail) {
+  const allowed = await allowAll(env, [
+    [`signup:ip:${ip}`, 5, 3600],
+    [`signup:pair:${ip}:${email}`, 3, 3600],
+    [`signup:email:${email}`, 12, 3600],
+  ]);
+  if (!allowed) {
     await audit(env, request, "signup.blocked", email);
     return fail("rate", 429, { "Retry-After": "3600" });
   }

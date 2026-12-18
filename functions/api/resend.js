@@ -1,7 +1,7 @@
 // POST /api/resend  { email, lang } — повторная отправка письма с подтверждением.
 // Всегда отвечает 202: нельзя узнать, есть ли такая почта.
 import {
-  allow, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken, readJson, sendVerifyMail,
+  allowAll, checkPost, cleanEmail, clientIp, fail, json, mailConfigured, newVerifyToken, readJson, sendVerifyMail,
 } from "../_lib/core.js";
 
 export async function onRequestPost({ request, env }) {
@@ -14,9 +14,13 @@ export async function onRequestPost({ request, env }) {
   if (!email) return fail("bad_email");
   const lang = "ru";
 
-  const okIp = await allow(env, `resend:ip:${clientIp(request)}`, 5, 3600);
-  const okMail = await allow(env, `resend:email:${email}`, 3, 3600);
-  if (!okIp || !okMail) return fail("rate", 429, { "Retry-After": "3600" });
+  const ip = clientIp(request);
+  const allowed = await allowAll(env, [
+    [`resend:ip:${ip}`, 5, 3600],
+    [`resend:pair:${ip}:${email}`, 3, 3600],
+    [`resend:email:${email}`, 12, 3600],
+  ]);
+  if (!allowed) return fail("rate", 429, { "Retry-After": "3600" });
 
   const row = await env.DB.prepare("SELECT id, email_verified FROM users WHERE email = ?1").bind(email).first();
   if (row && row.email_verified === 0) {

@@ -1,12 +1,13 @@
 // GET  /api/account — сводка по своему аккаунту: дата регистрации, предыдущий вход, активные входы (сессии).
 // POST /api/account { action: "logout_others" } — закрыть все входы, кроме текущего.
 // Каждый видит только своё: идентификатор пользователя берётся из сессии, а не из запроса. Токены и их хэши наружу не отдаются.
-// Админу для действий нужен пройденный второй шаг (как для правки профиля).
+// Админу и для чтения, и для действий нужен пройденный второй шаг.
 import { allow, audit, checkPost, fail, getSession, json, now, readJson } from "../_lib/core.js";
 
 export async function onRequestGet({ request, env }) {
   const s = await getSession(env, request);
   if (!s) return fail("auth", 401);
+  if (s.user.admin && s.user.mfa !== "ok") return fail("mfa", 403);
   const t = now();
   const u = await env.DB.prepare("SELECT created_at FROM users WHERE id = ?1").bind(s.user.id).first();
   // «Предыдущий вход»: вход, который был до нынешнего (самая свежая запись журнала входа это и есть текущая сессия).

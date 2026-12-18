@@ -8,6 +8,7 @@ const enc = new TextEncoder();
 // Cloudflare Workers разрешает PBKDF2 не больше 100 000 итераций.
 export const PBKDF2_ITER = 100000;
 const SESSION_TTL = 14 * 24 * 3600;
+const ADMIN_SESSION_TTL = 24 * 3600; // у админа прав больше, поэтому вход живёт сутки
 const VERIFY_TTL = 24 * 3600;
 
 // ---------- байты и токены ----------
@@ -110,6 +111,15 @@ export async function allow(env, key, limit, windowSec) {
   return row.count <= limit;
 }
 
+// Несколько лимитов по очереди: после первого отказа следующие счётчики не растут. Порядок: адрес, пара «адрес + почта»,
+// общий по почте. Так заблокированные запросы одного адреса не расходуют чужой или общий лимит и не запирают владельца.
+export async function allowAll(env, rules) {
+  for (const [key, limit, windowSec] of rules) {
+    if (!(await allow(env, key, limit, windowSec))) return false;
+  }
+  return true;
+}
+
 // ---------- сессии ----------
 const isHttps = (request) => new URL(request.url).protocol === "https:";
 const cookieName = (request) => (isHttps(request) ? "__Host-sid" : "sid");
@@ -129,14 +139,15 @@ export function sessionCookie(request, token, maxAge) {
   return attrs.join("; ");
 }
 
-export async function createSession(env, request, userId) {
+export async function createSession(env, request, userId, admin = false) {
+  const ttl = admin ? ADMIN_SESSION_TTL : SESSION_TTL;
   const token = randomToken(32);
   const csrf = randomToken(24);
   const t = now();
   await env.DB.prepare(
     "INSERT INTO sessions (token_hash, user_id, csrf, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
-  ).bind(await sha256hex(token), userId, csrf, t, t + SESSION_TTL).run();
-  return { csrf, cookie: sessionCookie(request, token, SESSION_TTL) };
+  ).bind(await sha256hex(token), userId, csrf, t, t + ttl).run();
+  return { csrf, cookie: sessionCookie(request, token, ttl) };
 }
 
 // Колонка users.blocked_at появляется с миграцией 0006. Пока миграция не применена, запрос выполняется без неё:
@@ -156,13 +167,15 @@ export async function getSession(env, request) {
   const hash = await sha256hex(token);
   // Заблокированный владельцем пользователь сессию не получает: ни старую, ни новую.
   const row = await withBlockedColumn((has) => env.DB.prepare(
-    `SELECT s.token_hash, s.csrf, s.mfa_ok, u.id, u.email, u.email_verified, u.totp_enabled,
+    `SELECT s.token_hash, s.csrf, s.mfa_ok, s.created_at, u.id, u.email, u.email_verified, u.totp_enabled,
             (SELECT value FROM settings WHERE key = 'mfa_tg') AS mfa_tg
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?1 AND s.expires_at > ?2${has ? " AND u.blocked_at IS NULL" : ""}`
   ).bind(hash, now()).first());
   if (!row) return null;
   const admin = isAdmin(env, row);
+  // Срок админа проверяется и здесь: сессии, выданные раньше на 14 дней, тоже живут не дольше суток.
+  if (admin && row.created_at + ADMIN_SESSION_TTL <= now()) return null;
   return {
     tokenHash: row.token_hash,
     csrf: row.csrf,

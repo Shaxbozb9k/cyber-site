@@ -8,14 +8,14 @@
   <meta name="theme-color" content="#000000">
   <meta name="robots" content="noindex">
   <title>Подтверждение почты — CyberZen</title>
-  <meta name="description" content="Одну секунду.">
+  <meta name="description" content="Введите пароль, чтобы подтвердить адрес.">
   <link rel="canonical" href="https://cyberzen.uz/verify">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=fab237f99a">
-  <script src="/assets/js/main.js?v=fab237f99a" defer></script>
-  <script src="/assets/js/auth.js?v=fab237f99a" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=76bf38f17d">
+  <script src="/assets/js/main.js?v=76bf38f17d" defer></script>
+  <script src="/assets/js/auth.js?v=76bf38f17d" defer></script>
 </head>
 <body>
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -43,12 +43,18 @@
     <section class="page-head">
       <div class="wrap">
         <h1 data-i18n="au.verify.title">Подтверждение почты</h1>
-        <p data-i18n="au.verify.lead">Одну секунду.</p>
+        <p data-i18n="au.verify.lead">Введите пароль, чтобы подтвердить адрес.</p>
       </div>
     </section>
     <section class="section">
       <div class="wrap">
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>
+        <form id="verify-form" class="form" novalidate hidden>
+          <label for="a-pw">Пароль, который вы задали при регистрации</label>
+          <input id="a-pw" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="btn primary" type="submit">Подтвердить почту</button>
+        </form>
+        <p class="tool-note" id="v-forgot" hidden>Не помните пароль или регистрировались не вы? <a href="/forgot">Задайте новый по ссылке на почту</a>: это тоже подтвердит адрес.</p>
         <p><a class="btn primary" id="v-go" href="/login" hidden data-i18n="au.v.go">Перейти ко входу</a></p>
       </div>
     </section>
