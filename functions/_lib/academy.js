@@ -19,6 +19,15 @@ const UI = {
   sources: { ru: "Программа составлена по открытым материалам:", uz: "Dastur oçiq materiallar asosida tuzilgan:", en: "The curriculum is based on open materials by:" },
   missing: { ru: "Этот урок ещё не написан.", uz: "Bu dars hali yozilmagan.", en: "This lesson is not written yet." },
   count: { ru: "уроков", uz: "dars", en: "lessons" },
+  quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
+  quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
+  cards: { ru: "Карточки для памяти", uz: "Yodlaş kartoçkalari", en: "Memory cards" },
+  cardsHint: { ru: "Сначала ответь про себя, потом нажми на карточку.", uz: "Avval özingiz javob bering, keyin kartoçkani bosing.", en: "Answer in your head first, then tap the card." },
+  again: { ru: "Пройти заново", uz: "Qaytadan", en: "Start again" },
+  wrong: { ru: "Повторить ошибки", uz: "Xatolarni takrorlaş", en: "Retry mistakes" },
+  result: { ru: "Результат", uz: "Natija", en: "Score" },
+  last: { ru: "Прошлый результат", uz: "Oldingi natija", en: "Last score" },
+  days: { ru: "дн. назад", uz: "kun oldin", en: "days ago" },
 };
 
 export const langOf = (request) => /(?:^|;\s*)cz_lang=(en|ru|uz)\b/.exec(request.headers.get("Cookie") || "")?.[1] || "en";
@@ -41,10 +50,46 @@ async function published(env) {
   return map;
 }
 
+// Текст урока в базе: обычный HTML, а в конце по желанию блоки простым текстом:
+//   [quiz]    ? вопрос / + верный ответ / - неверный / = объяснение
+//   [cards]   вопрос :: ответ
+export function splitLesson(source) {
+  const [html, ...rest] = String(source).split(/^[ \t]*\[(quiz|cards)\][ \t]*\r?$/m);
+  const questions = [], cards = [];
+  for (let i = 0; i < rest.length; i += 2) {
+    for (const line of rest[i + 1].split("\n").map((l) => l.trim()).filter(Boolean)) {
+      if (rest[i] === "cards") {
+        const at = line.indexOf("::");
+        if (at > 0) cards.push([line.slice(0, at).trim(), line.slice(at + 2).trim()]);
+        continue;
+      }
+      const mark = line[0], text = line.slice(1).trim(), q = questions[questions.length - 1];
+      if (mark === "?") questions.push({ text, options: [], why: "" });
+      else if (q && (mark === "+" || mark === "-")) q.options.push({ text, ok: mark === "+" });
+      else if (q && mark === "=") q.why = text;
+    }
+  }
+  // вопрос без выбора или без верного ответа не показывается
+  return { html, cards, questions: questions.filter((q) => q.options.length > 1 && q.options.some((o) => o.ok)) };
+}
+
+function extras(lang, id, { questions, cards }) {
+  const t = (k) => esc(UI[k][lang]);
+  let out = "";
+  if (questions.length) {
+    const list = questions.map((q, i) => `<div class="ac-q"><p><b>${i + 1}.</b> ${esc(q.text)}</p><div class="ac-opts">${q.options.map((o) => `<button type="button" class="ac-opt" data-ok="${o.ok ? 1 : 0}">${esc(o.text)}</button>`).join("")}</div><p class="ac-why" hidden>${esc(q.why)}</p></div>`).join("");
+    out += `\n      <section class="ac-quiz" data-lesson="${esc(id)}" data-result="${t("result")}" data-last="${t("last")}" data-days="${t("days")}"><h2>${t("quiz")}</h2><p class="tool-note">${t("quizHint")}</p>${list}<p class="ac-score" role="status"></p><p class="row"><button type="button" class="btn primary small ac-wrong" hidden>${t("wrong")}</button> <button type="button" class="btn small ac-again" hidden>${t("again")}</button></p></section>`;
+  }
+  if (cards.length) {
+    out += `\n      <section class="ac-cards"><h2>${t("cards")}</h2><p class="tool-note">${t("cardsHint")}</p><div>${cards.map(([q, a]) => `<button type="button" class="ac-card" aria-pressed="false"><span>${esc(q)}</span><b>${esc(a)}</b></button>`).join("")}</div></section>`;
+  }
+  return out;
+}
+
 const pick = (lang, have) => [lang, "ru", "uz", "en"].find((l) => have.includes(l));
 
-function respond(request, env, { title, body, status = 200, canonical }) {
-  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex: true }), status, request);
+function respond(request, env, { title, body, status = 200, canonical, scripts = [] }) {
+  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex: true, scripts }), status, request);
   res.headers.set("Cache-Control", "private, no-store"); // страница зависит от входа и языка
   return res;
 }
@@ -100,6 +145,7 @@ export async function lessonPage(env, request, id) {
   if (!use) return stop(404, UI.missing[lang]);
   const row = await env.DB.prepare("SELECT title, body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(id, use).first();
   if (!row) return stop(404, UI.missing[lang]);
-  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${sanitize(row.body)}</article>\n${back}`);
-  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}` });
+  const lesson = splitLesson(row.body);
+  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${sanitize(lesson.html)}</article>${extras(use, id, lesson)}\n${back}`);
+  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js"] });
 }

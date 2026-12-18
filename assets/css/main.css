@@ -779,3 +779,25 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-level small { display: block; color: var(--muted); }
 .logo .ac-word { color: var(--red-text); white-space: pre; }
 @media (max-width: 420px) { .logo .ac-word { font-size: .8em; } }
+
+.ac-quiz, .ac-cards { max-width: 68ch; margin: 2.5rem 0; }
+.ac-quiz h2, .ac-cards h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }
+.ac-q { border: 1px solid var(--line); padding: 1rem; margin-bottom: 1rem; }
+.ac-q.ok { border-color: #2e9e5b; }
+.ac-q.bad { border-color: var(--red); }
+.ac-q p, .ac-opt, .ac-card { overflow-wrap: anywhere; }
+.ac-q p { margin: 0 0 .75rem; }
+.ac-opts { display: grid; gap: .5rem; }
+.ac-opt { text-align: left; font: inherit; color: var(--ink); background: transparent; border: 1px solid #44444d; padding: .55rem .8rem; cursor: pointer; }
+.ac-opt:hover:not(:disabled) { border-color: #fff; }
+.ac-opt:disabled { cursor: default; }
+.ac-opt.ok { border-color: #2e9e5b; background: rgba(46, 158, 91, .18); }
+.ac-opt.bad { border-color: var(--red); background: rgba(229, 9, 20, .18); }
+.ac-q .ac-why { margin: .75rem 0 0; color: var(--muted); }
+.ac-score { font: 600 1.05rem var(--mono); }
+.ac-cards > div { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.ac-card { font: inherit; color: var(--ink); background: transparent; border: 1px solid #44444d; padding: 1rem; min-height: 6.5rem; cursor: pointer; }
+.ac-card b { display: none; color: var(--red-text); }
+.ac-card[aria-pressed="true"] { border-color: var(--red); }
+.ac-card[aria-pressed="true"] span { display: none; }
+.ac-card[aria-pressed="true"] b { display: block; }

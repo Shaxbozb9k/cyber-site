@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lessonPage, mapPage } from "../functions/_lib/academy.js";
+import { lessonPage, mapPage, splitLesson } from "../functions/_lib/academy.js";
 import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
 import { siteBase } from "../functions/_lib/core.js";
@@ -89,4 +89,12 @@ test("админка: урок сохраняется, неизвестный к
   assert.equal((await (await send({ ...good, slug: "nope" })).json()).error, "bad_slug");
   assert.equal((await (await send({ ...good, lang: "de" })).json()).error, "bad_lang");
   assert.equal((await send(good, "")).status, 401);
+});
+
+test("урок: викторина и карточки отделяются от текста, вопрос без верного ответа пропускается", () => {
+  const x = splitLesson("<p>a [quiz] b</p>\r\n[quiz]\r\n? Q1\r\n+ да\r\n- нет\r\n= потому\r\n? без ответа\r\n- x\r\n- y\r\n[cards]\r\nпорт 22 :: SSH\r\n");
+  assert.equal(x.html.trim(), "<p>a [quiz] b</p>");
+  assert.deepEqual(x.questions, [{ text: "Q1", options: [{ text: "да", ok: true }, { text: "нет", ok: false }], why: "потому" }]);
+  assert.deepEqual(x.cards, [["порт 22", "SSH"]]);
+  assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], questions: [] });
 });

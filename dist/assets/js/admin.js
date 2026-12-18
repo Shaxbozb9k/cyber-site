@@ -130,7 +130,7 @@
         { n: "slug", label: "Код урока (виден на карте /academy, например network)", type: "text", max: 60 },
         { n: "lang", label: "Язык", type: "select", options: [["uz", "Oʻzbekcha"], ["ru", "Русский"], ["en", "English"]] },
         { n: "title", label: "Заголовок", type: "text", max: 200 },
-        { n: "body", label: "Текст (HTML, те же теги, что в статьях)", type: "textarea", rows: 22, max: 100000 },
+        { n: "body", label: "Текст (HTML). В конце можно [quiz]: ? вопрос, + верно, - неверно, = почему; и [cards]: вопрос :: ответ", type: "textarea", rows: 22, max: 100000 },
       ],
       blank: () => ({ slug: "", lang: "uz", title: "", body: "", published: 0 }),
       url: (i) => `/academy/${i.slug}`,
