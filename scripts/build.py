@@ -89,6 +89,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
   <script src="/assets/js/i18n-dict.js?v={ASSET_V}"></script>
   <script src="/assets/js/i18n.js?v={ASSET_V}"></script>
 {robots}  <title>{title if shell else esc(title)}</title>
