@@ -21,6 +21,8 @@ const UI = {
   count: { ru: "уроков", uz: "dars", en: "lessons" },
   quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
   quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
+  start: { ru: "Прочитал, начать викторину", uz: "Öqib böldim, viktorinani boşlaş", en: "I've read it, start the quiz" },
+  reread: { ru: "← Вернуться к уроку", uz: "← Darsga qaytiş", en: "← Back to the lesson" },
   cards: { ru: "Карточки для памяти", uz: "Yodlaş kartoçkalari", en: "Memory cards" },
   cardsHint: { ru: "Сначала ответь про себя, потом нажми на карточку.", uz: "Avval özingiz javob bering, keyin kartoçkani bosing.", en: "Answer in your head first, then tap the card." },
   again: { ru: "Пройти заново", uz: "Qaytadan", en: "Start again" },
@@ -78,7 +80,7 @@ function extras(lang, id, { questions, cards }) {
   let out = "";
   if (questions.length) {
     const list = questions.map((q, i) => `<div class="ac-q"><p><b>${i + 1}.</b> ${esc(q.text)}</p><div class="ac-opts">${q.options.map((o) => `<button type="button" class="ac-opt" data-ok="${o.ok ? 1 : 0}">${esc(o.text)}</button>`).join("")}</div><p class="ac-why" hidden>${esc(q.why)}</p></div>`).join("");
-    out += `\n      <section class="ac-quiz" data-lesson="${esc(id)}" data-result="${t("result")}" data-last="${t("last")}" data-days="${t("days")}"><h2>${t("quiz")}</h2><p class="tool-note">${t("quizHint")}</p>${list}<p class="ac-score" role="status"></p><p class="row"><button type="button" class="btn primary small ac-wrong" hidden>${t("wrong")}</button> <button type="button" class="btn small ac-again" hidden>${t("again")}</button></p></section>`;
+    out += `\n      <section class="ac-quiz" data-lesson="${esc(id)}" data-result="${t("result")}" data-last="${t("last")}" data-days="${t("days")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("quiz")}</h2><p class="tool-note">${t("quizHint")}</p>${list}<p class="ac-score" role="status"></p><p class="row"><button type="button" class="btn primary small ac-wrong" hidden>${t("wrong")}</button> <button type="button" class="btn small ac-again" hidden>${t("again")}</button></p></section>`;
   }
   if (cards.length) {
     out += `\n      <section class="ac-cards"><h2>${t("cards")}</h2><p class="tool-note">${t("cardsHint")}</p><div>${cards.map(([q, a]) => `<button type="button" class="ac-card" aria-pressed="false"><span>${esc(q)}</span><b>${esc(a)}</b></button>`).join("")}</div></section>`;

@@ -801,3 +801,7 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-card[aria-pressed="true"] { border-color: var(--red); }
 .ac-card[aria-pressed="true"] span { display: none; }
 .ac-card[aria-pressed="true"] b { display: block; }
+/* display у этих блоков не должен отменять атрибут hidden */
+.prose[hidden], .ac-quiz[hidden], .ac-cards[hidden], .ac-start[hidden], .ac-reread[hidden] { display: none; }
+.ac-start { margin: 1.5rem 0; }
+.ac-reread + .ac-quiz { margin-top: 1.5rem; }
