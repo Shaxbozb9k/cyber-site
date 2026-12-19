@@ -29,7 +29,7 @@ test("подписка: сроки складываются, повтор пла
   assert.equal(await addPayment(env, { charge: "a", uid: 7, plan: "m1", stars: 500, tgUser: 1, at }), true);
   assert.equal(await addPayment(env, { charge: "a", uid: 7, plan: "m1", stars: 500, tgUser: 1, at }), false);
   assert.equal(await paidUntil(env, 7), at + 30 * 86400);
-  await addPayment(env, { charge: "b", uid: 7, plan: "m3", stars: 1000, tgUser: 1, at });
+  await addPayment(env, { charge: "b", uid: 7, plan: "m3", stars: 1400, tgUser: 1, at });
   assert.equal(await paidUntil(env, 7), at + 120 * 86400);
   assert.deepEqual(parsePayload(invoicePayload(7, "y1")), { uid: 7, plan: "y1" });
   for (const bad of ["sub:0:m1", "sub:7:free", "sub:7:m1:x", ""]) assert.equal(parsePayload(bad), null);
@@ -63,7 +63,7 @@ test("замок: без бота Blue бесплатный, с ботом пл�
   const blue = map.slice(map.indexOf('id="blue"'), map.indexOf('id="red"'));
   assert.match(blue, /ac-level[\s\S]*ac-lock[\s\S]*href="\/obuna"/);
   const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna", { headers: { Cookie: "cz_lang=ru" } }))).text();
-  for (const x of ["500", "1000", "3500", "Оплата не возвращается"]) assert.ok(page.includes(x), x);
+  for (const x of ["500", "1400", "2700", "5000", "Оплата не возвращается"]) assert.ok(page.includes(x), x);
 });
 
 test("бот оплаты: меню кнопками под картинкой, язык запоминается", async () => {
@@ -87,7 +87,7 @@ test("бот оплаты: меню кнопками под картинкой, 
     assert.equal(sent.at(-1)[0], "editMessageCaption");
     assert.equal(keys()[0].text, "💳 Tariflar");
     await tap("plans");
-    assert.match(last().caption, /3500/);
+    assert.match(last().caption, /5000/);
     assert.equal(keys()[0].url, "https://cyberzen.uz/obuna");
     await tap("terms");
     assert.match(last().caption, /qaytarilmaydi/);

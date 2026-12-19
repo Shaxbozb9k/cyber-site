@@ -28,9 +28,9 @@ const TEXT = {
     en: "CyberZen Payments. Subscriptions are paid here.",
   },
   plans: {
-    ru: "Подписка CyberZen\n\n1 месяц — 500 ⭐\n3 месяца — 1000 ⭐\n12 месяцев — 3500 ⭐\n\nОплата начинается на сайте: так доступ открывается на твой аккаунт.",
-    uz: "CyberZen obunasi\n\n1 oy — 500 ⭐\n3 oy — 1000 ⭐\n12 oy — 3500 ⭐\n\nTölov saytdan boşlanadi: şunda kiriş akkauntingizga oçiladi.",
-    en: "CyberZen subscription\n\n1 month — 500 ⭐\n3 months — 1000 ⭐\n12 months — 3500 ⭐\n\nPayment starts on the site, so access opens on your account.",
+    ru: "Подписка CyberZen\n\n1 месяц — 500 ⭐\n3 месяца — 1400 ⭐\n6 месяцев — 2700 ⭐\n12 месяцев — 5000 ⭐\n\nОплата начинается на сайте: так доступ открывается на твой аккаунт.",
+    uz: "CyberZen obunasi\n\n1 oy — 500 ⭐\n3 oy — 1400 ⭐\n6 oy — 2700 ⭐\n12 oy — 5000 ⭐\n\nTölov saytdan boşlanadi: şunda kiriş akkauntingizga oçiladi.",
+    en: "CyberZen subscription\n\n1 month — 500 ⭐\n3 months — 1400 ⭐\n6 months — 2700 ⭐\n12 months — 5000 ⭐\n\nPayment starts on the site, so access opens on your account.",
   },
   terms: {
     ru: "Подписка открывает платные уроки на выбранный срок. Оплата не возвращается.",

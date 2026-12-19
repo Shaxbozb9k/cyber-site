@@ -19,6 +19,7 @@ const UI = {
   subLead: { ru: "Открывает Red team и Blue team. Фундамент Blue team бесплатный.", uz: "Red team va Blue team ni oçadi. Blue team fundamenti bepul.", en: "Opens Red team and Blue team. Blue team foundation is free." },
   m1: { ru: "1 месяц", uz: "1 oy", en: "1 month" },
   m3: { ru: "3 месяца", uz: "3 oy", en: "3 months" },
+  m6: { ru: "6 месяцев", uz: "6 oy", en: "6 months" },
   y1: { ru: "12 месяцев", uz: "12 oy", en: "12 months" },
   pay: { ru: "Оплатить Stars", uz: "Stars bilan tölaş", en: "Pay with Stars" },
   payFail: { ru: "Не получилось создать счёт. Попробуй позже.", uz: "Hisob yaratib bölmadi. Keyinroq urining.", en: "Could not create the invoice. Try again later." },

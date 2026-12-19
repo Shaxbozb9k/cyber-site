@@ -2,8 +2,9 @@
 // задаются в панели Cloudflare. Пока их нет, оплата выключена и бесплатные сейчас уроки остаются открытыми.
 export const PLANS = {
   m1: { stars: 500, days: 30 },
-  m3: { stars: 1000, days: 90 },
-  y1: { stars: 3500, days: 365 },
+  m3: { stars: 1400, days: 90 },
+  m6: { stars: 2700, days: 180 },
+  y1: { stars: 5000, days: 365 },
 };
 
 export const payOn = (env) => !!(env.PAY_BOT_TOKEN && env.PAY_WEBHOOK_SECRET);
@@ -14,7 +15,7 @@ export const paidLesson = (env, slug) => /^r\d/.test(slug) || (payOn(env) && /^b
 // Номер аккаунта и тариф зашиты в счёт сервером: покупатель их изменить не может.
 export const invoicePayload = (uid, plan) => `sub:${uid}:${plan}`;
 export function parsePayload(text) {
-  const m = /^sub:([1-9]\d{0,14}):(m1|m3|y1)$/.exec(String(text || ""));
+  const m = /^sub:([1-9]\d{0,14}):(m1|m3|m6|y1)$/.exec(String(text || ""));
   return m ? { uid: Number(m[1]), plan: m[2] } : null;
 }
 
