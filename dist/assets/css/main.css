@@ -827,6 +827,12 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-cur button { font: inherit; padding: .4rem .8rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); cursor: pointer; }
 .ac-cur button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
 .ac-plan .btn { display: block; width: 100%; text-align: center; margin-top: .5rem; }
+.bell-li { position: relative; }
+.bell-li .search-btn { position: relative; }
+.bell-dot { position: absolute; top: .25rem; right: .25rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--red); }
+.bell-panel { position: absolute; right: 0; top: calc(100% + .75rem); width: min(27rem, 90vw); max-height: 60vh; overflow-y: auto; z-index: 60; text-align: left; }
+.bell-panel[hidden] { display: none; }
+@media (max-width: 980px) { .bell-panel { position: static; width: 100%; margin-top: .5rem; } }
 .sub-term { margin: 0 0 1.5rem; }
 /* на широком экране терминал подписки стоит справа и не уезжает при прокрутке */
 @media (min-width: 960px) {

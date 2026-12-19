@@ -68,12 +68,13 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     # блок входа в меню: до проверки сессии видны «Войти» и «Регистрация», после — «Аккаунт» и «Выйти»
     nav += f"""
           <li class="auth-li search-li"><button class="search-btn" type="button" id="search-btn" aria-label="Поиск">{SEARCH_ICON}</button></li>
+          <li class="auth-li bell-li" data-auth="in" data-noi18n hidden><button class="search-btn" type="button" id="bell-btn" aria-label="Notifications" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span class="bell-dot" hidden></span></button><div class="term bell-panel" id="bell-panel" hidden><div class="term-bar">notifications.log</div><div class="term-body sub-out" aria-live="polite"></div></div></li>
           <li class="auth-li lang-li" data-noi18n><span class="lang" role="group" aria-label="Language">{LANG_BUTTONS}</span></li>
           <li class="auth-li" data-auth="out"><a href="/login" data-i18n="auth.login">Войти</a></li>
           <li class="auth-li" data-auth="out"><a class="btn primary small" href="/signup" data-i18n="auth.signup">Регистрация</a></li>
           <li class="auth-li" data-auth="in" hidden><a href="/account" data-i18n="auth.account">Аккаунт</a></li>
           <li class="auth-li" data-auth="in" hidden><button class="btn small" type="button" id="logout-btn" data-i18n="auth.logout">Выйти</button></li>"""
-    names = ("main.js", "auth.js", "search.js", *scripts)
+    names = ("main.js", "auth.js", "search.js", "account-sub.js", *scripts)
     script_tags = "\n".join(f'  <script src="/assets/js/{s}?v={ASSET_V}" defer></script>' for s in names)
     if shell:
         script_tags += "\n{{SCRIPTS}}"
@@ -532,7 +533,7 @@ def build_account():
           </section>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
-    return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт", scripts=("account-sub.js",))
+    return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт")
 
 
 def build_mfa():

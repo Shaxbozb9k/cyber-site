@@ -1,7 +1,8 @@
-// Аккаунт: тариф и уведомления в виде терминала.
+// Уведомления в виде терминала: колокольчик в шапке и блок на странице аккаунта.
 (() => {
   const box = document.getElementById("sub-term");
-  if (!box) return;
+  const bell = document.querySelector(".bell-li");
+  if (!box && !bell) return;
   const lang = /(?:^|;\s*)cz_lang=(en|ru|uz)\b/.exec(document.cookie)?.[1] || "en";
   const T = {
     ru: { free: "FREE — бесплатно: фундамент Blue team", pro: "PRO — действует до", admin: "ADMIN — открыто всё", get: "оформить подписку", empty: "пока пусто",
@@ -17,8 +18,7 @@
   const pad = (n) => String(n).padStart(2, "0");
   const day = (s) => { const d = new Date(s * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const time = (s) => { const d = new Date(s * 1000); return `${day(s)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const out = box.querySelector(".sub-out");
-  const line = (text, cls) => {
+  const line = (out, text, cls) => {
     const p = document.createElement("p");
     p.textContent = text;
     if (cls) p.className = cls;
@@ -31,19 +31,57 @@
     return e.kind === "signup" ? T.signup : `${T[e.kind]}: ${T[e.plan] || e.plan}`;
   };
 
-  fetch("/api/subscription").then((r) => r.json()).then((d) => {
+  const load = () => fetch("/api/subscription").then((r) => r.json());
+  const log = (out, events) => {
+    if (!events.length) line(out, T.empty);
+    for (const e of events) line(out, `${time(e.at)}  ${MARK[e.kind]} ${text(e)}`, `sub-${e.kind}`);
+  };
+
+  if (box) load().then((d) => {
     if (!d.ok) return;
-    line("$ cyberzen --status", "sub-cmd");
-    const plan = line(`plan   ${d.admin ? T.admin : d.until ? `${T.pro} ${day(d.until)}` : T.free}`, d.admin || d.until ? "sub-pro" : "");
+    const out = box.querySelector(".sub-out");
+    line(out, "$ cyberzen --status", "sub-cmd");
+    const plan = line(out, `plan   ${d.admin ? T.admin : d.until ? `${T.pro} ${day(d.until)}` : T.free}`, d.admin || d.until ? "sub-pro" : "");
     if (!d.admin) {
       const a = document.createElement("a");
       a.href = "/obuna";
       a.textContent = `> ${T.get}`;
       plan.after(a);
     }
-    line("$ tail notifications.log", "sub-cmd");
-    if (!d.events.length) line(T.empty);
-    for (const e of d.events) line(`${time(e.at)}  ${MARK[e.kind]} ${text(e)}`, `sub-${e.kind}`);
+    line(out, "$ tail notifications.log", "sub-cmd");
+    log(out, d.events);
     box.hidden = false;
   }).catch(() => { /* блок просто не показывается */ });
+
+  if (!bell) return;
+  const button = bell.querySelector("#bell-btn");
+  const panel = bell.querySelector("#bell-panel");
+  const dot = bell.querySelector(".bell-dot");
+  let latest = 0;
+  const seen = () => { try { return Number(localStorage.getItem("cz_seen")) || 0; } catch (_) { return 0; } };
+  const open = (yes) => {
+    panel.hidden = !yes;
+    button.setAttribute("aria-expanded", String(yes));
+    if (!yes) return;
+    // открыли — всё прочитано
+    dot.hidden = true;
+    try { localStorage.setItem("cz_seen", String(latest)); } catch (_) { /* без хранилища точка вернётся */ }
+  };
+  let asked = false;
+  // кнопка появляется только у вошедшего (это делает auth.js), тогда и спрашиваем сервер
+  const start = () => {
+    if (bell.hidden || asked) return;
+    asked = true;
+    load().then((d) => {
+      if (!d.ok) return;
+      log(panel.querySelector(".sub-out"), d.events);
+      latest = d.events[0]?.at || 0;
+      dot.hidden = latest <= seen();
+    }).catch(() => { asked = false; });
+  };
+  new MutationObserver(start).observe(bell, { attributes: true, attributeFilter: ["hidden"] });
+  start();
+  button.addEventListener("click", () => open(panel.hidden));
+  document.addEventListener("click", (e) => { if (!bell.contains(e.target)) open(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
 })();
