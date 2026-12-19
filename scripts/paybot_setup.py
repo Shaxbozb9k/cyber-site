@@ -42,7 +42,7 @@ def main():
     secret = secrets.token_urlsafe(32)
     put("PAY_BOT_TOKEN", token)
     put("PAY_WEBHOOK_SECRET", secret)
-    res = call(token, "setWebhook", url=HOOK, secret_token=secret, allowed_updates=json.dumps(["message", "pre_checkout_query"]))
+    res = call(token, "setWebhook", url=HOOK, secret_token=secret, allowed_updates=json.dumps(["message", "pre_checkout_query", "callback_query"]))
     print("Webhook:", "установлен" if res.get("ok") else res.get("description"))
     print("Готово. Теперь нужен новый деплой.")
 
