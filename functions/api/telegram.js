@@ -106,7 +106,7 @@ export async function onRequestPost({ request, env }) {
         await ctx.say(was ? "🔓 Вход админа открыт." : "Вход админа и так не закрыт.");
       }
       else if (cmd === "/grant") await ctx.say(await grant(env, rest, m.message_id));
-      else if (cmd === "/pending") await pending(env, ctx.say);
+      else if (cmd === "/pending") await pending(env);
       else if (cmd === "/subs") await ctx.say(await subs(env));
       else if (COMMANDS.has(cmd)) await runCommand(ctx, cmd, rest.join(" "));
       else if (MANAGE.has(cmd)) await runManage(ctx, cmd, rest.join(" "));

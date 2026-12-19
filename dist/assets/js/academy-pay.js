@@ -43,12 +43,29 @@
     show();
   }));
   show();
+  const receipt = form.querySelector(".ac-receipt");
+  form.querySelector(".ac-paid").addEventListener("click", (e) => {
+    e.target.hidden = true;
+    receipt.hidden = false;
+  });
+  // любое фото уменьшается и сжимается в JPEG прямо в браузере
+  const shrink = async (file) => {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width * k);
+    canvas.height = Math.round(img.height * k);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const b = form.querySelector("button");
+    const b = receipt.querySelector("button");
+    const file = form.elements.receipt.files[0];
+    if (!file) return;
     b.disabled = true;
     try {
-      const d = await post("/api/card", { plan: plan.value, method: method.value, last4: form.elements.last4.value.trim(), when: form.elements.when.value.trim() });
+      const d = await post("/api/card", { plan: plan.value, method: method.value, receipt: await shrink(file) });
       if (!d.ok) throw new Error();
       status.textContent = status.dataset.sent;
       return;

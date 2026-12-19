@@ -28,9 +28,9 @@ const UI = {
   cardKind: { ru: "Карта получателя", uz: "Qabul qiluvçi karta", en: "Recipient card" },
   cardSend: { ru: "Переведи через Payme, Click или банк:", uz: "Payme, Click yoki bank orqali ötkazing:", en: "Send by Payme, Click or your bank:" },
   cardRate: { ru: "Курс Центробанка:", uz: "Markaziy bank kursi:", en: "Central Bank rate:" },
-  cardLast4: { ru: "Последние 4 цифры твоей карты", uz: "Kartangizning oxirgi 4 raqami", en: "Last 4 digits of your card" },
-  cardWhen: { ru: "Когда перевёл (дата и время)", uz: "Qaçon ötkazdingiz (sana va vaqt)", en: "When you sent it (date and time)" },
-  cardDone: { ru: "Я оплатил", uz: "Töladim", en: "I have paid" },
+  cardDone: { ru: "Я перевёл", uz: "Ötkazdim", en: "I have sent it" },
+  cardReceipt: { ru: "Квитанция: фото или скриншот чека", uz: "Kvitansiya: çek surati yoki skrinşoti", en: "Receipt: a photo or screenshot" },
+  cardSubmit: { ru: "Отправить квитанцию", uz: "Kvitansiyani yuboriş", en: "Send the receipt" },
   cardWait: { ru: "Заявка на проверке. Доступ откроется после проверки перевода; обнови страницу позже.", uz: "Ariza tekşirilmoqda. Ötkazma tekşirilgaç kiriş oçiladi; sahifani keyinroq yangilang.", en: "Your request is being checked. Access opens after the transfer is verified; reload later." },
   cardNo: { ru: "Прошлая заявка отклонена: перевод не найден. Проверь данные или напиши на странице контактов.", uz: "Oldingi ariza rad etildi: ötkazma topilmadi. Malumotlarni tekşiring yoki kontaktlar sahifasida yozing.", en: "The previous request was declined: the transfer was not found. Check the details or write via the contacts page." },
   cardFail: { ru: "Не получилось отправить заявку. Проверь поля и попробуй позже.", uz: "Ariza yuborilmadi. Maydonlarni tekşirib, keyinroq urining.", en: "Could not send the request. Check the fields and try later." },
@@ -268,9 +268,11 @@ async function cardForm(env, uid, lang, cur) {
         <label>${t("cardKind")}<select name="method">${methods.map((c) => `<option value="${c.id}">${c.id === "humo" ? "Humo" : "Visa"}</option>`).join("")}</select></label>
         <p>${t("cardSend")} <b class="ac-sum"></b></p>${cards}
         <p class="tool-note">${t("cardRate")} 1 $ = ${r.usd} UZS, 1 ₽ = ${r.rub} UZS (${esc(r.date)})</p>
-        <label>${t("cardLast4")}<input name="last4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
-        <label>${t("cardWhen")}<input name="when" type="text" maxlength="60" required></label>
-        <button type="submit" class="btn primary">${t("cardDone")}</button>
+        <button type="button" class="btn primary ac-paid">${t("cardDone")}</button>
+        <div class="ac-receipt" hidden>
+          <label>${t("cardReceipt")}<input name="receipt" type="file" accept="image/*" required></label>
+          <button type="submit" class="btn primary">${t("cardSubmit")}</button>
+        </div>
         <p class="ac-card-status tool-note" role="status" data-sent="${t("cardWait")}" data-error="${t("cardFail")}"></p>
       </form>\n`;
 }

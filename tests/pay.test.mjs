@@ -6,6 +6,7 @@ import { mapPage, subPage, access } from "../functions/_lib/academy.js";
 import { addPayment, invoicePayload, paidUntil, parsePayload } from "../functions/_lib/pay.js";
 import { amountText, currencyOf, grant, onCardButton, pending, subs } from "../functions/_lib/card.js";
 import { onRequestPost as bot } from "../functions/api/paybot.js";
+import { onRequestPost as cardApi } from "../functions/api/card.js";
 
 // настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
 function d1() {
@@ -16,7 +17,7 @@ function d1() {
     let args = [];
     // D1 нумерует параметры ?1, ?2: передаём их как именованные
     const named = () => (args.length ? [Object.fromEntries(args.map((v, i) => [`?${i + 1}`, v]))] : []);
-    const q = { bind: (...a) => ((args = a), q), run: async () => ({ meta: db.prepare(sql).run(...named()) }),
+    const q = { bind: (...a) => ((args = a), q), run: async () => { const r = db.prepare(sql).run(...named()); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; },
       first: async () => db.prepare(sql).get(...named()) ?? null, all: async () => ({ results: db.prepare(sql).all(...named()) }) };
     return q;
   } };
@@ -154,8 +155,12 @@ test("владелец: отклонённое можно открыть, под
   const tap = (data) => onCardButton({ env }, { id: "c", data, message: { chat: { id: 1 }, message_id: 2, text: "заявка" } });
   DB.raw.exec("ALTER TABLE users ADD COLUMN email TEXT");
   const said = [];
-  await pending(env, async (...a) => said.push(a));
-  assert.equal(said[0][1].reply_markup.inline_keyboard[0][0].callback_data, "card:ok:1");
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (said.push(JSON.parse(init.body)), new Response('{"ok":true}'));
+  Object.assign(env, { TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1" });
+  try { await pending(env); } finally { globalThis.fetch = real; }
+  assert.equal(said[0].reply_markup.inline_keyboard[0][0].callback_data, "card:ok:1");
+  delete env.TELEGRAM_BOT_TOKEN;
   assert.equal(await subs(env), "Активных подписок нет.");
   await tap("card:no:1");
   assert.equal(await paidUntil(env, 7), 0);
@@ -168,4 +173,33 @@ test("владелец: отклонённое можно открыть, под
   assert.match(await subs(env), /Активные подписки: 1[\s\S]*volodya — до \d{4}-\d\d-\d\d \(выдана вручную\)/);
   assert.match(await grant(env, ["nobody", "1"], 51), /нет/);
   assert.match(await grant(env, ["volodya", "2"], 52), /Пиши так/);
+});
+
+test("квитанция: принимается только JPEG, уходит владельцу фотографией", async () => {
+  const DB = d1(), sent = [];
+  DB.raw.exec("ALTER TABLE users ADD COLUMN email TEXT; ALTER TABLE users ADD COLUMN username TEXT; CREATE TABLE sessions (x);");
+  DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
+  const prepare = DB.prepare.bind(DB);
+  DB.prepare = (sql) => (sql.includes("sessions")
+    ? { bind() { return this; }, first: async () => ({ id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999, expires_at: 9999999999 }), run: async () => ({ meta: {} }) }
+    : prepare(sql));
+  const env = { DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "0000 0000 0000 0000", ACADEMY_OPEN: "1" };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("cbu.uz")) return new Response("[]");
+    sent.push([String(url).split("/").pop(), init.body]);
+    return new Response('{"ok":true,"result":{"photo":[{"file_id":"small"},{"file_id":"big"}]}}');
+  };
+  try {
+    const post = (receipt) => cardApi({ env, request: new Request("https://cyberzen.uz/api/card", { method: "POST",
+      headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Host-sid=abc" }, body: JSON.stringify({ plan: "m1", method: "humo", receipt }) }) });
+    assert.equal((await post("data:image/png;base64,AAAA")).status, 400);
+    assert.equal((await post("data:image/jpeg;base64," + Buffer.alloc(200).toString("base64"))).status, 400);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64");
+    assert.equal((await post("data:image/jpeg;base64," + jpeg)).status, 200);
+    assert.equal(sent.at(-1)[0], "sendPhoto");
+    assert.ok(sent.at(-1)[1] instanceof FormData);
+    assert.equal(DB.raw.prepare("SELECT paid_note FROM card_requests").get().paid_note, "big");
+    assert.equal(await paidUntil(env, 7), 0);
+  } finally { globalThis.fetch = real; }
 });

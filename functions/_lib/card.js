@@ -49,15 +49,32 @@ export async function lastRequest(env, uid) {
   } catch (_) { return null; /* таблицы ещё нет */ }
 }
 
-// /pending: заявки по картам, которые ждут решения, с теми же кнопками.
-export async function pending(env, say) {
+export const requestText = (r) => `💳 Заявка на подписку №${r.id}\nАккаунт: ${tgEscape(r.username || r.email)}\nТариф: ${r.plan}, ${tgEscape(r.amount)} (${r.method})\n\nПроверь поступление в банке, потом жми: квитанцию легко подделать.`;
+const buttons = (id) => ({ inline_keyboard: [[{ text: "✅ Открыть доступ", callback_data: `card:ok:${id}` }, { text: "❌ Отклонить", callback_data: `card:no:${id}` }]] });
+
+// Фото квитанции владельцу с кнопками. Возвращает номер файла в Telegram или null, если не отправилось.
+export async function sendReceipt(env, bytes, caption, id) {
+  const form = new FormData();
+  form.set("chat_id", String(env.OWNER_CHAT_ID));
+  form.set("caption", caption);
+  form.set("parse_mode", "HTML");
+  form.set("reply_markup", JSON.stringify(buttons(id)));
+  form.set("photo", new Blob([bytes], { type: "image/jpeg" }), "receipt.jpg");
+  try {
+    const base = String(env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/$/, "");
+    const res = await (await fetch(`${base}/bot${env.TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(15000) })).json();
+    return res?.ok ? res.result?.photo?.at(-1)?.file_id || null : null;
+  } catch (_) { return null; }
+}
+
+// /pending: заявки по картам, которые ждут решения, с квитанцией и теми же кнопками.
+export async function pending(env) {
   const { results } = await env.DB.prepare(
-    "SELECT r.id, r.plan, r.method, r.amount, r.last4, r.paid_note, u.email, u.username FROM card_requests r JOIN users u ON u.id = r.user_id WHERE r.status = 'new' ORDER BY r.id LIMIT 10"
+    "SELECT r.id, r.plan, r.method, r.amount, r.paid_note, u.email, u.username FROM card_requests r JOIN users u ON u.id = r.user_id WHERE r.status = 'new' ORDER BY r.id LIMIT 10"
   ).all();
-  if (!results.length) return say("Нерешённых заявок нет.");
+  if (!results.length) return tgApi(env, "sendMessage", { chat_id: env.OWNER_CHAT_ID, text: "Нерешённых заявок нет." });
   for (const r of results) {
-    await say(`💳 Заявка №${r.id}\nАккаунт: ${tgEscape(r.username || r.email)}\nТариф: ${r.plan}, ${tgEscape(r.amount)} (${r.method})\nКарта отправителя: *${tgEscape(r.last4)}\nКогда: ${tgEscape(r.paid_note)}`,
-      { reply_markup: { inline_keyboard: [[{ text: "✅ Открыть доступ", callback_data: `card:ok:${r.id}` }, { text: "❌ Отклонить", callback_data: `card:no:${r.id}` }]] } });
+    await tgApi(env, "sendPhoto", { chat_id: env.OWNER_CHAT_ID, photo: r.paid_note, caption: requestText(r), parse_mode: "HTML", reply_markup: buttons(r.id) });
   }
 }
 
@@ -103,6 +120,8 @@ export async function onCardButton({ env }, cq) {
   const done = act === "ok" ? "✅ Доступ открыт" : "❌ Отклонено";
   await answer(done);
   const undo = act === "no" ? { reply_markup: { inline_keyboard: [[{ text: "↩️ Всё-таки открыть", callback_data: `card:ok:${id}` }]] } } : {};
-  await tgApi(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: `${tgEscape(cq.message.text || "")}\n\n${done}`, parse_mode: "HTML", ...undo });
+  // у сообщения с квитанцией меняется подпись, а не текст
+  const [method, field, was] = cq.message.photo ? ["editMessageCaption", "caption", cq.message.caption] : ["editMessageText", "text", cq.message.text];
+  await tgApi(env, method, { chat_id: cq.message.chat.id, message_id: cq.message.message_id, [field]: `${tgEscape(was || "")}\n\n${done}`, parse_mode: "HTML", ...undo });
   return true;
 }
