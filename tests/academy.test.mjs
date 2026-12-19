@@ -186,3 +186,36 @@ test("терминал Windows: пути без учёта регистра, с�
   assert.equal(run("NETSTAT  -ano | findstr 4444"), "TCP 4444");
   assert.match(run("format c:"), /не найдена/);
 });
+
+test("задания: верный ответ пишется в аккаунт, неверный нет; решённое приходит со страницей", async () => {
+  const body = "<p>x</p>\n[tasks]\n? Порт SSH?\n= 22";
+  const session = { user_id: 7, id: 7, email: "a@example.test", mfa: "none", mfa_state: "none", expires_at: 9999999999 };
+  const saved = [];
+  const env = { ACADEMY_OPEN: "1", DB: { prepare(sql) {
+    let args = [];
+    const q = { bind: (...x) => { args = x; return q; },
+      run: async () => { if (sql.includes("academy_solved")) saved.push(args.slice(0, 4)); return { meta: { changes: 1 } }; },
+      all: async () => ({ results: sql.includes("academy_solved") ? saved.map((x) => ({ n: x[2], answer: x[3] })) : [{ slug: "network", lang: "uz" }] }),
+      first: async () => (sql.includes("FROM lessons") ? { title: "t", body } : sql.includes("sessions") ? session : { count: 1 }) };
+    return q;
+  } } };
+  const cookie = "__Host-sid=abc";
+  const send = (answer) => answerApi({ env, request: new Request("https://cyberzen.uz/api/academy", {
+    method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ slug: "network", lang: "uz", n: 0, answer }) }) });
+  const page = async () => (await lessonPage(env, req("/academy/network", "cyberzen.uz", cookie), "network")).text();
+  assert.equal((await (await send("23")).json()).correct, false);
+  assert.equal(saved.length, 0);
+  assert.doesNotMatch(await page(), /ac-task ok/);
+  assert.equal((await (await send(" 22 ")).json()).correct, true);
+  assert.deepEqual(saved, [[7, "network", 0, "22"]]);
+  const html = await page();
+  assert.match(html, /data-account="1"/);
+  assert.match(html, /class="ac-task ok"[\s\S]*value="22" readonly/);
+
+  // перенос старой отметки без ответа: обычному пользователю нельзя
+  saved.length = 0;
+  const claim = await answerApi({ env, request: new Request("https://cyberzen.uz/api/academy", {
+    method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ slug: "network", lang: "uz", n: 0, claim: true }) }) });
+  assert.equal(claim.status, 400);
+  assert.equal(saved.length, 0);
+});

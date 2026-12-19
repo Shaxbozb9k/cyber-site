@@ -24,10 +24,12 @@
   show(false);
 })();
 
-// Задания урока: ответ проверяет сервер. Решённое помнит только этот браузер.
+// Задания урока: ответ проверяет сервер. У вошедшего решённое хранится в аккаунте (страница приходит уже с отметками),
+// без аккаунта (проверка на своём компьютере) его помнит только этот браузер.
 (() => {
   const box = document.querySelector(".ac-tasks");
   if (!box) return;
+  const account = box.dataset.account === "1";
   const key = `cz_tasks:${box.dataset.lesson}`;
   let solved = [];
   try { solved = JSON.parse(localStorage.getItem(key)) || []; } catch (_) { /* память браузера недоступна */ }
@@ -39,10 +41,29 @@
     form.querySelector(".ac-state").textContent = box.dataset.right;
   };
 
+  const send = async (fields) => {
+    const res = await fetch("/api/academy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: box.dataset.lesson, lang: box.dataset.taskLang, ...fields }),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+    return data;
+  };
+
   for (const form of box.querySelectorAll(".ac-task")) {
     const question = form.querySelector("label").textContent;
     const state = form.querySelector(".ac-state");
-    if (solved.includes(question)) mark(form);
+    if (!account && solved.includes(question)) mark(form);
+    // старая отметка из браузера переносится в аккаунт вместе с ответом
+    else if (box.dataset.claim === "1" && solved.includes(question) && !form.classList.contains("ok")) {
+      send({ n: Number(form.dataset.n), claim: true }).then((data) => {
+        if (!data.answer) return;
+        form.querySelector("input").value = data.answer;
+        mark(form);
+      }).catch(() => { /* перенесётся при следующем открытии */ });
+    }
     form.querySelector(".ac-hintbtn")?.addEventListener("click", () => { form.querySelector(".ac-hint").hidden = false; });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -51,19 +72,14 @@
       form.classList.remove("bad");
       state.textContent = "…";
       try {
-        const res = await fetch("/api/academy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: box.dataset.lesson, lang: box.dataset.taskLang, n: Number(form.dataset.n), answer }),
-        });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error);
+        const data = await send({ n: Number(form.dataset.n), answer });
         if (!data.correct) {
           form.classList.add("bad");
           state.textContent = box.dataset.wrong;
           return;
         }
         mark(form);
+        if (account) return;
         solved.push(question);
         try { localStorage.setItem(key, JSON.stringify(solved)); } catch (_) { /* не сохранилось */ }
       } catch (_) {

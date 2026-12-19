@@ -50,7 +50,16 @@ export async function access(env, request) {
   const s = await getSession(env, request).catch(() => null);
   const admin = !!(s && s.user.admin && s.user.mfa === "ok");
   const signed = !!(s && (s.user.mfa === "ok" || s.user.mfa === "none"));
-  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local };
+  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid: signed ? s.user.id : null };
+}
+
+// Верные ответы этого аккаунта на задания урока: номер задания -> ответ.
+async function solvedBy(env, uid, lesson) {
+  if (!uid) return new Map();
+  try {
+    const { results } = await env.DB.prepare("SELECT n, answer FROM academy_solved WHERE user_id = ?1 AND lesson = ?2").bind(uid, lesson).all();
+    return new Map(results.map((r) => [r.n, r.answer]));
+  } catch (_) { return new Map(); /* таблицы ещё нет */ }
 }
 
 // Опубликованные уроки: код -> заголовки по языкам. Без таблицы (миграция не применена) все уроки «скоро».
@@ -105,7 +114,7 @@ export const rightAnswer = (task, answer) => task.answers.some((x) => (x.startsW
   ? x.slice(2).trim() === String(answer).trim().replace(/\s+/g, " ")
   : normal(x) === normal(answer)));
 
-function extras(lang, id, { questions, cards, tasks, lab }) {
+function extras(lang, id, { questions, cards, tasks, lab }, solved, account, admin) {
   const t = (k) => esc(UI[k][lang]);
   let out = "";
   if (lab) {
@@ -113,8 +122,11 @@ function extras(lang, id, { questions, cards, tasks, lab }) {
     out += `\n      <section class="ac-lab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-user="${user}" data-host="${host}" data-os="${lab.os === "windows" ? "windows" : "linux"}" data-error="${t("fault")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${user}@${host}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>`;
   }
   if (tasks.length) {
-    const list = tasks.map((x, i) => `<form class="ac-task" data-n="${i}"><label for="ac-a${i}"><b>${i + 1}.</b> ${esc(x.text)}</label><div class="row"><input id="ac-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"><button type="submit" class="btn primary small">${t("check")}</button>${x.hint ? ` <button type="button" class="btn small ac-hintbtn">${t("hint")}</button>` : ""}</div>${x.hint ? `<p class="ac-hint" hidden>${esc(x.hint)}</p>` : ""}<p class="ac-state" role="status"></p></form>`).join("");
-    out += `\n      <section class="ac-tasks" data-lesson="${esc(id)}" data-task-lang="${lang}" data-start="${t("start")}" data-reread="${t("reread")}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
+    const list = tasks.map((x, i) => {
+      const done = solved.has(i);
+      return `<form class="ac-task${done ? " ok" : ""}" data-n="${i}"><label for="ac-a${i}"><b>${i + 1}.</b> ${esc(x.text)}</label><div class="row"><input id="ac-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"${done ? ` value="${esc(solved.get(i))}" readonly` : ""}><button type="submit" class="btn primary small"${done ? " disabled" : ""}>${t("check")}</button>${x.hint ? ` <button type="button" class="btn small ac-hintbtn">${t("hint")}</button>` : ""}</div>${x.hint ? `<p class="ac-hint" hidden>${esc(x.hint)}</p>` : ""}<p class="ac-state" role="status">${done ? t("right") : ""}</p></form>`;
+    }).join("");
+    out += `\n      <section class="ac-tasks"${account ? ' data-account="1"' : ""}${account && admin ? ' data-claim="1"' : ""} data-lesson="${esc(id)}" data-task-lang="${lang}"data-start="${t("start")}" data-reread="${t("reread")}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
   }
   if (questions.length) {
     const list = questions.map((q, i) => `<div class="ac-q"><p><b>${i + 1}.</b> ${esc(q.text)}</p><div class="ac-opts">${q.options.map((o) => `<button type="button" class="ac-opt" data-ok="${o.ok ? 1 : 0}">${esc(o.text)}</button>`).join("")}</div><p class="ac-why" hidden>${esc(q.why)}</p></div>`).join("");
@@ -193,6 +205,7 @@ export async function lessonPage(env, request, id) {
   const row = await env.DB.prepare("SELECT title, body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(id, use).first();
   if (!row) return stop(404, UI.missing[lang]);
   const lesson = splitLesson(row.body);
-  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson)}\n${back}`);
+  const solved = await solvedBy(env, a.uid, id);
+  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson, solved, !!a.uid, a.admin)}\n${back}`);
   return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js", "academy-lab.js"] });
 }

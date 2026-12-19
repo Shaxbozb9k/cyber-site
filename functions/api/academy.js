@@ -11,9 +11,20 @@ export async function onRequestPost({ request, env }) {
   // ограничение перебора
   if (!(await allow(env, `academy:ip:${clientIp(request)}`, 60, 600))) return fail("rate", 429, { "Retry-After": "600" });
   const b = await readJson(request, 1000);
-  if (!b || typeof b.slug !== "string" || typeof b.lang !== "string" || !Number.isInteger(b.n) || typeof b.answer !== "string") return fail("bad_request");
+  // claim: перенос старой отметки «решено» из браузера в аккаунт, только для админа (ответы он и так видит в базе)
+  const claim = b?.claim === true && a.admin;
+  if (!b || typeof b.slug !== "string" || typeof b.lang !== "string" || !Number.isInteger(b.n) || (!claim && typeof b.answer !== "string")) return fail("bad_request");
   const row = await env.DB.prepare("SELECT body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(b.slug, b.lang).first();
   const task = row && splitLesson(row.body).tasks[b.n];
   if (!task) return fail("not_found", 404);
-  return json({ ok: true, correct: rightAnswer(task, b.answer) });
+  const answer = claim ? task.answers[0].replace(/^= /, "") : b.answer.trim().slice(0, 200);
+  const correct = claim || rightAnswer(task, answer);
+  // в аккаунт пишется только верный ответ; сбой записи проверку не ломает
+  if (correct && a.uid) {
+    try {
+      await env.DB.prepare("INSERT OR IGNORE INTO academy_solved (user_id, lesson, n, answer, solved_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+        .bind(a.uid, b.slug, b.n, answer, Math.floor(Date.now() / 1000)).run();
+    } catch (e) { console.error("academy_solved", e?.message); }
+  }
+  return json(claim ? { ok: true, correct, answer } : { ok: true, correct });
 }
