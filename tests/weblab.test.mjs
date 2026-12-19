@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import worker, { login } from "../labs/worker.js";
+import { createHash } from "node:crypto";
+import worker, { LABS, login } from "../labs/worker.js";
 import { onRequestPost as start } from "../functions/api/weblab.js";
 import { onRequestPost as check } from "../functions/api/academy.js";
 import { paidLesson } from "../functions/_lib/pay.js";
@@ -75,4 +76,33 @@ test("урок r2-1: задания и лаборатория читаются �
     assert.deepEqual([x.lab.web, x.tasks.length, x.questions.length], ["sqli", 2, 2]);
     assert.equal(x.tasks[1].answers[0], "@lab:sqli");
   }
+});
+
+test("каждая лаборатория решается своим приёмом, а на главной флага нет", async () => {
+  const admin = "admin@cz-shop.lab";
+  const solve = {
+    sqli: ["/login", { email: "' or 1=1--", password: "x" }],
+    basket: ["/basket/1"],
+    weakpass: ["/login", { email: admin, password: "admin123" }],
+    domxss: ["/?q=" + encodeURIComponent('<iframe src="javascript:alert(`xss`)">')],
+    ftp: ["/ftp/acquisitions.md"],
+    zero: ["/feedback", { comment: "x", rating: "0" }],
+    errors: ["/rest/abc"],
+    component: ["/ftp/package.json.bak%2500.md"],
+    crypto: ["/login", { email: admin, password: "admin123" }],
+  };
+  assert.deepEqual(Object.keys(solve).sort(), Object.keys(LABS).sort());
+  const flag = "CZ{test}";
+  const run = async (kind, path, data) => {
+    const request = new Request(`https://x.test${path}`, data ? { method: "POST", body: new URLSearchParams(data) } : undefined);
+    return (await LABS[kind](request, new URL(request.url), flag)).text();
+  };
+  for (const [kind, [path, data]] of Object.entries(solve)) {
+    assert.ok((await run(kind, path, data)).includes(flag), kind);
+    assert.ok(!(await run(kind, "/")).includes(flag), kind + " home");
+  }
+  assert.ok(!(await run("zero", "/feedback", { comment: "x", rating: "5" })).includes(flag));
+  assert.ok(!(await run("domxss", "/?q=hello")).includes(flag));
+  const shown = (await run("crypto", "/")).match(/<pre>([^<]+)<\/pre>/)[1];
+  assert.equal(JSON.parse(atob(shown)).password, createHash("md5").update("admin123").digest("hex"));
 });
