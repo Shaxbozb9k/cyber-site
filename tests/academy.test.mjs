@@ -4,6 +4,7 @@ import { lessonPage, mapPage, splitLesson } from "../functions/_lib/academy.js";
 import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
 import { siteBase } from "../functions/_lib/core.js";
+import { onRequestPost as answerApi } from "../functions/api/academy.js";
 import { onRequest as adminApi } from "../functions/api/admin/[[path]].js";
 
 const SECRET = "Секретный текст урока";
@@ -27,10 +28,11 @@ test("академия: коды уроков не повторяются, у к
   assert.ok(LESSON_IDS.has("network") && LESSON_IDS.has("phishing"));
 });
 
-test("академия закрыта: гость не видит ни карты, ни урока", async () => {
+test("академия закрыта: гость видит темы без ссылок и заданий, урок закрыт", async () => {
   const env = { DB: db(null) };
   const map = await (await mapPage(env, req("/academy"))).text();
-  assert.doesNotMatch(map, /ac-level|href="\/academy\//);
+  assert.doesNotMatch(map, /href="\/academy\/|<small>|<code>/);
+  for (const id of ["blue", "red", "dfir", "web"]) assert.match(map, new RegExp(`href="#${id}"[\\s\\S]*id="${id}"`));
   assert.doesNotMatch(map, /name="robots"/); // описание курсов индексируется, уроки — нет
   const r = await lessonPage(env, req("/academy/network"), "network");
   assert.equal(r.status, 403);
@@ -99,7 +101,7 @@ test("урок: викторина и карточки отделяются от
   assert.equal(x.html.trim(), "<p>a [quiz] b</p>");
   assert.deepEqual(x.questions, [{ text: "Q1", options: [{ text: "да", ok: true }, { text: "нет", ok: false }], why: "потому" }]);
   assert.deepEqual(x.cards, [["порт 22", "SSH"]]);
-  assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], questions: [] });
+  assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], tasks: [], questions: [] });
 });
 
 test("урок: пояснения в блоке кода выделяются, команды нет", async () => {
@@ -110,4 +112,25 @@ test("урок: пояснения в блоке кода выделяются, 
     : orig(sql));
   const html = await (await lessonPage(env, req("/academy/network", "localhost"), "network")).text();
   assert.match(html, /<pre><span class="ac-note"># что делает<\/span>\nnslookup a\.test\n<span class="ac-note"># порты<\/span>\nss -tulpn<\/pre>/);
+});
+
+test("задания: ответы не попадают в страницу, проверка на сервере и только для читателя", async () => {
+  const body = "<p>x</p>\n[tasks]\n? Порт SSH?\n= 22\n= двадцать два\n! смотри ss -tulpn\n? без ответа";
+  const env = { DB: db(null) };
+  const orig = env.DB.prepare;
+  env.DB.prepare = (sql) => {
+    const q = { bind: () => q, first: async () => ({ count: 1, title: "t", body }) };
+    return sql.includes("FROM lessons WHERE slug") || sql.includes("rate_limits") ? q : orig(sql);
+  };
+  const html = await (await lessonPage(env, req("/academy/network", "localhost"), "network")).text();
+  assert.match(html, /Порт SSH\?/);
+  assert.doesNotMatch(html, /двадцать два|без ответа/);
+  const send = (answer, host = "localhost", origin = `https://${host}`, n = 0) => answerApi({ env, request: new Request(`https://${host}/api/academy`, {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ slug: "network", lang: "uz", n, answer }) }) });
+  assert.equal((await (await send(" 22 ")).json()).correct, true);
+  assert.equal((await (await send("Двадцать  Два")).json()).correct, true);
+  assert.equal((await (await send("23")).json()).correct, false);
+  assert.equal((await send("22", "localhost", "https://localhost", 1)).status, 404);
+  assert.equal((await send("22", "localhost", "https://evil.example")).status, 403);
+  assert.equal((await send("22", "cyberzen.uz")).status, 403);
 });

@@ -116,6 +116,35 @@ export const TRACKS = [
       L("Итоговое задание", "Yakuniy topşiriq", "Final assignment", T("Реши три любые задачи Juice Shop и оформи общий отчёт.", "Juice Shop ning istalgan 3 ta topşirigini bajarib, umumiy hisobot tayyorlang.", "Solve any three Juice Shop challenges and write one report.")),
     ]) },
   ] },
+  { id: "dfir", name: "DFIR", about: T("Расследование инцидентов: собрать следы и восстановить события", "Intsidentlarni tergov qiliş: izlarni yiğiş va voqealarni tiklaş", "Incident investigation: collect evidence and reconstruct events"), levels: [
+    { title: T("Основы форензики", "Forenzika asoslari", "Forensics basics"), lessons: numbered("f1", [
+      L("Что такое DFIR", "DFIR nima", "What DFIR is"), L("Порядок реагирования", "Javob qaytariş tartibi", "The response process"),
+      L("Сохранение улик", "Dalillarni saqlaş", "Preserving evidence"), L("Хеши и целостность", "Xeşlar va yaxlitlik", "Hashes and integrity"),
+    ]) },
+    { title: T("Сбор данных", "Ma'lumot yiğiş", "Acquisition"), lessons: numbered("f2", [
+      L("Образ диска", "Disk obrazi", "Disk imaging"), L("Дамп памяти", "Xotira dampi", "Memory dump"), L("Сбор логов", "Loglarni yiğiş", "Collecting logs"),
+    ]) },
+    { title: T("Анализ", "Tahlil", "Analysis"), lessons: numbered("f3", [
+      L("Артефакты Windows", "Windows artefaktlari", "Windows artifacts"), L("Артефакты Linux", "Linux artefaktlari", "Linux artifacts"),
+      L("Анализ памяти", "Xotira tahlili", "Memory analysis"), L("Следы в браузере", "Brauzerdagi izlar", "Browser traces"),
+      L("Сетевой трафик", "Tarmoq trafigi", "Network traffic"), L("Отчёт о расследовании", "Tergov hisoboti", "Investigation report"),
+    ]) },
+  ] },
+  { id: "web", name: "Web security", about: T("Безопасность сайтов: как находят уязвимости и как их закрывают", "Saytlar xavfsizligi: zaifliklar qanday topiladi va yopiladi", "Website security: how flaws are found and fixed"), levels: [
+    { title: T("Как работает веб", "Veb qanday işlaydi", "How the web works"), lessons: numbered("w1", [
+      L("HTTP: запрос и ответ", "HTTP: sörov va javob", "HTTP requests and responses"), L("Cookie и сессии", "Cookie va sessiyalar", "Cookies and sessions"),
+      L("Инструменты разработчика в браузере", "Brauzerdagi dasturçi vositalari", "Browser developer tools"), L("Burp Suite: начало", "Burp Suite: boşlaniş", "Burp Suite basics"),
+    ]) },
+    { title: T("Уязвимости и защита", "Zaifliklar va himoya", "Flaws and fixes"), lessons: numbered("w2", [
+      L("SQL-инъекции", "SQL inyeksiyalar", "SQL injection"), L("XSS", "XSS", "XSS"), L("CSRF", "CSRF", "CSRF"),
+      L("Контроль доступа", "Kiriş nazorati", "Access control"), L("Вход и пароли", "Kiriş va parollar", "Authentication and passwords"),
+      L("SSRF", "SSRF", "SSRF"), L("Загрузка файлов", "Fayl yuklaş", "File uploads"),
+    ]) },
+    { title: T("Настройка сайта", "Saytni sozlaş", "Hardening"), lessons: numbered("w3", [
+      L("Заголовки безопасности и CSP", "Xavfsizlik sarlavhalari va CSP", "Security headers and CSP"), L("HTTPS и TLS", "HTTPS va TLS", "HTTPS and TLS"),
+      L("Уязвимые зависимости", "Zaif bog'liqliklar", "Vulnerable dependencies"),
+    ]) },
+  ] },
 ];
 
 export const SOURCES = [

@@ -8,7 +8,9 @@ const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
 const UI = {
   title: { ru: "CyberZen Академия", uz: "CyberZen Akademiyasi", en: "CyberZen Academy" },
-  lead: { ru: "Blue team и Red team: от основ до расследований.", uz: "Blue team va Red team: asoslardan tergovgaça.", en: "Blue team and Red team: from basics to investigations." },
+  lead: { ru: "Blue team, Red team, DFIR и Web security: бесплатные уроки для самостоятельной учёбы.", uz: "Blue team, Red team, DFIR va Web security: mustaqil örganiş uçun bepul darslar.", en: "Blue team, Red team, DFIR and Web security: free self-paced lessons." },
+  pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
+  dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
   closed: { ru: "Академия ещё готовится.", uz: "Akademiya hali tayyorlanmoqda.", en: "The academy is being prepared." },
   need: { ru: "Уроки открываются после регистрации.", uz: "Darslar röyxatdan ötgandan keyin oçiladi.", en: "Lessons open after you sign up." },
@@ -16,9 +18,16 @@ const UI = {
   login: { ru: "Войти", uz: "Kiriş", en: "Log in" },
   back: { ru: "← К карте курса", uz: "← Kurs xaritasiga", en: "← Back to the course map" },
   task: { ru: "Задание", uz: "Topşiriq", en: "Task" },
-  sources: { ru: "Программа составлена по открытым материалам:", uz: "Dastur oçiq materiallar asosida tuzilgan:", en: "The curriculum is based on open materials by:" },
+  sources: { ru: "Программы Blue team и Red team составлены по открытым материалам:", uz: "Blue team va Red team dasturlari oçiq materiallar asosida tuzilgan:", en: "The Blue team and Red team curricula are based on open materials by:" },
   missing: { ru: "Этот урок ещё не написан.", uz: "Bu dars hali yozilmagan.", en: "This lesson is not written yet." },
   count: { ru: "уроков", uz: "dars", en: "lessons" },
+  tasks: { ru: "Задания", uz: "Topşiriqlar", en: "Tasks" },
+  answer: { ru: "Твой ответ", uz: "Javobingiz", en: "Your answer" },
+  check: { ru: "Проверить", uz: "Tekşiriş", en: "Check" },
+  hint: { ru: "Подсказка", uz: "Maslahat", en: "Hint" },
+  right: { ru: "✓ Верно", uz: "✓ Tög'ri", en: "✓ Correct" },
+  nope: { ru: "Неверно, попробуй ещё.", uz: "Notög'ri, yana urinib köring.", en: "Wrong, try again." },
+  fault: { ru: "Не получилось проверить. Попробуй позже.", uz: "Tekşirib bölmadi. Keyinroq urining.", en: "Could not check. Try again later." },
   quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
   quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
   start: { ru: "Прочитал, начать викторину", uz: "Öqib böldim, viktorinani boşlaş", en: "I've read it, start the quiz" },
@@ -34,7 +43,7 @@ const UI = {
 
 export const langOf = (request) => /(?:^|;\s*)cz_lang=(en|ru|uz)\b/.exec(request.headers.get("Cookie") || "")?.[1] || "en";
 
-async function access(env, request) {
+export async function access(env, request) {
   const local = LOCAL.includes(new URL(request.url).hostname);
   const s = await getSession(env, request).catch(() => null);
   const admin = !!(s && s.user.admin && s.user.mfa === "ok");
@@ -53,11 +62,12 @@ async function published(env) {
 }
 
 // Текст урока в базе: обычный HTML, а в конце по желанию блоки простым текстом:
+//   [tasks]   ? вопрос / = верный ответ (можно несколько строк) / ! подсказка
 //   [quiz]    ? вопрос / + верный ответ / - неверный / = объяснение
 //   [cards]   вопрос :: ответ
 export function splitLesson(source) {
-  const [html, ...rest] = String(source).split(/^[ \t]*\[(quiz|cards)\][ \t]*\r?$/m);
-  const questions = [], cards = [];
+  const [html, ...rest] = String(source).split(/^[ \t]*\[(tasks|quiz|cards)\][ \t]*\r?$/m);
+  const questions = [], cards = [], tasks = [];
   for (let i = 0; i < rest.length; i += 2) {
     for (const line of rest[i + 1].split("\n").map((l) => l.trim()).filter(Boolean)) {
       if (rest[i] === "cards") {
@@ -66,18 +76,32 @@ export function splitLesson(source) {
         continue;
       }
       const mark = line[0], text = line.slice(1).trim(), q = questions[questions.length - 1];
+      if (rest[i] === "tasks") {
+        const t = tasks[tasks.length - 1];
+        if (mark === "?") tasks.push({ text, answers: [], hint: "" });
+        else if (t && mark === "=" && text) t.answers.push(text);
+        else if (t && mark === "!") t.hint = text;
+        continue;
+      }
       if (mark === "?") questions.push({ text, options: [], why: "" });
       else if (q && (mark === "+" || mark === "-")) q.options.push({ text, ok: mark === "+" });
       else if (q && mark === "=") q.why = text;
     }
   }
   // вопрос без выбора или без верного ответа не показывается
-  return { html, cards, questions: questions.filter((q) => q.options.length > 1 && q.options.some((o) => o.ok)) };
+  return { html, cards, tasks: tasks.filter((t) => t.answers.length), questions: questions.filter((q) => q.options.length > 1 && q.options.some((o) => o.ok)) };
 }
 
-function extras(lang, id, { questions, cards }) {
+const normal = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
+export const rightAnswer = (task, answer) => task.answers.some((x) => normal(x) === normal(answer));
+
+function extras(lang, id, { questions, cards, tasks }) {
   const t = (k) => esc(UI[k][lang]);
   let out = "";
+  if (tasks.length) {
+    const list = tasks.map((x, i) => `<form class="ac-task" data-n="${i}"><label for="ac-a${i}"><b>${i + 1}.</b> ${esc(x.text)}</label><div class="row"><input id="ac-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"><button type="submit" class="btn primary small">${t("check")}</button>${x.hint ? ` <button type="button" class="btn small ac-hintbtn">${t("hint")}</button>` : ""}</div>${x.hint ? `<p class="ac-hint" hidden>${esc(x.hint)}</p>` : ""}<p class="ac-state" role="status"></p></form>`).join("");
+    out += `\n      <section class="ac-tasks" data-lesson="${esc(id)}" data-task-lang="${lang}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
+  }
   if (questions.length) {
     const list = questions.map((q, i) => `<div class="ac-q"><p><b>${i + 1}.</b> ${esc(q.text)}</p><div class="ac-opts">${q.options.map((o) => `<button type="button" class="ac-opt" data-ok="${o.ok ? 1 : 0}">${esc(o.text)}</button>`).join("")}</div><p class="ac-why" hidden>${esc(q.why)}</p></div>`).join("");
     out += `\n      <section class="ac-quiz" data-lesson="${esc(id)}" data-result="${t("result")}" data-last="${t("last")}" data-days="${t("days")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("quiz")}</h2><p class="tool-note">${t("quizHint")}</p>${list}<p class="ac-score" role="status"></p><p class="row"><button type="button" class="btn primary small ac-wrong" hidden>${t("wrong")}</button> <button type="button" class="btn small ac-again" hidden>${t("again")}</button></p></section>`;
@@ -106,30 +130,32 @@ export async function mapPage(env, request) {
   const lang = langOf(request);
   const a = await access(env, request);
   const title = UI.title[lang];
-  if (!a.visible) {
-    // Пока раздел закрыт, гость и поисковик видят только направления и названия уровней: без уроков и ссылок на них.
-    const outline = TRACKS.map((t) => `      <h2>${t.name}</h2><p>${esc(t.about[lang])}</p><ul>${t.levels.map((l) => `<li>${esc(l.title[lang])}</li>`).join("")}</ul>`).join("\n");
-    const body = head(title, `${UI.lead[lang]} ${UI.closed[lang]}`) + section(`      <div class="prose">\n${outline}\n      </div>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`);
-    return respond(request, env, { title, body, canonical: "/academy", noindex: false });
-  }
   const done = await published(env);
+  // Пока раздел закрыт, гость и поисковик видят все темы, но без ссылок на уроки и без заданий.
   const lesson = (x) => {
     const ready = done.has(x.id);
     const name = esc(x.title[lang]);
-    const task = x.task ? `<small><b>${esc(UI.task[lang])}:</b> ${esc(x.task[lang])}</small>` : "";
+    const task = a.visible && x.task ? `<small><b>${esc(UI.task[lang])}:</b> ${esc(x.task[lang])}</small>` : "";
     const code = a.admin ? ` <code>${esc(x.id)}</code>` : "";
-    return `<li class="${ready ? "ready" : "soon"}">${ready ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span> <em class="tag">${esc(UI.soon[lang])}</em>`}${code}${task}</li>`;
+    const label = ready && a.visible ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`;
+    return `<li class="${ready ? "ready" : "soon"}">${label}${ready ? "" : ` <em class="tag">${esc(UI.soon[lang])}</em>`}${code}${task}</li>`;
   };
+  const count = (t) => t.levels.reduce((n, l) => n + l.lessons.length, 0);
+  // по-русски число после слова: не нужно склонять «93 урока», «26 уроков»
+  const lessons = (n) => (lang === "ru" ? `уроков: ${n}` : `${n} ${esc(UI.count[lang])}`);
+  const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${t.name}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
-    const total = t.levels.reduce((n, l) => n + l.lessons.length, 0);
     const levels = t.levels.map((l, i) => {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
       return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
-    return `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${total} ${esc(UI.count[lang])}</p>\n${levels}\n      </div>`;
+    return `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>\n${levels}\n      </div>`;
   }).join("\n");
   const credits = SOURCES.map(([n, url, who]) => `<a href="${url}" rel="noopener noreferrer">${esc(n)}</a> (${esc(who)})`).join(", ");
-  const body = head(title, UI.lead[lang]) + section(`      <div class="ac-grid">\n${tracks}\n      </div>\n      <p class="tool-note">${esc(UI.sources[lang])} ${credits}.</p>`);
+  const closed = a.visible ? "" : `\n      <p class="tool-note">${esc(UI.closed[lang])}</p>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`;
+  const body = head(title, UI.lead[lang])
+    + section(`      <p class="ac-total">${LESSONS.length} ${esc(UI.count[lang])} · ${TRACKS.length} ${esc(UI.dirs[lang])}</p>\n      <div class="ac-dirs" id="kurslar">${cards}</div>\n      <p class="tool-note">${esc(UI.pick[lang])}</p>${closed}`)
+    + section(`      <div class="ac-grid">\n${tracks}\n      </div>\n      <p class="tool-note">${esc(UI.sources[lang])} ${credits}.</p>`);
   return respond(request, env, { title, body, canonical: "/academy", noindex: false });
 }
 
@@ -154,5 +180,5 @@ export async function lessonPage(env, request, id) {
   if (!row) return stop(404, UI.missing[lang]);
   const lesson = splitLesson(row.body);
   const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson)}\n${back}`);
-  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js"] });
+  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js"] });
 }

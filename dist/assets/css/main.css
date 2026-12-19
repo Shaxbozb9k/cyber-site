@@ -806,3 +806,23 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-start { margin: 1.5rem 0; }
 .ac-reread + .ac-quiz { margin-top: 1.5rem; }
 .prose pre .ac-note { color: var(--muted); }
+
+/* витрина Академии */
+.ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }
+.ac-dirs { display: grid; gap: 1rem; margin: 1.5rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.ac-num { margin-top: auto; font: 600 .8rem var(--mono); color: var(--red-text); }
+/* темы курса видны только после клика по его карточке */
+.ac-grid .ac-track:not(:target) { display: none; }
+main:has(#blue:target) .ac-dirs a[href="#blue"] { border-color: var(--red); }
+main:has(#red:target) .ac-dirs a[href="#red"] { border-color: var(--red); }
+main:has(#dfir:target) .ac-dirs a[href="#dfir"] { border-color: var(--red); }
+main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
+/* задания с полем ответа */
+.ac-tasks { max-width: 68ch; margin: 2.5rem 0; }
+.ac-tasks h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }
+.ac-task { border: 1px solid var(--line); padding: 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.ac-task.ok { border-color: #2e9e5b; }
+.ac-task.bad { border-color: var(--red); }
+.ac-task label { display: block; margin-bottom: .6rem; }
+.ac-task input { flex: 1 1 12rem; min-width: 0; font: inherit; color: var(--ink); background: transparent; border: 1px solid #44444d; padding: .5rem .7rem; }
+.ac-state, .ac-hint { margin: .6rem 0 0; color: var(--muted); }
