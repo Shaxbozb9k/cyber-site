@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { mapPage, subPage, access } from "../functions/_lib/academy.js";
 import { addPayment, invoicePayload, paidUntil, parsePayload } from "../functions/_lib/pay.js";
-import { amountText, currencyOf, onCardButton } from "../functions/_lib/card.js";
+import { amountText, currencyOf, grant, onCardButton, pending, subs } from "../functions/_lib/card.js";
 import { onRequestPost as bot } from "../functions/api/paybot.js";
 
 // настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
@@ -88,8 +88,16 @@ test("бот оплаты: меню кнопками под картинкой, 
     assert.equal(sent.at(-1)[0], "editMessageCaption");
     assert.equal(keys()[0].text, "💳 Tariflar");
     await tap("plans");
-    assert.match(last().caption, /5000/);
-    assert.equal(keys()[0].url, "https://cyberzen.uz/obuna");
+    assert.deepEqual(keys().slice(0, 4).map((x) => x.callback_data), ["buy:m1", "buy:m3", "buy:m6", "buy:y1"]);
+    await tap("buy:m3");
+    const prompt = last().text;
+    assert.equal(last().reply_markup.force_reply, true);
+    DB.raw.exec("ALTER TABLE users ADD COLUMN username TEXT; UPDATE users SET username = 'volodya' WHERE id = 7");
+    await say("nobody", { reply_to_message: { text: prompt } });
+    assert.ok(!sent.some(([m]) => m === "sendInvoice"));
+    await say("@Volodya", { reply_to_message: { text: prompt } });
+    assert.equal(sent.at(-1)[0], "sendInvoice");
+    assert.deepEqual([last().payload, last().prices[0].amount, last().currency], ["sub:7:m3", 1400, "XTR"]);
     await tap("terms");
     assert.match(last().caption, /qaytarilmaydi/);
     await tap("support");
@@ -135,4 +143,29 @@ test("валюта: по языку сайта, а выбранная на ст�
   assert.equal(currencyOf(at(""), "ru"), "rub");
   assert.equal(currencyOf(at("cz_cur=uzs"), "ru"), "uzs");
   assert.equal(currencyOf(at("cz_cur=btc"), "en"), "usd");
+});
+
+test("владелец: отклонённое можно открыть, подписку можно выдать по никнейму", async () => {
+  const DB = d1();
+  DB.raw.exec("ALTER TABLE users ADD COLUMN username TEXT; UPDATE users SET username = 'volodya' WHERE id = 7");
+  DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
+  DB.raw.prepare("INSERT INTO card_requests (user_id, plan, method, amount, last4, paid_note, status, created_at) VALUES (7,'m1','humo','x','1111','now','new',1)").run();
+  const env = { DB };
+  const tap = (data) => onCardButton({ env }, { id: "c", data, message: { chat: { id: 1 }, message_id: 2, text: "заявка" } });
+  DB.raw.exec("ALTER TABLE users ADD COLUMN email TEXT");
+  const said = [];
+  await pending(env, async (...a) => said.push(a));
+  assert.equal(said[0][1].reply_markup.inline_keyboard[0][0].callback_data, "card:ok:1");
+  assert.equal(await subs(env), "Активных подписок нет.");
+  await tap("card:no:1");
+  assert.equal(await paidUntil(env, 7), 0);
+  await tap("card:ok:1");
+  const first = await paidUntil(env, 7);
+  assert.ok(first > now());
+  assert.match(await grant(env, ["Volodya", "3"], 50), /выдана/);
+  await grant(env, ["volodya", "3"], 50);
+  assert.equal(await paidUntil(env, 7), first + 90 * 86400);
+  assert.match(await subs(env), /Активные подписки: 1[\s\S]*volodya — до \d{4}-\d\d-\d\d \(выдана вручную\)/);
+  assert.match(await grant(env, ["nobody", "1"], 51), /нет/);
+  assert.match(await grant(env, ["volodya", "2"], 52), /Пиши так/);
 });

@@ -12,7 +12,7 @@ import { buildDraft, forwardSource, tashkentToday, tgApi, tgEscape } from "../_l
 import { COMMANDS, runCommand } from "../_lib/tgcommands.js";
 import { MANAGE, onManageButton, runManage } from "../_lib/tgmanage.js";
 import { onLoginButton, unlockAdmin } from "../_lib/tglogin.js";
-import { onCardButton } from "../_lib/card.js";
+import { grant, onCardButton, pending, subs } from "../_lib/card.js";
 
 const enc = new TextEncoder();
 const ok = () => json({ ok: true });
@@ -35,6 +35,9 @@ const HELP = [
   "/delete &lt;адрес&gt;: удалить статью (с подтверждением)",
   "/block &lt;почта&gt; и /unblock &lt;почта&gt;: заблокировать или разблокировать (с подтверждением)",
   "/logout &lt;почта&gt;: завершить все сессии пользователя (с подтверждением)",
+  "/pending: заявки по картам, ждущие решения",
+  "/subs: у кого сейчас активна подписка",
+  "/grant &lt;никнейм&gt; 1|3|6|12: выдать подписку на столько месяцев",
   "Админа блокировать нельзя. Кнопка подтверждения живёт 2 минуты.",
   "/unlock: открыть вход админа на сайт после «Это не я» (блокировка и так снимается сама через 15 минут)",
   "",
@@ -102,6 +105,9 @@ export async function onRequestPost({ request, env }) {
         if (was) await audit(env, request, "tg.unlock", "telegram");
         await ctx.say(was ? "🔓 Вход админа открыт." : "Вход админа и так не закрыт.");
       }
+      else if (cmd === "/grant") await ctx.say(await grant(env, rest, m.message_id));
+      else if (cmd === "/pending") await pending(env, ctx.say);
+      else if (cmd === "/subs") await ctx.say(await subs(env));
       else if (COMMANDS.has(cmd)) await runCommand(ctx, cmd, rest.join(" "));
       else if (MANAGE.has(cmd)) await runManage(ctx, cmd, rest.join(" "));
       else await ctx.say("Неизвестная команда. Отправь /help.");

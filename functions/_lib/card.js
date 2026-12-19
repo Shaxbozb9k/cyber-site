@@ -49,6 +49,41 @@ export async function lastRequest(env, uid) {
   } catch (_) { return null; /* таблицы ещё нет */ }
 }
 
+// /pending: заявки по картам, которые ждут решения, с теми же кнопками.
+export async function pending(env, say) {
+  const { results } = await env.DB.prepare(
+    "SELECT r.id, r.plan, r.method, r.amount, r.last4, r.paid_note, u.email, u.username FROM card_requests r JOIN users u ON u.id = r.user_id WHERE r.status = 'new' ORDER BY r.id LIMIT 10"
+  ).all();
+  if (!results.length) return say("Нерешённых заявок нет.");
+  for (const r of results) {
+    await say(`💳 Заявка №${r.id}\nАккаунт: ${tgEscape(r.username || r.email)}\nТариф: ${r.plan}, ${tgEscape(r.amount)} (${r.method})\nКарта отправителя: *${tgEscape(r.last4)}\nКогда: ${tgEscape(r.paid_note)}`,
+      { reply_markup: { inline_keyboard: [[{ text: "✅ Открыть доступ", callback_data: `card:ok:${r.id}` }, { text: "❌ Отклонить", callback_data: `card:no:${r.id}` }]] } });
+  }
+}
+
+// /subs: у кого сейчас действует подписка, до какого числа (по Ташкенту) и чем оплачена.
+export async function subs(env, now = Math.floor(Date.now() / 1000)) {
+  const { results } = await env.DB.prepare(
+    `SELECT u.username, u.email, p.until, p.charge_id FROM payments p JOIN users u ON u.id = p.user_id
+     WHERE p.until > ?1 AND p.until = (SELECT MAX(until) FROM payments WHERE user_id = p.user_id) ORDER BY p.until LIMIT 50`
+  ).bind(now).all();
+  if (!results.length) return "Активных подписок нет.";
+  const how = (id) => (id.startsWith("card:") ? "карта" : id.startsWith("gift:") ? "выдана вручную" : "Stars");
+  const lines = results.map((r) => `${tgEscape(r.username || r.email)} — до ${new Date((r.until + 5 * 3600) * 1000).toISOString().slice(0, 10)} (${how(r.charge_id)})`);
+  return `Активные подписки: ${results.length}\n\n${lines.join("\n")}`;
+}
+
+// Команда владельца /grant <никнейм> <1|3|6|12>: выдать подписку вручную.
+export async function grant(env, args, charge) {
+  const [nick = "", months = ""] = args;
+  const plan = { 1: "m1", 3: "m3", 6: "m6", 12: "y1" }[months];
+  if (!nick || !plan) return "Пиши так: /grant никнейм 1 (или 3, 6, 12 месяцев)";
+  const user = await env.DB.prepare("SELECT id FROM users WHERE username = ?1").bind(nick.replace(/^@/, "").toLowerCase()).first();
+  if (!user) return "Такого никнейма нет.";
+  const fresh = await addPayment(env, { charge: `gift:${charge}`, uid: user.id, plan, stars: 0, tgUser: 0, at: Math.floor(Date.now() / 1000) });
+  return fresh ? `✅ Подписка на ${months} мес. выдана: ${tgEscape(nick)}` : "Уже выдано.";
+}
+
 // Кнопки «Открыть доступ» / «Отклонить». Вызывается только из webhook владельца (он уже проверил, кто нажал).
 export async function onCardButton({ env }, cq) {
   const m = /^card:(ok|no):([1-9]\d{0,14})$/.exec(String(cq.data || ""));
@@ -56,7 +91,8 @@ export async function onCardButton({ env }, cq) {
   const [, act, id] = m;
   const answer = (text) => tgApi(env, "answerCallbackQuery", { callback_query_id: cq.id, text });
   const row = await env.DB.prepare("SELECT user_id, plan, status FROM card_requests WHERE id = ?1").bind(Number(id)).first();
-  if (!row || row.status !== "new") {
+  // отклонённую по ошибке заявку можно открыть той же кнопкой
+  if (!row || !(row.status === "new" || (row.status === "no" && act === "ok"))) {
     await answer("Заявка уже обработана.");
     return true;
   }
@@ -66,6 +102,7 @@ export async function onCardButton({ env }, cq) {
   await env.DB.prepare("UPDATE card_requests SET status = ?2, decided_at = ?3 WHERE id = ?1").bind(Number(id), act, at).run();
   const done = act === "ok" ? "✅ Доступ открыт" : "❌ Отклонено";
   await answer(done);
-  await tgApi(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: `${tgEscape(cq.message.text || "")}\n\n${done}`, parse_mode: "HTML" });
+  const undo = act === "no" ? { reply_markup: { inline_keyboard: [[{ text: "↩️ Всё-таки открыть", callback_data: `card:ok:${id}` }]] } } : {};
+  await tgApi(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: `${tgEscape(cq.message.text || "")}\n\n${done}`, parse_mode: "HTML", ...undo });
   return true;
 }

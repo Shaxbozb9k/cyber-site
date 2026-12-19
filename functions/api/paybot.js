@@ -1,7 +1,7 @@
 // POST /api/paybot — webhook платёжного бота. Управлять сайтом через него нельзя: он только принимает
 // оплату Stars, показывает меню под картинкой и передаёт владельцу вопросы по оплате.
 import { allow, fail, json, readJson, safeEqual } from "../_lib/core.js";
-import { addPayment, parsePayload, payOn, PLANS } from "../_lib/pay.js";
+import { addPayment, invoicePayload, parsePayload, payOn, PLANS } from "../_lib/pay.js";
 import { ownerAlertsOn, tgApi, tgEscape } from "../_lib/telegram.js";
 
 const ok = () => json({ ok: true });
@@ -16,9 +16,15 @@ const LANG_KEYS = [[
 ]];
 
 const MENU = {
-  ru: { plans: "💳 Тарифы", terms: "📜 Правила", support: "💬 Поддержка", lang: "🌐 Язык", open: "Открыть тарифы", read: "Читать правила", back: "← Назад" },
-  uz: { plans: "💳 Tariflar", terms: "📜 Qoidalar", support: "💬 Yordam", lang: "🌐 Til", open: "Tariflarni oçiş", read: "Qoidalarni öqiş", back: "← Orqaga" },
-  en: { plans: "💳 Plans", terms: "📜 Rules", support: "💬 Support", lang: "🌐 Language", open: "Open plans", read: "Read the rules", back: "← Back" },
+  ru: { plans: "💳 Тарифы", terms: "📜 Правила", support: "💬 Поддержка", lang: "🌐 Язык", read: "Читать правила", back: "← Назад" },
+  uz: { plans: "💳 Tariflar", terms: "📜 Qoidalar", support: "💬 Yordam", lang: "🌐 Til", read: "Qoidalarni öqiş", back: "← Orqaga" },
+  en: { plans: "💳 Plans", terms: "📜 Rules", support: "💬 Support", lang: "🌐 Language", read: "Read the rules", back: "← Back" },
+};
+
+const PERIOD = {
+  ru: { m1: "1 месяц", m3: "3 месяца", m6: "6 месяцев", y1: "12 месяцев" },
+  uz: { m1: "1 oy", m3: "3 oy", m6: "6 oy", y1: "12 oy" },
+  en: { m1: "1 month", m3: "3 months", m6: "6 months", y1: "12 months" },
 };
 
 const TEXT = {
@@ -28,9 +34,19 @@ const TEXT = {
     en: "CyberZen Payments. Subscriptions are paid here.",
   },
   plans: {
-    ru: "Подписка CyberZen\n\n1 месяц — 500 ⭐\n3 месяца — 1400 ⭐\n6 месяцев — 2700 ⭐\n12 месяцев — 5000 ⭐\n\nОплата начинается на сайте: так доступ открывается на твой аккаунт.",
-    uz: "CyberZen obunasi\n\n1 oy — 500 ⭐\n3 oy — 1400 ⭐\n6 oy — 2700 ⭐\n12 oy — 5000 ⭐\n\nTölov saytdan boşlanadi: şunda kiriş akkauntingizga oçiladi.",
-    en: "CyberZen subscription\n\n1 month — 500 ⭐\n3 months — 1400 ⭐\n6 months — 2700 ⭐\n12 months — 5000 ⭐\n\nPayment starts on the site, so access opens on your account.",
+    ru: "Выбери срок подписки. Нужен аккаунт на cyberzen.uz: после выбора напиши свой никнейм.",
+    uz: "Obuna muddatini tanlang. cyberzen.uz da akkaunt kerak: tanlagandan keyin nikneymingizni yozing.",
+    en: "Choose a period. You need an account on cyberzen.uz: after choosing, send your nickname.",
+  },
+  nick: {
+    ru: "Напиши ответом на это сообщение свой никнейм на cyberzen.uz. Срок: {plan}",
+    uz: "Şu xabarga javob qilib cyberzen.uz dagi nikneymingizni yozing. Muddat: {plan}",
+    en: "Reply to this message with your cyberzen.uz nickname. Period: {plan}",
+  },
+  noNick: {
+    ru: "Такого никнейма на сайте нет. Проверь его в разделе «Аккаунт» и попробуй ещё раз.",
+    uz: "Saytda bunday nikneym yöq. Uni «Akkaunt» bölimida tekşirib, qayta urinib köring.",
+    en: "There is no such nickname on the site. Check it in your account and try again.",
   },
   terms: {
     ru: "Подписка открывает платные уроки на выбранный срок. Оплата не возвращается.",
@@ -47,6 +63,13 @@ const TEXT = {
   bad: { ru: "Счёт устарел. Открой тариф на сайте ещё раз.", uz: "Hisob eskirgan. Tarifni saytdan qayta oçing.", en: "This invoice is out of date. Open the plan on the site again." },
 };
 
+// Просьба прислать никнейм. Тариф читается из самого текста просьбы, поэтому ничего запоминать не нужно.
+const nickPrompt = (l, plan) => TEXT.nick[l].replace("{plan}", PERIOD[l][plan]);
+function promptPlan(text) {
+  for (const l of Object.keys(PERIOD)) for (const plan of Object.keys(PLANS)) if (nickPrompt(l, plan) === text) return plan;
+  return null;
+}
+
 // Выбранный язык, а пока его нет — язык Telegram. Без таблицы бот работает как раньше.
 async function userLang(env, from) {
   try {
@@ -60,7 +83,7 @@ async function userLang(env, from) {
 function screen(name, l, site) {
   const m = MENU[l];
   const back = [{ text: m.back, callback_data: "home" }];
-  if (name === "plans") return [TEXT.plans[l], [[{ text: m.open, url: `${site}/obuna` }], back]];
+  if (name === "plans") return [TEXT.plans[l], [...Object.entries(PLANS).map(([id, p]) => [{ text: `${PERIOD[l][id]} — ${p.stars} ⭐`, callback_data: `buy:${id}` }]), back]];
   if (name === "terms") return [TEXT.terms[l], [[{ text: m.read, url: `${site}/terms#subscription` }], back]];
   if (name === "lang") return [CHOOSE, LANG_KEYS];
   return [TEXT.start[l], [
@@ -108,6 +131,11 @@ export async function onRequestPost({ request, env }) {
       name = "home";
     }
     const l = chosen || (await userLang(env, cq.from));
+    const buy = /^buy:(m1|m3|m6|y1)$/.exec(name)?.[1];
+    if (buy) {
+      await say(msg.chat.id, nickPrompt(l, buy), { reply_markup: { force_reply: true } });
+      return ok();
+    }
     if (name === "support") {
       await say(msg.chat.id, TEXT.ask[l], { reply_markup: { force_reply: true } });
       return ok();
@@ -148,6 +176,22 @@ export async function onRequestPost({ request, env }) {
     return ok();
   }
   const l = await userLang(env, m.from);
+  // ответ с никнеймом: находим аккаунт и присылаем счёт в Stars прямо сюда
+  const plan = text && !text.startsWith("/") ? promptPlan(m.reply_to_message?.text) : null;
+  if (plan) {
+    const nick = text.replace(/^@/, "").toLowerCase().slice(0, 40);
+    const user = await env.DB.prepare("SELECT id FROM users WHERE username = ?1").bind(nick).first();
+    if (!user) {
+      await say(m.chat.id, TEXT.noNick[l]);
+      await say(m.chat.id, nickPrompt(l, plan), { reply_markup: { force_reply: true } });
+      return ok();
+    }
+    await tgApi(bot, "sendInvoice", {
+      chat_id: m.chat.id, title: "CyberZen Academy", description: `${PERIOD[l][plan]} · ${nick}`,
+      payload: invoicePayload(user.id, plan), currency: "XTR", prices: [{ label: PERIOD[l][plan], amount: PLANS[plan].stars }],
+    });
+    return ok();
+  }
   if (cmd === "/paysupport") await say(m.chat.id, TEXT.ask[l], { reply_markup: { force_reply: true } });
   else {
     // кнопки под картинкой приходят только если webhook подписан на них: подписываемся сами, токен вводить не нужно
