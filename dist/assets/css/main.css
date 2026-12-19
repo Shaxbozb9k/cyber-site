@@ -822,6 +822,9 @@ main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
 .ac-tasks h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }
 .ac-task { border: 1px solid var(--line); padding: 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .ac-task.ok { border-color: #2e9e5b; }
+/* решённое поле: тусклое, без курсора ввода и клика */
+.ac-task.ok input { opacity: .5; pointer-events: none; user-select: none; }
+.ac-task.ok .ac-hintbtn, .ac-task.ok .ac-hint { display: none; }
 .ac-task.bad { border-color: var(--red); }
 .ac-task label { display: block; margin-bottom: .6rem; }
 .ac-task input { flex: 1 1 12rem; min-width: 0; font: inherit; color: var(--ink); background: transparent; border: 1px solid #44444d; padding: .5rem .7rem; }
