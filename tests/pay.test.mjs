@@ -105,11 +105,14 @@ test("перевод на карту: заявка не открывает до�
   DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
   const env = { DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "9860 0000 0000 0000" };
   const real = globalThis.fetch;
-  globalThis.fetch = async (url, init) => (String(url).includes("cbu.uz") ? new Response('[{"Rate":"12118.67","Date":"19.12.2026"}]')
+  globalThis.fetch = async (url, init) => (String(url).includes("cbu.uz") ? new Response('[{"Ccy":"USD","Rate":"12118.67","Nominal":"1","Date":"19.12.2026"},{"Ccy":"RUB","Rate":"145.74","Nominal":"1","Date":"19.12.2026"}]')
     : (sent.push(JSON.parse(init.body)), new Response('{"ok":true}')));
   try {
-    assert.equal(amountText("humo", "m1", 12118.67), "85 000 UZS");
-    assert.equal(amountText("visa", "y1", 12118.67), "$65");
+    const r = { usd: 12118.67, rub: 145.74 };
+    assert.equal(amountText("humo", "m1", "uz", r), "85 000 UZS");
+    assert.equal(amountText("visa", "y1", "en", r), "$65");
+    assert.equal(amountText("humo", "m1", "ru", r), "590 ₽ = 85 000 UZS");
+    assert.equal(amountText("visa", "m3", "uz", r), "219 000 UZS = $18");
     DB.raw.prepare("INSERT INTO card_requests (user_id, plan, method, amount, last4, paid_note, status, created_at) VALUES (7,'m3','humo','x','1111','now','new',1)").run();
     assert.equal(await paidUntil(env, 7), 0);
     const tap = (data) => onCardButton({ env }, { id: "c", data, message: { chat: { id: 1 }, message_id: 2, text: "заявка" } });

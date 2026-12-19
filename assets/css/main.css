@@ -822,6 +822,7 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 16rem)); gap: 1rem; margin-bottom: 1.5rem; }
 .ac-plan { border: 1px solid var(--red); padding: 1.5rem; }
 .ac-price { font-size: 2rem; margin: 0 0 1rem; }
+.ac-fiat { color: var(--muted); margin: -.6rem 0 1rem; }
 .ac-price span { font-size: 1rem; color: var(--muted); }
 .ac-pay-note { grid-column: 1 / -1; margin: 0; }
 #card { margin: 2.5rem 0 1rem; }

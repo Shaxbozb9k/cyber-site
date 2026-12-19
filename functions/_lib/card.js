@@ -4,27 +4,41 @@ import { addPayment } from "./pay.js";
 import { ownerAlertsOn, tgApi, tgEscape } from "./telegram.js";
 
 export const USD = { m1: 7, m3: 18, m6: 35, y1: 65 };
-const FALLBACK = { rate: 12118.67, date: "19.12.2026" }; // если курс не загрузился
+const FALLBACK = { usd: 12118.67, rub: 145.74, date: "19.12.2026" }; // если курс не загрузился
 
 export const cardMethods = (env) => (ownerAlertsOn(env)
   ? [["humo", env.CARD_HUMO], ["visa", env.CARD_VISA]].filter(([, number]) => number).map(([id, number]) => ({ id, number: String(number) }))
   : []);
 
-// Курс доллара Центробанка Узбекистана, кэшируется на час.
-export async function usdRate() {
+// Курсы доллара и рубля Центробанка Узбекистана (сколько сумов стоит один), кэшируются на час.
+export async function rates() {
   try {
-    const res = await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/", { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 3600, cacheEverything: true } });
-    const row = (await res.json())[0];
-    const rate = Number(row.Rate);
-    if (rate > 1000 && rate < 100000) return { rate, date: String(row.Date).slice(0, 10) };
-  } catch (_) { /* берём запасной курс */ }
+    const res = await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/", { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 3600, cacheEverything: true } });
+    const rows = await res.json();
+    const one = (code) => { const row = rows.find((x) => x.Ccy === code); return { rate: Number(row.Rate) / Number(row.Nominal), date: String(row.Date).slice(0, 10) }; };
+    const usd = one("USD"), rub = one("RUB");
+    if (usd.rate > 1000 && usd.rate < 100000 && rub.rate > 10 && rub.rate < 2000) return { usd: usd.rate, rub: rub.rate, date: usd.date };
+  } catch (_) { /* берём запасные курсы */ }
   return FALLBACK;
 }
 
-// Сумма к переводу: Humo в сумах (вверх до тысячи), Visa в долларах.
-export const amountText = (method, plan, rate) => (method === "visa"
-  ? `$${USD[plan]}`
-  : `${(Math.ceil((USD[plan] * rate) / 1000) * 1000).toLocaleString("en-US").replace(/,/g, " ")} UZS`);
+const spaced = (n) => n.toLocaleString("en-US").replace(/,/g, " ");
+const money = {
+  usd: (plan) => `$${USD[plan]}`,
+  uzs: (plan, r) => `${spaced(Math.ceil((USD[plan] * r.usd) / 1000) * 1000)} UZS`,
+  rub: (plan, r) => `${spaced(Math.ceil((USD[plan] * r.usd) / r.rub / 10) * 10)} ₽`,
+};
+const BY_LANG = { en: "usd", uz: "uzs", ru: "rub" };
+
+// Цена в валюте языка сайта: английский — доллары, узбекский — сумы, русский — рубли.
+export const priceText = (plan, lang, r) => money[BY_LANG[lang]](plan, r);
+
+// Сколько переводить: цена на языке человека и, если карта в другой валюте, сумма для этой карты.
+export function amountText(method, plan, lang, r) {
+  const card = method === "visa" ? "usd" : "uzs";
+  const own = priceText(plan, lang, r);
+  return card === BY_LANG[lang] ? own : `${own} = ${money[card](plan, r)}`;
+}
 
 export async function lastRequest(env, uid) {
   if (!uid) return null;
