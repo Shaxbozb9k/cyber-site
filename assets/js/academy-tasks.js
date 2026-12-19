@@ -1,7 +1,7 @@
 // Два шага: сначала урок, после кнопки — вопросы, викторина и карточки. Текст на это время прячется, чтобы отвечать по памяти.
 (() => {
-  const phase = [".ac-tasks", ".ac-quiz", ".ac-cards"].map((x) => document.querySelector(x)).filter(Boolean);
-  const labels = document.querySelector(".ac-quiz") || document.querySelector(".ac-tasks");
+  const phase = [".ac-lab", ".ac-tasks", ".ac-quiz", ".ac-cards"].map((x) => document.querySelector(x)).filter(Boolean);
+  const labels = document.querySelector(".ac-quiz") || document.querySelector(".ac-tasks") || document.querySelector(".ac-lab");
   const article = document.querySelector("article.prose");
   if (!labels || !article) return;
   const button = (cls, text) => {

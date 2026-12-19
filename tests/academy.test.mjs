@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lessonPage, mapPage, splitLesson } from "../functions/_lib/academy.js";
+import { lessonPage, mapPage, rightAnswer, splitLesson } from "../functions/_lib/academy.js";
 import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
 import { siteBase } from "../functions/_lib/core.js";
 import { onRequestPost as answerApi } from "../functions/api/academy.js";
+import { onRequestPost as labApi } from "../functions/api/lab.js";
+import { runLine } from "../functions/_lib/labshell.js";
 import { onRequest as adminApi } from "../functions/api/admin/[[path]].js";
 
 const SECRET = "Секретный текст урока";
@@ -101,7 +103,7 @@ test("урок: викторина и карточки отделяются от
   assert.equal(x.html.trim(), "<p>a [quiz] b</p>");
   assert.deepEqual(x.questions, [{ text: "Q1", options: [{ text: "да", ok: true }, { text: "нет", ok: false }], why: "потому" }]);
   assert.deepEqual(x.cards, [["порт 22", "SSH"]]);
-  assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], tasks: [], questions: [] });
+  assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], lab: null, tasks: [], questions: [] });
 });
 
 test("урок: пояснения в блоке кода выделяются, команды нет", async () => {
@@ -133,4 +135,40 @@ test("задания: ответы не попадают в страницу, п
   assert.equal((await send("22", "localhost", "https://localhost", 1)).status, 404);
   assert.equal((await send("22", "localhost", "https://evil.example")).status, 403);
   assert.equal((await send("22", "cyberzen.uz")).status, 403);
+});
+
+test("терминал: команды читают только лабораторию, root-файлы закрыты, флаг не попадает в страницу", async () => {
+  const lab = { user: "ali", host: "web1", sudo: true, out: { "ss -tulpn": "LISTEN 0.0.0.0:4444" },
+    files: { "/home/ali/.secret/flag.txt": "CZ{t}", "/etc/shadow": { c: "hash", root: true, m: "-rw-r-----" }, "/var/log/a.log": "from 1.1.1.1\nfrom 2.2.2.2\nfrom 2.2.2.2", "/usr/bin/x": { c: "", m: "-rwsr-xr-x" } } };
+  const run = (cmd, cwd = "") => runLine(lab, cwd, cmd).out;
+  assert.equal(run("pwd"), "/home/ali");
+  assert.equal(run("ls"), "");
+  assert.equal(run("ls -a"), ".secret");
+  assert.equal(run("cat .secret/flag.txt"), "CZ{t}");
+  assert.equal(runLine(lab, "", "cd /var/log").cwd, "/var/log");
+  assert.match(run("cat /etc/shadow"), /отказано/);
+  assert.equal(run("sudo cat /etc/shadow"), "hash");
+  assert.equal(run("grep -oE \"from [0-9.]+\" /var/log/a.log | sort | uniq -c | sort -rn | head -n 1").trim(), "2 from 2.2.2.2");
+  assert.equal(run("find / -perm -4000 -type f 2>/dev/null"), "/usr/bin/x");
+  assert.equal(run("ss -tulpn"), "LISTEN 0.0.0.0:4444");
+  assert.match(run("grep -E \"(a+)+$\" /var/log/a.log"), /сложный/);
+  assert.match(run("rm -rf /"), /не найдена/);
+
+  const body = "<p>x</p>\n[tasks]\n? Flag?\n= CZ{t}\n? Cmd?\n== dpkg -S\n[lab]\n" + JSON.stringify(lab);
+  const env = { DB: db(null) };
+  const orig = env.DB.prepare;
+  env.DB.prepare = (sql) => {
+    const q = { bind: () => q, first: async () => ({ count: 1, title: "t", body }) };
+    return sql.includes("FROM lessons WHERE slug") || sql.includes("rate_limits") ? q : orig(sql);
+  };
+  const html = await (await lessonPage(env, req("/academy/network", "localhost"), "network")).text();
+  assert.match(html, /class="ac-lab"/);
+  assert.doesNotMatch(html, /CZ\{t\}|shadow|4444/);
+  const send = (cmd, host = "localhost") => labApi({ env, request: new Request(`https://${host}/api/lab`, {
+    method: "POST", headers: { Origin: `https://${host}`, "Content-Type": "application/json" }, body: JSON.stringify({ slug: "network", lang: "uz", cmd, cwd: "" }) }) });
+  assert.equal((await (await send("whoami")).json()).out, "ali");
+  assert.equal((await send("whoami", "cyberzen.uz")).status, 403);
+  const tasks = splitLesson(body).tasks;
+  assert.equal(rightAnswer(tasks[1], "dpkg -S"), true);
+  assert.equal(rightAnswer(tasks[1], "dpkg -s"), false);
 });

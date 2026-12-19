@@ -826,3 +826,6 @@ main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
 .ac-task label { display: block; margin-bottom: .6rem; }
 .ac-task input { flex: 1 1 12rem; min-width: 0; font: inherit; color: var(--ink); background: transparent; border: 1px solid #44444d; padding: .5rem .7rem; }
 .ac-state, .ac-hint { margin: .6rem 0 0; color: var(--muted); }
+/* терминал лаборатории */
+.ac-lab { max-width: 68ch; margin: 2.5rem 0; }
+.ac-lab h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }

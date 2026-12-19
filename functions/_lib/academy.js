@@ -28,6 +28,8 @@ const UI = {
   right: { ru: "✓ Верно", uz: "✓ Tög'ri", en: "✓ Correct" },
   nope: { ru: "Неверно, попробуй ещё.", uz: "Notög'ri, yana urinib köring.", en: "Wrong, try again." },
   fault: { ru: "Не получилось проверить. Попробуй позже.", uz: "Tekşirib bölmadi. Keyinroq urining.", en: "Could not check. Try again later." },
+  lab: { ru: "Лаборатория", uz: "Laboratoriya", en: "Lab" },
+  labHint: { ru: "Учебный терминал. Набери help. Найди флаг вида CZ{...} и впиши его в задании.", uz: "Öquv terminali. help deb yozing. CZ{...} körinişidagi flagni topib, topşiriqqa yozing.", en: "A practice terminal. Type help. Find the CZ{...} flag and put it in the task." },
   quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
   quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
   start: { ru: "Прочитал, начать викторину", uz: "Öqib böldim, viktorinani boşlaş", en: "I've read it, start the quiz" },
@@ -62,13 +64,19 @@ async function published(env) {
 }
 
 // Текст урока в базе: обычный HTML, а в конце по желанию блоки простым текстом:
-//   [tasks]   ? вопрос / = верный ответ (можно несколько строк) / ! подсказка
+//   [tasks]   ? вопрос / = верный ответ (можно несколько строк; «== ответ» — с учётом регистра) / ! подсказка
+//   [lab]     JSON лаборатории для учебного терминала (см. labshell.js)
 //   [quiz]    ? вопрос / + верный ответ / - неверный / = объяснение
 //   [cards]   вопрос :: ответ
 export function splitLesson(source) {
-  const [html, ...rest] = String(source).split(/^[ \t]*\[(tasks|quiz|cards)\][ \t]*\r?$/m);
+  const [html, ...rest] = String(source).split(/^[ \t]*\[(tasks|quiz|cards|lab)\][ \t]*\r?$/m);
   const questions = [], cards = [], tasks = [];
+  let lab = null;
   for (let i = 0; i < rest.length; i += 2) {
+    if (rest[i] === "lab") {
+      try { lab = JSON.parse(rest[i + 1]); } catch (_) { /* испорченный JSON: урок без лаборатории */ }
+      continue;
+    }
     for (const line of rest[i + 1].split("\n").map((l) => l.trim()).filter(Boolean)) {
       if (rest[i] === "cards") {
         const at = line.indexOf("::");
@@ -89,15 +97,21 @@ export function splitLesson(source) {
     }
   }
   // вопрос без выбора или без верного ответа не показывается
-  return { html, cards, tasks: tasks.filter((t) => t.answers.length), questions: questions.filter((q) => q.options.length > 1 && q.options.some((o) => o.ok)) };
+  return { html, cards, lab, tasks: tasks.filter((t) => t.answers.length), questions: questions.filter((q) => q.options.length > 1 && q.options.some((o) => o.ok)) };
 }
 
 const normal = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
-export const rightAnswer = (task, answer) => task.answers.some((x) => normal(x) === normal(answer));
+export const rightAnswer = (task, answer) => task.answers.some((x) => (x.startsWith("= ")
+  ? x.slice(2).trim() === String(answer).trim().replace(/\s+/g, " ")
+  : normal(x) === normal(answer)));
 
-function extras(lang, id, { questions, cards, tasks }) {
+function extras(lang, id, { questions, cards, tasks, lab }) {
   const t = (k) => esc(UI[k][lang]);
   let out = "";
+  if (lab) {
+    const host = esc(lab.host || "lab"), user = esc(lab.user || "student");
+    out += `\n      <section class="ac-lab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-user="${user}" data-host="${host}" data-error="${t("fault")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${user}@${host}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>`;
+  }
   if (tasks.length) {
     const list = tasks.map((x, i) => `<form class="ac-task" data-n="${i}"><label for="ac-a${i}"><b>${i + 1}.</b> ${esc(x.text)}</label><div class="row"><input id="ac-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"><button type="submit" class="btn primary small">${t("check")}</button>${x.hint ? ` <button type="button" class="btn small ac-hintbtn">${t("hint")}</button>` : ""}</div>${x.hint ? `<p class="ac-hint" hidden>${esc(x.hint)}</p>` : ""}<p class="ac-state" role="status"></p></form>`).join("");
     out += `\n      <section class="ac-tasks" data-lesson="${esc(id)}" data-task-lang="${lang}" data-start="${t("start")}" data-reread="${t("reread")}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
@@ -180,5 +194,5 @@ export async function lessonPage(env, request, id) {
   if (!row) return stop(404, UI.missing[lang]);
   const lesson = splitLesson(row.body);
   const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson)}\n${back}`);
-  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js"] });
+  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js", "academy-lab.js"] });
 }
