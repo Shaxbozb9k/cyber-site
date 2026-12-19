@@ -252,6 +252,10 @@ test("платный раздел: Red team закрыт всем, кроме в
   assert.doesNotMatch(await page.text(), /secret-red/);
   const map = await (await mapPage(env, req("/academy", "cyberzen.uz", cookie))).text();
   assert.doesNotMatch(map, /href="\/academy\/r0-1"/);
+  const red = map.slice(map.indexOf('id="red"'), map.indexOf('id="dfir"'));
+  assert.match(red, /ac-lock/);
+  assert.doesNotMatch(red, /<li|ac-level/);
+  assert.match(await (await mapPage(env, req("/academy", "localhost"))).text(), /href="\/academy\/r0-1"/);
   const post = (handler, path, data) => handler({ env, request: new Request(`https://cyberzen.uz${path}`, {
     method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(data) }) });
   assert.equal((await post(answerApi, "/api/academy", { slug: "r0-1", lang: "uz", n: 0, answer: "1" })).status, 403);

@@ -2,7 +2,7 @@
 // (и разработчик на своём компьютере). После открытия карта видна всем, а урок только вошедшему пользователю.
 import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
-import { LESSONS, SOURCES, TRACKS } from "./academy-map.js";
+import { LESSONS, TRACKS } from "./academy-map.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
@@ -12,15 +12,14 @@ const UI = {
   pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
   dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
-  paid: { ru: "платно", uz: "pullik", en: "paid" },
-  paidText: { ru: "Этот раздел будет по подписке. Скоро.", uz: "Bu bölim obuna orqali oçiladi. Tez kunda.", en: "This section will be available by subscription. Coming soon." },
+  paidText: { ru: "Оформи подписку, чтобы открыть этот раздел.", uz: "Bu bölimni oçiş uçun obuna oling.", en: "Get a subscription to open this section." },
+  paidSoon: { ru: "Страница подписки скоро появится.", uz: "Obuna sahifasi tez kunda paydo böladi.", en: "The subscription page is coming soon." },
   closed: { ru: "Академия ещё готовится.", uz: "Akademiya hali tayyorlanmoqda.", en: "The academy is being prepared." },
   need: { ru: "Уроки открываются после регистрации.", uz: "Darslar röyxatdan ötgandan keyin oçiladi.", en: "Lessons open after you sign up." },
   signup: { ru: "Регистрация", uz: "Röyxatdan ötiş", en: "Sign up" },
   login: { ru: "Войти", uz: "Kiriş", en: "Log in" },
   back: { ru: "← К карте курса", uz: "← Kurs xaritasiga", en: "← Back to the course map" },
   task: { ru: "Задание", uz: "Topşiriq", en: "Task" },
-  sources: { ru: "Программы Blue team и Red team составлены по открытым материалам:", uz: "Blue team va Red team dasturlari oçiq materiallar asosida tuzilgan:", en: "The Blue team and Red team curricula are based on open materials by:" },
   missing: { ru: "Этот урок ещё не написан.", uz: "Bu dars hali yozilmagan.", en: "This lesson is not written yet." },
   count: { ru: "уроков", uz: "dars", en: "lessons" },
   tasks: { ru: "Задания", uz: "Topşiriqlar", en: "Tasks" },
@@ -197,8 +196,7 @@ export async function mapPage(env, request) {
     const name = esc(x.title[lang]);
     const task = a.visible && x.task ? `<small><b>${esc(UI.task[lang])}:</b> ${esc(x.task[lang])}</small>` : "";
     const code = a.admin ? ` <code>${esc(x.id)}</code>` : "";
-    const locked = isPaid(x.id) && !a.paid;
-    const label = `${ready && a.visible && !locked ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`}${locked && ready ? ` <em class="tag">${esc(UI.paid[lang])}</em>` : ""}`;
+    const label = ready && a.visible ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`;
     const title = `${label}${ready ? "" : ` <em class="tag">${esc(UI.soon[lang])}</em>`}${code}`;
     const marks = cells(x);
     return `<li class="${ready ? "ready" : "soon"}">${marks ? `<div class="ac-row"><span>${title}</span>${marks}</div>` : title}${task}</li>`;
@@ -208,17 +206,21 @@ export async function mapPage(env, request) {
   const lessons = (n) => (lang === "ru" ? `уроков: ${n}` : `${n} ${esc(UI.count[lang])}`);
   const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${t.name}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
+    const top = `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
+    // платное направление: вместо списка тем приглашение оформить подписку
+    if (!a.paid && t.levels.some((l) => l.lessons.some((x) => isPaid(x.id)))) {
+      return `${top}\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><p>${esc(UI.paidSoon[lang])}</p></div>\n      </div>`;
+    }
     const levels = t.levels.map((l, i) => {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
       return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.some(passed) ? `✓ ${l.lessons.filter(passed).length}/` : ""}${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
-    return `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>\n${levels}\n      </div>`;
+    return `${top}\n${levels}\n      </div>`;
   }).join("\n");
-  const credits = SOURCES.map(([n, url, who]) => `<a href="${url}" rel="noopener noreferrer">${esc(n)}</a> (${esc(who)})`).join(", ");
   const closed = a.visible ? "" : `\n      <p class="tool-note">${esc(UI.closed[lang])}</p>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`;
   const body = head(title, UI.lead[lang])
     + section(`      <p class="ac-total">${LESSONS.length} ${esc(UI.count[lang])} · ${TRACKS.length} ${esc(UI.dirs[lang])}</p>\n      <div class="ac-dirs" id="kurslar">${cards}</div>\n      <p class="tool-note">${esc(UI.pick[lang])}</p>${closed}`)
-    + section(`      <div class="ac-grid">\n${tracks}\n      </div>\n      <p class="tool-note">${esc(UI.sources[lang])} ${credits}.</p>`);
+    + section(`      <div class="ac-grid">\n${tracks}\n      </div>`);
   return respond(request, env, { title, body, canonical: "/academy", noindex: false });
 }
 

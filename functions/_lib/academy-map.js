@@ -147,14 +147,6 @@ export const TRACKS = [
   ] },
 ];
 
-export const SOURCES = [
-  ["Blue-Team-Handbook", "https://github.com/Kashif-Mashi/Blue-Team-Handbook", "Kashif Mashi"],
-  ["security-playbooks", "https://github.com/secwexen/security-playbooks", "secwexen"],
-  ["soc-detection-lab", "https://github.com/HarryKlrr/soc-detection-lab", "Harry"],
-  ["blue-team-detection-lab", "https://github.com/ag48665/blue-team-detection-lab", "Agata Gabara"],
-  ["atomic-red-team", "https://github.com/redcanaryco/atomic-red-team", "Red Canary"],
-  ["juice-shop", "https://github.com/juice-shop/juice-shop", "Bjoern Kimminich & OWASP"],
-];
 
 export const LESSONS = TRACKS.flatMap((t) => t.levels.flatMap((l) => l.lessons));
 export const LESSON_IDS = new Set(LESSONS.map((x) => x.id));

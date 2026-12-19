@@ -817,6 +817,9 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .prose pre .ac-note { color: var(--muted); }
 
 /* витрина Академии */
+.ac-lock { border: 1px solid var(--red); padding: 1.5rem; max-width: 40rem; margin-bottom: 1.5rem; }
+.ac-lock p { margin: 0 0 .4rem; }
+.ac-lock p + p { color: var(--muted); margin: 0; }
 .ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }
 .ac-dirs { display: grid; gap: 1rem; margin: 1.5rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ac-num { margin-top: auto; font: 600 .8rem var(--mono); color: var(--red-text); }
