@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { mapPage, subPage, access } from "../functions/_lib/academy.js";
+import { addPayment, invoicePayload, paidUntil, parsePayload } from "../functions/_lib/pay.js";
+import { onRequestPost as bot } from "../functions/api/paybot.js";
+
+// настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY); CREATE TABLE rate_limits (key TEXT PRIMARY KEY, count INTEGER, reset_at INTEGER); CREATE TABLE lessons (slug TEXT, lang TEXT, published INTEGER); INSERT INTO users VALUES (7);");
+  db.exec(readFileSync("migrations/0014_payments.sql", "utf8"));
+  return { raw: db, prepare(sql) {
+    let args = [];
+    // D1 нумерует параметры ?1, ?2: передаём их как именованные
+    const named = () => (args.length ? [Object.fromEntries(args.map((v, i) => [`?${i + 1}`, v]))] : []);
+    const q = { bind: (...a) => ((args = a), q), run: async () => ({ meta: db.prepare(sql).run(...named()) }),
+      first: async () => db.prepare(sql).get(...named()) ?? null, all: async () => ({ results: db.prepare(sql).all(...named()) }) };
+    return q;
+  } };
+}
+const now = () => Math.floor(Date.now() / 1000);
+
+test("подписка: сроки складываются, повтор платежа не продлевает", async () => {
+  const env = { DB: d1() };
+  const at = now();
+  assert.equal(await paidUntil(env, 7), 0);
+  assert.equal(await addPayment(env, { charge: "a", uid: 7, plan: "m1", stars: 500, tgUser: 1, at }), true);
+  assert.equal(await addPayment(env, { charge: "a", uid: 7, plan: "m1", stars: 500, tgUser: 1, at }), false);
+  assert.equal(await paidUntil(env, 7), at + 30 * 86400);
+  await addPayment(env, { charge: "b", uid: 7, plan: "m3", stars: 1000, tgUser: 1, at });
+  assert.equal(await paidUntil(env, 7), at + 120 * 86400);
+  assert.deepEqual(parsePayload(invoicePayload(7, "y1")), { uid: 7, plan: "y1" });
+  for (const bad of ["sub:0:m1", "sub:7:free", "sub:7:m1:x", ""]) assert.equal(parsePayload(bad), null);
+});
+
+test("бот оплаты: чужой секрет отклоняется, неверная сумма не проходит, оплата открывает доступ", async () => {
+  const DB = d1(), sent = [];
+  const env = { DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (sent.push([String(url).split("/").pop(), JSON.parse(init.body)]), new Response('{"ok":true}'));
+  try {
+    const hook = (body, secret = "s") => bot({ env, request: new Request("https://cyberzen.uz/api/paybot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify(body) }) });
+    const check = (amount, payload = "sub:7:m1") => hook({ pre_checkout_query: { id: "q", currency: "XTR", total_amount: amount, invoice_payload: payload, from: { id: 1 } } });
+    assert.equal((await hook({}, "wrong")).status, 401);
+    await check(1); assert.equal(sent.at(-1)[1].ok, false);
+    await check(500, "sub:99:m1"); assert.equal(sent.at(-1)[1].ok, false);
+    await check(500); assert.equal(sent.at(-1)[1].ok, true);
+    await hook({ message: { chat: { id: 1, type: "private" }, from: { id: 1 }, successful_payment: { currency: "XTR", total_amount: 500, invoice_payload: "sub:7:m1", telegram_payment_charge_id: "c1" } } });
+    assert.ok((await paidUntil(env, 7)) > now());
+  } finally { globalThis.fetch = real; }
+});
+
+test("замок: без бота Blue бесплатный, с ботом платный кроме фундамента; Red платный всегда", async () => {
+  const req = new Request("https://cyberzen.uz/academy", { headers: { Cookie: "cz_lang=ru" } });
+  const off = await access({ DB: d1(), ACADEMY_OPEN: "1" }, req);
+  assert.deepEqual(["b1-intro", "b2-1", "r0-1"].map(off.locked), [false, false, true]);
+  const env = { DB: d1(), ACADEMY_OPEN: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const on = await access(env, req);
+  assert.deepEqual(["b1-intro", "b2-1", "b5-1", "r0-1"].map(on.locked), [false, true, true, true]);
+  const map = await (await mapPage(env, req)).text();
+  const blue = map.slice(map.indexOf('id="blue"'), map.indexOf('id="red"'));
+  assert.match(blue, /ac-level[\s\S]*ac-lock[\s\S]*href="\/obuna"/);
+  const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna", { headers: { Cookie: "cz_lang=ru" } }))).text();
+  for (const x of ["500", "1000", "3500", "Оплата не возвращается"]) assert.ok(page.includes(x), x);
+});

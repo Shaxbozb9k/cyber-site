@@ -15,7 +15,7 @@ const MOVED = {
 
 // Академия живёт на поддомене academy.<сайт> того же проекта. Там открыты только академия, вход и аккаунт,
 // остальные адреса ведут на основной сайт.
-const ACADEMY_PATHS = /^\/((academy|assets|api)(\/|$)|(login|signup|welcome|forgot|reset|verify|account|mfa|terms)(\.html)?$|favicon\.ico$|robots\.txt$)/;
+const ACADEMY_PATHS = /^\/((academy|obuna|assets|api)(\/|$)|(login|signup|welcome|forgot|reset|verify|account|mfa|terms)(\.html)?$|favicon\.ico$|robots\.txt$)/;
 
 // Временно отключённые страницы: 302, а не 301, чтобы браузеры не запомнили переезд навсегда.
 const HIDDEN = { "/portfolio": "/contact", "/portfolio/": "/contact", "/portfolio.html": "/contact" };

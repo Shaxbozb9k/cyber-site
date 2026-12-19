@@ -159,6 +159,7 @@ export const removeUserRows = (env, id) => env.DB.batch([
   env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(id),
   env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?1").bind(id),
   env.DB.prepare("DELETE FROM academy_solved WHERE user_id = ?1").bind(id),
+  env.DB.prepare("DELETE FROM payments WHERE user_id = ?1").bind(id),
   env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(id),
 ]);
 

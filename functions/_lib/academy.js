@@ -3,17 +3,29 @@
 import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
 import { LESSONS, TRACKS } from "./academy-map.js";
+import { paidLesson, paidUntil, payOn, PLANS } from "./pay.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
 const UI = {
   title: { ru: "CyberZen Академия", uz: "CyberZen Akademiyasi", en: "CyberZen Academy" },
-  lead: { ru: "Blue team, Red team, DFIR и Web security: бесплатные уроки для самостоятельной учёбы.", uz: "Blue team, Red team, DFIR va Web security: mustaqil örganiş uçun bepul darslar.", en: "Blue team, Red team, DFIR and Web security: free self-paced lessons." },
+  lead: { ru: "Blue team, Red team, DFIR и Web security: уроки для самостоятельной учёбы.", uz: "Blue team, Red team, DFIR va Web security: mustaqil örganiş uçun darslar.", en: "Blue team, Red team, DFIR and Web security: self-paced lessons." },
   pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
   dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
   paidText: { ru: "Оформи подписку, чтобы открыть этот раздел.", uz: "Bu bölimni oçiş uçun obuna oling.", en: "Get a subscription to open this section." },
-  paidSoon: { ru: "Страница подписки скоро появится.", uz: "Obuna sahifasi tez kunda paydo böladi.", en: "The subscription page is coming soon." },
+  subscribe: { ru: "Оформить подписку", uz: "Obuna oliş", en: "Subscribe" },
+  sub: { ru: "Подписка", uz: "Obuna", en: "Subscription" },
+  subLead: { ru: "Открывает Red team и Blue team. Фундамент Blue team бесплатный.", uz: "Red team va Blue team ni oçadi. Blue team fundamenti bepul.", en: "Opens Red team and Blue team. Blue team foundation is free." },
+  m1: { ru: "1 месяц", uz: "1 oy", en: "1 month" },
+  m3: { ru: "3 месяца", uz: "3 oy", en: "3 months" },
+  y1: { ru: "12 месяцев", uz: "12 oy", en: "12 months" },
+  pay: { ru: "Оплатить Stars", uz: "Stars bilan tölaş", en: "Pay with Stars" },
+  payFail: { ru: "Не получилось создать счёт. Попробуй позже.", uz: "Hisob yaratib bölmadi. Keyinroq urining.", en: "Could not create the invoice. Try again later." },
+  how: { ru: "Оплата открывается в Telegram. Stars покупаются внутри Telegram. Доступ привязывается к этому аккаунту сайта; после оплаты обнови страницу.", uz: "Tölov Telegram da oçiladi. Stars Telegram içida sotib olinadi. Kiriş şu sayt akkauntiga boğlanadi; tölovdan keyin sahifani yangilang.", en: "Payment opens in Telegram. Stars are bought inside Telegram. Access is tied to this site account; reload the page after paying." },
+  noRefund: { ru: "Оплата не возвращается.", uz: "Tölov qaytarilmaydi.", en: "Payments are not refunded." },
+  rules: { ru: "Правила", uz: "Qoidalar", en: "Rules" },
+  until: { ru: "Подписка действует до", uz: "Obuna amal qiladi:", en: "Subscription is active until" },
   closed: { ru: "Академия ещё готовится.", uz: "Akademiya hali tayyorlanmoqda.", en: "The academy is being prepared." },
   need: { ru: "Уроки открываются после регистрации.", uz: "Darslar röyxatdan ötgandan keyin oçiladi.", en: "Lessons open after you sign up." },
   signup: { ru: "Регистрация", uz: "Röyxatdan ötiş", en: "Sign up" },
@@ -51,12 +63,11 @@ export async function access(env, request) {
   const s = await getSession(env, request).catch(() => null);
   const admin = !!(s && s.user.admin && s.user.mfa === "ok");
   const signed = !!(s && (s.user.mfa === "ok" || s.user.mfa === "none"));
-  // paid: пока подписки нет, платные уроки открыты только владельцу (и на своём компьютере)
-  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid: signed ? s.user.id : null, paid: admin || local };
+  const uid = signed ? s.user.id : null;
+  // paid: платные уроки открыты по действующей подписке, владельцу и на своём компьютере
+  const paid = admin || local || (await paidUntil(env, uid)) > Date.now() / 1000;
+  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid, paid, locked: (slug) => !paid && paidLesson(env, slug) };
 }
-
-// Платный раздел: весь Red team (коды r0-…r4-…).
-export const isPaid = (slug) => /^r\d/.test(slug);
 
 // Верные ответы этого аккаунта на задания урока: номер задания -> ответ.
 async function solvedBy(env, uid, lesson) {
@@ -207,21 +218,38 @@ export async function mapPage(env, request) {
   const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${t.name}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
     const top = `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
-    // платное направление: вместо списка тем приглашение оформить подписку
-    if (!a.paid && t.levels.some((l) => l.lessons.some((x) => isPaid(x.id)))) {
-      return `${top}\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><p>${esc(UI.paidSoon[lang])}</p></div>\n      </div>`;
-    }
-    const levels = t.levels.map((l, i) => {
+    // закрытые уровни не показываются: вместо них одно приглашение оформить подписку
+    const shut = t.levels.filter((l) => l.lessons.every((x) => a.locked(x.id)));
+    const lock = shut.length ? `\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><a class="btn primary" href="/obuna">${esc(UI.subscribe[lang])}</a></div>` : "";
+    const levels = t.levels.filter((l) => !shut.includes(l)).map((l, i) => {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
       return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.some(passed) ? `✓ ${l.lessons.filter(passed).length}/` : ""}${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
-    return `${top}\n${levels}\n      </div>`;
+    return `${top}\n${levels}${lock}\n      </div>`;
   }).join("\n");
   const closed = a.visible ? "" : `\n      <p class="tool-note">${esc(UI.closed[lang])}</p>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`;
   const body = head(title, UI.lead[lang])
     + section(`      <p class="ac-total">${LESSONS.length} ${esc(UI.count[lang])} · ${TRACKS.length} ${esc(UI.dirs[lang])}</p>\n      <div class="ac-dirs" id="kurslar">${cards}</div>\n      <p class="tool-note">${esc(UI.pick[lang])}</p>${closed}`)
     + section(`      <div class="ac-grid">\n${tracks}\n      </div>`);
   return respond(request, env, { title, body, canonical: "/academy", noindex: false });
+}
+
+export async function subPage(env, request) {
+  const lang = langOf(request);
+  const a = await access(env, request);
+  const t = (k) => esc(UI[k][lang]);
+  const until = await paidUntil(env, a.uid);
+  const on = payOn(env);
+  const plans = Object.entries(PLANS).map(([id, p]) => `<div class="ac-plan"><h2>${t(id)}</h2><p class="ac-price">${p.stars} <span>Stars</span></p>${
+    !on ? `<button type="button" class="btn outline" disabled>${t("soon")}</button>`
+      : a.uid ? `<button type="button" class="btn primary" data-plan="${id}">${t("pay")}</button>`
+        : `<a class="btn outline" href="/login">${t("login")}</a>`}</div>`).join("");
+  const date = until > Date.now() / 1000 ? `      <p class="ac-total">${t("until")} ${new Date((until + 5 * 3600) * 1000).toISOString().slice(0, 10)}</p>\n` : "";
+  const body = head(UI.sub[lang], UI.subLead[lang]) + section(`${date}      <div class="ac-plans">${plans}<p class="ac-pay-note tool-note" role="status" data-error="${t("payFail")}"></p></div>
+      <p class="tool-note">${t("how")}</p>
+      <p class="tool-note">${t("noRefund")} <a href="/terms#subscription">${t("rules")}</a></p>
+      <p><a href="/academy">${t("back")}</a></p>`);
+  return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", scripts: ["academy-pay.js"] });
 }
 
 export async function lessonPage(env, request, id) {
@@ -235,7 +263,7 @@ export async function lessonPage(env, request, id) {
   });
   if (!a.visible) return stop(403, UI.closed[lang]);
   if (!meta) return stop(404, UI.missing[lang]);
-  if (isPaid(id) && !a.paid) return stop(403, UI.paidText[lang]);
+  if (a.locked(id)) return stop(403, UI.paidText[lang], `      <p class="row"><a class="btn primary" href="/obuna">${esc(UI.subscribe[lang])}</a></p>\n`);
   if (!a.reader) {
     return stop(401, UI.need[lang], `      <p class="row"><a class="btn primary" href="/signup">${esc(UI.signup[lang])}</a> <a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>\n`);
   }

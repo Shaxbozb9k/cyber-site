@@ -818,8 +818,13 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 
 /* витрина Академии */
 .ac-lock { border: 1px solid var(--red); padding: 1.5rem; max-width: 40rem; margin-bottom: 1.5rem; }
-.ac-lock p { margin: 0 0 .4rem; }
-.ac-lock p + p { color: var(--muted); margin: 0; }
+.ac-lock p { margin: 0 0 1rem; }
+.ac-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 16rem)); gap: 1rem; margin-bottom: 1.5rem; }
+.ac-plan { border: 1px solid var(--red); padding: 1.5rem; }
+.ac-price { font-size: 2rem; margin: 0 0 1rem; }
+.ac-price span { font-size: 1rem; color: var(--muted); }
+.ac-pay-note { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) { .ac-plans { grid-template-columns: minmax(0, 1fr); } }
 .ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }
 .ac-dirs { display: grid; gap: 1rem; margin: 1.5rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ac-num { margin-top: auto; font: 600 .8rem var(--mono); color: var(--red-text); }
