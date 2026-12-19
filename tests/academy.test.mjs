@@ -236,3 +236,25 @@ test("карта: пройденный урок с галочкой, начат�
   assert.match(mine, /href="\/academy\/logs">[^<]*<\/a><\/span><span class="ac-prog" role="img" aria-label="50%"><i class="on"><\/i><i><\/i><b>/);
   assert.doesNotMatch(await map(""), /ac-prog/);
 });
+
+test("платный раздел: Red team закрыт всем, кроме владельца", async () => {
+  const session = { id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999 };
+  const body = "<p>secret-red</p>\n[tasks]\n? a\n= 1\n[lab]\n{\"files\":{}}";
+  const env = { ACADEMY_OPEN: "1", DB: { prepare(sql) {
+    const q = { bind: () => q, run: async () => ({ meta: { changes: 1 } }),
+      first: async () => (sql.includes("sessions") ? session : sql.includes("FROM lessons") ? { title: "t", body } : { count: 1 }),
+      all: async () => ({ results: sql.startsWith("SELECT slug, lang") ? [{ slug: "r0-1", lang: "uz" }] : [] }) };
+    return q;
+  } } };
+  const cookie = "__Host-sid=abc";
+  const page = await lessonPage(env, req("/academy/r0-1", "cyberzen.uz", cookie), "r0-1");
+  assert.equal(page.status, 403);
+  assert.doesNotMatch(await page.text(), /secret-red/);
+  const map = await (await mapPage(env, req("/academy", "cyberzen.uz", cookie))).text();
+  assert.doesNotMatch(map, /href="\/academy\/r0-1"/);
+  const post = (handler, path, data) => handler({ env, request: new Request(`https://cyberzen.uz${path}`, {
+    method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(data) }) });
+  assert.equal((await post(answerApi, "/api/academy", { slug: "r0-1", lang: "uz", n: 0, answer: "1" })).status, 403);
+  assert.equal((await post(labApi, "/api/lab", { slug: "r0-1", lang: "uz", cmd: "ls", cwd: "" })).status, 403);
+  assert.equal((await lessonPage(env, req("/academy/r0-1", "localhost"), "r0-1")).status, 200);
+});

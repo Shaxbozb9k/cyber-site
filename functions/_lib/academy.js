@@ -12,6 +12,8 @@ const UI = {
   pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
   dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
+  paid: { ru: "платно", uz: "pullik", en: "paid" },
+  paidText: { ru: "Этот раздел будет по подписке. Скоро.", uz: "Bu bölim obuna orqali oçiladi. Tez kunda.", en: "This section will be available by subscription. Coming soon." },
   closed: { ru: "Академия ещё готовится.", uz: "Akademiya hali tayyorlanmoqda.", en: "The academy is being prepared." },
   need: { ru: "Уроки открываются после регистрации.", uz: "Darslar röyxatdan ötgandan keyin oçiladi.", en: "Lessons open after you sign up." },
   signup: { ru: "Регистрация", uz: "Röyxatdan ötiş", en: "Sign up" },
@@ -50,8 +52,12 @@ export async function access(env, request) {
   const s = await getSession(env, request).catch(() => null);
   const admin = !!(s && s.user.admin && s.user.mfa === "ok");
   const signed = !!(s && (s.user.mfa === "ok" || s.user.mfa === "none"));
-  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid: signed ? s.user.id : null };
+  // paid: пока подписки нет, платные уроки открыты только владельцу (и на своём компьютере)
+  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid: signed ? s.user.id : null, paid: admin || local };
 }
+
+// Платный раздел: весь Red team (коды r0-…r4-…).
+export const isPaid = (slug) => /^r\d/.test(slug);
 
 // Верные ответы этого аккаунта на задания урока: номер задания -> ответ.
 async function solvedBy(env, uid, lesson) {
@@ -191,7 +197,8 @@ export async function mapPage(env, request) {
     const name = esc(x.title[lang]);
     const task = a.visible && x.task ? `<small><b>${esc(UI.task[lang])}:</b> ${esc(x.task[lang])}</small>` : "";
     const code = a.admin ? ` <code>${esc(x.id)}</code>` : "";
-    const label = ready && a.visible ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`;
+    const locked = isPaid(x.id) && !a.paid;
+    const label = `${ready && a.visible && !locked ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`}${locked && ready ? ` <em class="tag">${esc(UI.paid[lang])}</em>` : ""}`;
     const title = `${label}${ready ? "" : ` <em class="tag">${esc(UI.soon[lang])}</em>`}${code}`;
     const marks = cells(x);
     return `<li class="${ready ? "ready" : "soon"}">${marks ? `<div class="ac-row"><span>${title}</span>${marks}</div>` : title}${task}</li>`;
@@ -226,6 +233,7 @@ export async function lessonPage(env, request, id) {
   });
   if (!a.visible) return stop(403, UI.closed[lang]);
   if (!meta) return stop(404, UI.missing[lang]);
+  if (isPaid(id) && !a.paid) return stop(403, UI.paidText[lang]);
   if (!a.reader) {
     return stop(401, UI.need[lang], `      <p class="row"><a class="btn primary" href="/signup">${esc(UI.signup[lang])}</a> <a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>\n`);
   }

@@ -1,7 +1,7 @@
 // POST /api/academy { slug, lang, n, answer } — проверка ответа на задание урока. Ответ: { ok: true, correct }.
 // Правильные ответы лежат только в базе и в браузер не отдаются.
 import { allow, checkPost, clientIp, fail, json, readJson } from "../_lib/core.js";
-import { access, rightAnswer, splitLesson } from "../_lib/academy.js";
+import { access, isPaid, rightAnswer, splitLesson } from "../_lib/academy.js";
 
 export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
@@ -15,6 +15,7 @@ export async function onRequestPost({ request, env }) {
   const claim = b?.claim === true && a.admin;
   if (!b || typeof b.slug !== "string" || typeof b.lang !== "string" || !Number.isInteger(b.n) || (!claim && typeof b.answer !== "string")) return fail("bad_request");
   const row = await env.DB.prepare("SELECT body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(b.slug, b.lang).first();
+  if (isPaid(b.slug) && !a.paid) return fail("forbidden", 403);
   const task = row && splitLesson(row.body).tasks[b.n];
   if (!task) return fail("not_found", 404);
   const answer = claim ? task.answers[0].replace(/^= /, "") : b.answer.trim().slice(0, 200);
