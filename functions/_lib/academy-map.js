@@ -52,6 +52,7 @@ export const TRACKS = [
       at("b1-intro", L("Что такое Blue team и SOC", "Blue team va SOC nima", "What Blue team and SOC are")),
       ...linux, ...windows,
       at("network", L("Сеть: IP, порты, DNS", "Tarmoq: IP, portlar, DNS", "Networking: IP, ports, DNS")),
+      at("logs", L("Логи: что в них искать", "Loglar: nimani qidiriş", "Logs: what to look for")),
       at("b1-tcpdump", same("tcpdump")),
       at("b1-regex", L("Регулярные выражения", "Regulyar ifodalar", "Regular expressions")),
     ] },
