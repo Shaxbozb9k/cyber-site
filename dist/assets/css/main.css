@@ -827,6 +827,18 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-cur button { font: inherit; padding: .4rem .8rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); cursor: pointer; }
 .ac-cur button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
 .ac-plan .btn { display: block; width: 100%; text-align: center; margin-top: .5rem; }
+.sub-term { margin: 0 0 1.5rem; }
+/* на широком экране терминал подписки стоит справа и не уезжает при прокрутке */
+@media (min-width: 960px) {
+  #acc:not([hidden]) { display: grid; grid-template-columns: minmax(0, 40rem) minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
+  #acc > * { grid-column: 1; }
+  #acc > .sub-term { grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 6rem; }
+}
+.sub-out { gap: .35rem; font: .9rem/1.55 var(--mono); }
+.sub-out p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sub-out .sub-cmd { color: var(--phos); }
+.sub-out .sub-pro, .sub-out .sub-paid { color: #fff; font-weight: 600; }
+.sub-out .sub-declined { color: var(--red-text); }
 .ac-fiat { color: var(--muted); margin: -.6rem 0 1rem; }
 .ac-price .ac-by { display: block; }
 .ac-price span { font-size: 1rem; color: var(--muted); }

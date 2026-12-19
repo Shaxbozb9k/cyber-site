@@ -7,6 +7,7 @@ import { addPayment, invoicePayload, paidUntil, parsePayload } from "../function
 import { amountText, currencyOf, grant, onCardButton, pending, subs } from "../functions/_lib/card.js";
 import { onRequestPost as bot } from "../functions/api/paybot.js";
 import { onRequestPost as cardApi } from "../functions/api/card.js";
+import { onRequestGet as subApi } from "../functions/api/subscription.js";
 
 // настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
 function d1() {
@@ -202,4 +203,21 @@ test("квитанция: принимается только JPEG, уходит
     assert.equal(DB.raw.prepare("SELECT paid_note FROM card_requests").get().paid_note, "big");
     assert.equal(await paidUntil(env, 7), 0);
   } finally { globalThis.fetch = real; }
+});
+
+test("аккаунт: тариф и уведомления берутся из регистрации, оплат и заявок", async () => {
+  const DB = d1();
+  DB.raw.exec("ALTER TABLE users ADD COLUMN created_at INTEGER; UPDATE users SET created_at = 100 WHERE id = 7");
+  DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
+  DB.raw.prepare("INSERT INTO card_requests (user_id, plan, method, amount, last4, paid_note, status, created_at, decided_at) VALUES (7,'m1','humo','x','','f','no',200,300)").run();
+  await addPayment({ DB }, { charge: "gift:1", uid: 7, plan: "m3", stars: 0, tgUser: 0, at: now() });
+  const prepare = DB.prepare.bind(DB);
+  DB.prepare = (sql) => (sql.includes("sessions")
+    ? { bind() { return this; }, first: async () => ({ id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999 }), run: async () => ({ meta: {} }) }
+    : prepare(sql));
+  const get = (cookie) => subApi({ env: { DB }, request: new Request("https://cyberzen.uz/api/subscription", { headers: { Cookie: cookie } }) });
+  assert.equal((await get("")).status, 403);
+  const d = await (await get("__Host-sid=abc")).json();
+  assert.ok(d.until > now());
+  assert.deepEqual(d.events.map((e) => [e.kind, e.how]), [["paid", "gift"], ["declined", undefined], ["signup", undefined]]);
 });

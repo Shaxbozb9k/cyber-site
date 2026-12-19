@@ -481,6 +481,7 @@ def build_account():
           <p class="tool-note" id="acc-role" hidden></p>
           <p class="tool-note" id="acc-mfa"></p>
           <p><a class="btn primary" id="acc-mfa-link" href="/mfa" hidden data-i18n="au.a.mfa.go">Пройти второй шаг</a></p>
+          <div class="term sub-term" id="sub-term" data-noi18n hidden><div class="term-bar">cyberzen: ~/account</div><div class="term-body sub-out" aria-live="polite"></div></div>
           <section class="acc-card" aria-labelledby="p-title">
           <h2 id="p-title">Профиль</h2>
           <p class="tool-note" id="p-admin-note" hidden>Вы администратор. Никнейм закреплён, личные данные необязательны. <a href="/admin">Открыть админ-панель</a></p>
@@ -531,7 +532,7 @@ def build_account():
           </section>
         </div>
         <p class="result" id="a-status" role="status" data-level="warn" data-i18n="au.v.wait">Проверяем ссылку…</p>"""
-    return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт")
+    return form_page("au.account", "Аккаунт", "Твой профиль на сайте.", "$ whoami", form, "account", "Аккаунт", scripts=("account-sub.js",))
 
 
 def build_mfa():
