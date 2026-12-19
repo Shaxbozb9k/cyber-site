@@ -12,6 +12,7 @@ import { buildDraft, forwardSource, tashkentToday, tgApi, tgEscape } from "../_l
 import { COMMANDS, runCommand } from "../_lib/tgcommands.js";
 import { MANAGE, onManageButton, runManage } from "../_lib/tgmanage.js";
 import { onLoginButton, unlockAdmin } from "../_lib/tglogin.js";
+import { onCardButton } from "../_lib/card.js";
 
 const enc = new TextEncoder();
 const ok = () => json({ ok: true });
@@ -65,7 +66,7 @@ export async function onRequestPost({ request, env }) {
     const fromOwner = String(cq.from && cq.from.id) === owner && cq.message && cq.message.chat && String(cq.message.chat.id) === owner;
     if (!fromOwner || !(await allow(env, "tg:cmd", 60, 60))) return ok();
     try {
-      if (!(await onLoginButton(ctx, cq)) && !(await onManageButton(ctx, cq))) await onDecision(ctx, cq);
+      if (!(await onCardButton(ctx, cq)) && !(await onLoginButton(ctx, cq)) && !(await onManageButton(ctx, cq))) await onDecision(ctx, cq);
     } catch {
       // Сбой базы (например, не применена миграция) не должен давать Telegram код 500: он начнёт повторять запрос.
       await ctx.say("Не получилось выполнить действие. Проверь, применены ли миграции, и попробуй ещё раз.");

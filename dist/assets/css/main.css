@@ -824,6 +824,14 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-price { font-size: 2rem; margin: 0 0 1rem; }
 .ac-price span { font-size: 1rem; color: var(--muted); }
 .ac-pay-note { grid-column: 1 / -1; margin: 0; }
+#card { margin: 2.5rem 0 1rem; }
+.ac-card-pay { display: grid; gap: .9rem; max-width: 30rem; margin-bottom: 1.5rem; }
+.ac-card-pay label { display: grid; gap: .3rem; }
+.ac-card-pay p { margin: 0; }
+.ac-card-pay select, .ac-card-pay input { font: inherit; padding: .6rem .7rem; background: transparent; color: var(--ink); border: 1px solid var(--muted); }
+.ac-card-pay option { background: var(--paper); }
+.ac-num-card { font-size: 1.4rem; }
+.ac-card-pay .btn { justify-self: start; }
 @media (max-width: 900px) { .ac-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .ac-plans { grid-template-columns: minmax(0, 1fr); } }
 .ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }

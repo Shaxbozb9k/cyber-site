@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { mapPage, subPage, access } from "../functions/_lib/academy.js";
 import { addPayment, invoicePayload, paidUntil, parsePayload } from "../functions/_lib/pay.js";
+import { amountText, onCardButton } from "../functions/_lib/card.js";
 import { onRequestPost as bot } from "../functions/api/paybot.js";
 
 // настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
@@ -95,5 +96,33 @@ test("бот оплаты: меню кнопками под картинкой, 
     assert.equal(last().reply_markup.force_reply, true);
     await say("pul tölandi", { reply_to_message: { text: last().text } });
     assert.match(last().text, /Yetkazdim/);
+  } finally { globalThis.fetch = real; }
+});
+
+test("перевод на карту: заявка не открывает доступ, открывает только кнопка владельца", async () => {
+  const DB = d1(), sent = [];
+  DB.raw.exec("ALTER TABLE users ADD COLUMN email TEXT;");
+  DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
+  const env = { DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "9860 0000 0000 0000" };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).includes("cbu.uz") ? new Response('[{"Rate":"12118.67","Date":"19.12.2026"}]')
+    : (sent.push(JSON.parse(init.body)), new Response('{"ok":true}')));
+  try {
+    assert.equal(amountText("humo", "m1", 12118.67), "85 000 UZS");
+    assert.equal(amountText("visa", "y1", 12118.67), "$65");
+    DB.raw.prepare("INSERT INTO card_requests (user_id, plan, method, amount, last4, paid_note, status, created_at) VALUES (7,'m3','humo','x','1111','now','new',1)").run();
+    assert.equal(await paidUntil(env, 7), 0);
+    const tap = (data) => onCardButton({ env }, { id: "c", data, message: { chat: { id: 1 }, message_id: 2, text: "заявка" } });
+    assert.equal(await tap("other:1"), false);
+    assert.equal(await tap("card:ok:1"), true);
+    const until = await paidUntil(env, 7);
+    assert.ok(until > now() + 89 * 86400);
+    await tap("card:ok:1");
+    await tap("card:no:1");
+    assert.equal(await paidUntil(env, 7), until);
+    assert.equal(DB.raw.prepare("SELECT status FROM card_requests").get().status, "ok");
+    // гость не видит номер карты
+    const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna"))).text();
+    assert.doesNotMatch(page, /9860/);
   } finally { globalThis.fetch = real; }
 });

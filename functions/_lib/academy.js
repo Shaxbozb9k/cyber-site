@@ -4,6 +4,7 @@ import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
 import { LESSONS, TRACKS } from "./academy-map.js";
 import { paidLesson, paidUntil, payOn, PLANS } from "./pay.js";
+import { amountText, cardMethods, lastRequest, usdRate } from "./card.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
@@ -22,6 +23,17 @@ const UI = {
   m6: { ru: "6 месяцев", uz: "6 oy", en: "6 months" },
   y1: { ru: "12 месяцев", uz: "12 oy", en: "12 months" },
   pay: { ru: "Оплатить Stars", uz: "Stars bilan tölaş", en: "Pay with Stars" },
+  cardTitle: { ru: "Перевод на карту", uz: "Kartaga ötkaziş", en: "Card transfer" },
+  cardPlan: { ru: "Тариф", uz: "Tarif", en: "Plan" },
+  cardKind: { ru: "Карта получателя", uz: "Qabul qiluvçi karta", en: "Recipient card" },
+  cardSend: { ru: "Переведи через Payme, Click или банк:", uz: "Payme, Click yoki bank orqali ötkazing:", en: "Send by Payme, Click or your bank:" },
+  cardRate: { ru: "Курс Центробанка:", uz: "Markaziy bank kursi:", en: "Central Bank rate:" },
+  cardLast4: { ru: "Последние 4 цифры твоей карты", uz: "Kartangizning oxirgi 4 raqami", en: "Last 4 digits of your card" },
+  cardWhen: { ru: "Когда перевёл (дата и время)", uz: "Qaçon ötkazdingiz (sana va vaqt)", en: "When you sent it (date and time)" },
+  cardDone: { ru: "Я оплатил", uz: "Töladim", en: "I have paid" },
+  cardWait: { ru: "Заявка на проверке. Доступ откроется после проверки перевода; обнови страницу позже.", uz: "Ariza tekşirilmoqda. Ötkazma tekşirilgaç kiriş oçiladi; sahifani keyinroq yangilang.", en: "Your request is being checked. Access opens after the transfer is verified; reload later." },
+  cardNo: { ru: "Прошлая заявка отклонена: перевод не найден. Проверь данные или напиши на странице контактов.", uz: "Oldingi ariza rad etildi: ötkazma topilmadi. Malumotlarni tekşiring yoki kontaktlar sahifasida yozing.", en: "The previous request was declined: the transfer was not found. Check the details or write via the contacts page." },
+  cardFail: { ru: "Не получилось отправить заявку. Проверь поля и попробуй позже.", uz: "Ariza yuborilmadi. Maydonlarni tekşirib, keyinroq urining.", en: "Could not send the request. Check the fields and try later." },
   payFail: { ru: "Не получилось создать счёт. Попробуй позже.", uz: "Hisob yaratib bölmadi. Keyinroq urining.", en: "Could not create the invoice. Try again later." },
   how: { ru: "Оплата открывается в Telegram. Stars покупаются внутри Telegram. Доступ привязывается к этому аккаунту сайта; после оплаты обнови страницу.", uz: "Tölov Telegram da oçiladi. Stars Telegram içida sotib olinadi. Kiriş şu sayt akkauntiga boğlanadi; tölovdan keyin sahifani yangilang.", en: "Payment opens in Telegram. Stars are bought inside Telegram. Access is tied to this site account; reload the page after paying." },
   noRefund: { ru: "Оплата не возвращается.", uz: "Tölov qaytarilmaydi.", en: "Payments are not refunded." },
@@ -235,6 +247,30 @@ export async function mapPage(env, request) {
   return respond(request, env, { title, body, canonical: "/academy", noindex: false });
 }
 
+// Перевод на карту: номера видит только вошедший пользователь.
+async function cardForm(env, uid, lang) {
+  const methods = cardMethods(env);
+  if (!methods.length) return "";
+  const t = (k) => esc(UI[k][lang]);
+  const title = `      <h2 id="card">${t("cardTitle")}</h2>\n`;
+  if (!uid) return `${title}      <p><a class="btn outline" href="/login">${t("login")}</a></p>\n`;
+  const last = (await lastRequest(env, uid))?.status;
+  if (last === "new") return `${title}      <p class="ac-total">${t("cardWait")}</p>\n`;
+  const { rate, date } = await usdRate();
+  const options = Object.keys(PLANS).map((id) => `<option value="${id}" data-humo="${amountText("humo", id, rate)}" data-visa="${amountText("visa", id, rate)}">${t(id)}</option>`).join("");
+  const cards = methods.map((c) => `<p class="ac-num-card" data-card="${c.id}"><b>${esc(c.number)}</b>${env.CARD_NAME ? ` ${esc(env.CARD_NAME)}` : ""}</p>`).join("");
+  return `${title}${last === "no" ? `      <p class="tool-note">${t("cardNo")}</p>\n` : ""}      <form class="ac-card-pay">
+        <label>${t("cardPlan")}<select name="plan">${options}</select></label>
+        <label>${t("cardKind")}<select name="method">${methods.map((c) => `<option value="${c.id}">${c.id === "humo" ? "Humo" : "Visa"}</option>`).join("")}</select></label>
+        <p>${t("cardSend")} <b class="ac-sum"></b></p>${cards}
+        <p class="tool-note">${t("cardRate")} 1 $ = ${rate} UZS (${esc(date)})</p>
+        <label>${t("cardLast4")}<input name="last4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+        <label>${t("cardWhen")}<input name="when" type="text" maxlength="60" required></label>
+        <button type="submit" class="btn primary">${t("cardDone")}</button>
+        <p class="ac-card-status tool-note" role="status" data-sent="${t("cardWait")}" data-error="${t("cardFail")}"></p>
+      </form>\n`;
+}
+
 export async function subPage(env, request) {
   const lang = langOf(request);
   const a = await access(env, request);
@@ -249,7 +285,7 @@ export async function subPage(env, request) {
   const body = head(UI.sub[lang], UI.subLead[lang]) + section(`${date}      <div class="ac-plans">${plans}<p class="ac-pay-note tool-note" role="status" data-error="${t("payFail")}"></p></div>
       <p class="tool-note">${t("how")}</p>
       <p class="tool-note">${t("noRefund")} <a href="/terms#subscription">${t("rules")}</a></p>
-      <p><a href="/academy">${t("back")}</a></p>`);
+${await cardForm(env, a.uid, lang)}      <p><a href="/academy">${t("back")}</a></p>`);
   return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", scripts: ["academy-pay.js"] });
 }
 
