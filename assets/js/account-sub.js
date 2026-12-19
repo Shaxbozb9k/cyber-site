@@ -59,8 +59,13 @@
   const dot = bell.querySelector(".bell-dot");
   let latest = 0;
   const seen = () => { try { return Number(localStorage.getItem("cz_seen")) || 0; } catch (_) { return 0; } };
+  let done = 0;
   const open = (yes) => {
-    panel.hidden = !yes;
+    // закрытие: окно дрожит и гаснет (класс out), потом прячется
+    panel.classList.toggle("out", !yes && (panel.classList.contains("on") || panel.classList.contains("out")));
+    panel.classList.toggle("on", yes);
+    clearTimeout(done);
+    done = setTimeout(() => panel.classList.remove("out"), 600);
     button.setAttribute("aria-expanded", String(yes));
     if (!yes) return;
     // открыли — всё прочитано
@@ -81,7 +86,11 @@
   };
   new MutationObserver(start).observe(bell, { attributes: true, attributeFilter: ["hidden"] });
   start();
-  button.addEventListener("click", () => open(panel.hidden));
+  button.addEventListener("click", () => open(!panel.classList.contains("on")));
+  // мышь ушла — окно закрывается; небольшая пауза, чтобы успеть перейти с колокольчика на окно
+  let timer = 0;
+  bell.addEventListener("pointerenter", () => clearTimeout(timer));
+  bell.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") timer = setTimeout(() => open(false), 400); });
   document.addEventListener("click", (e) => { if (!bell.contains(e.target)) open(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
 })();
