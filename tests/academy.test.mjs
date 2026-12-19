@@ -98,3 +98,13 @@ test("урок: викторина и карточки отделяются от
   assert.deepEqual(x.cards, [["порт 22", "SSH"]]);
   assert.deepEqual(splitLesson("<p>обычный</p>"), { html: "<p>обычный</p>", cards: [], questions: [] });
 });
+
+test("урок: пояснения в блоке кода выделяются, команды нет", async () => {
+  const env = { DB: db(null) };
+  const orig = env.DB.prepare;
+  env.DB.prepare = (sql) => (sql.startsWith("SELECT title, body")
+    ? { bind: () => ({ first: async () => ({ title: "t", body: "<pre># что делает\nnslookup a.test\n# порты\nss -tulpn</pre>" }) }) }
+    : orig(sql));
+  const html = await (await lessonPage(env, req("/academy/network", "localhost"), "network")).text();
+  assert.match(html, /<pre><span class="ac-note"># что делает<\/span>\nnslookup a\.test\n<span class="ac-note"># порты<\/span>\nss -tulpn<\/pre>/);
+});

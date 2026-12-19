@@ -88,6 +88,9 @@ function extras(lang, id, { questions, cards }) {
   return out;
 }
 
+// Строки-пояснения в блоках кода (начинаются с #) показываются серым, чтобы команды выделялись.
+const dimNotes = (html) => html.replace(/<pre>[\s\S]*?<\/pre>/g, (pre) => pre.replace(/(^|<pre>)(#[^\r\n<]*)/gm, '$1<span class="ac-note">$2</span>'));
+
 const pick = (lang, have) => [lang, "ru", "uz", "en"].find((l) => have.includes(l));
 
 function respond(request, env, { title, body, status = 200, canonical, scripts = [] }) {
@@ -148,6 +151,6 @@ export async function lessonPage(env, request, id) {
   const row = await env.DB.prepare("SELECT title, body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(id, use).first();
   if (!row) return stop(404, UI.missing[lang]);
   const lesson = splitLesson(row.body);
-  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${sanitize(lesson.html)}</article>${extras(use, id, lesson)}\n${back}`);
+  const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson)}\n${back}`);
   return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js"] });
 }

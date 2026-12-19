@@ -805,3 +805,4 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .prose[hidden], .ac-quiz[hidden], .ac-cards[hidden], .ac-start[hidden], .ac-reread[hidden] { display: none; }
 .ac-start { margin: 1.5rem 0; }
 .ac-reread + .ac-quiz { margin-top: 1.5rem; }
+.prose pre .ac-note { color: var(--muted); }
