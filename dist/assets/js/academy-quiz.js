@@ -77,26 +77,5 @@
 
   reset(questions);
   showLast();
-
-  // Два шага: сначала урок, после кнопки — викторина и карточки. Текст на это время прячется, чтобы отвечать по памяти.
-  const article = document.querySelector("article.prose");
-  const phase = [box, document.querySelector(".ac-cards")].filter(Boolean);
-  const button = (cls, text) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = cls;
-    b.textContent = text;
-    return b;
-  };
-  const start = button("btn primary ac-start", box.dataset.start);
-  const reread = button("btn small ac-reread", box.dataset.reread);
-  article.after(start);
-  box.before(reread);
-  const show = (quiz) => {
-    for (const n of [...phase, reread]) n.hidden = !quiz;
-    article.hidden = start.hidden = quiz;
-  };
-  start.addEventListener("click", () => { show(true); reread.scrollIntoView(); });
-  reread.addEventListener("click", () => { show(false); article.scrollIntoView(); });
   show(false);
 })();

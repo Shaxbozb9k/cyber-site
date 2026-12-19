@@ -1,3 +1,29 @@
+// Два шага: сначала урок, после кнопки — вопросы, викторина и карточки. Текст на это время прячется, чтобы отвечать по памяти.
+(() => {
+  const phase = [".ac-tasks", ".ac-quiz", ".ac-cards"].map((x) => document.querySelector(x)).filter(Boolean);
+  const labels = document.querySelector(".ac-quiz") || document.querySelector(".ac-tasks");
+  const article = document.querySelector("article.prose");
+  if (!labels || !article) return;
+  const button = (cls, text) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.textContent = text;
+    return b;
+  };
+  const start = button("btn primary ac-start", labels.dataset.start);
+  const reread = button("btn small ac-reread", labels.dataset.reread);
+  article.after(start);
+  phase[0].before(reread);
+  const show = (on) => {
+    for (const n of [...phase, reread]) n.hidden = !on;
+    article.hidden = start.hidden = on;
+  };
+  start.addEventListener("click", () => { show(true); reread.scrollIntoView(); });
+  reread.addEventListener("click", () => { show(false); article.scrollIntoView(); });
+  show(false);
+})();
+
 // Задания урока: ответ проверяет сервер. Решённое помнит только этот браузер.
 (() => {
   const box = document.querySelector(".ac-tasks");

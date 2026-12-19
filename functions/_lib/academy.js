@@ -100,7 +100,7 @@ function extras(lang, id, { questions, cards, tasks }) {
   let out = "";
   if (tasks.length) {
     const list = tasks.map((x, i) => `<form class="ac-task" data-n="${i}"><label for="ac-a${i}"><b>${i + 1}.</b> ${esc(x.text)}</label><div class="row"><input id="ac-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"><button type="submit" class="btn primary small">${t("check")}</button>${x.hint ? ` <button type="button" class="btn small ac-hintbtn">${t("hint")}</button>` : ""}</div>${x.hint ? `<p class="ac-hint" hidden>${esc(x.hint)}</p>` : ""}<p class="ac-state" role="status"></p></form>`).join("");
-    out += `\n      <section class="ac-tasks" data-lesson="${esc(id)}" data-task-lang="${lang}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
+    out += `\n      <section class="ac-tasks" data-lesson="${esc(id)}" data-task-lang="${lang}" data-start="${t("start")}" data-reread="${t("reread")}" data-right="${t("right")}" data-wrong="${t("nope")}" data-error="${t("fault")}"><h2>${t("tasks")}</h2>${list}</section>`;
   }
   if (questions.length) {
     const list = questions.map((q, i) => `<div class="ac-q"><p><b>${i + 1}.</b> ${esc(q.text)}</p><div class="ac-opts">${q.options.map((o) => `<button type="button" class="ac-opt" data-ok="${o.ok ? 1 : 0}">${esc(o.text)}</button>`).join("")}</div><p class="ac-why" hidden>${esc(q.why)}</p></div>`).join("");
