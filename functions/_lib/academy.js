@@ -93,8 +93,8 @@ const dimNotes = (html) => html.replace(/<pre>[\s\S]*?<\/pre>/g, (pre) => pre.re
 
 const pick = (lang, have) => [lang, "ru", "uz", "en"].find((l) => have.includes(l));
 
-function respond(request, env, { title, body, status = 200, canonical, scripts = [] }) {
-  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex: true, scripts }), status, request);
+function respond(request, env, { title, body, status = 200, canonical, scripts = [], noindex = true }) {
+  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex, scripts, active: "academy" }), status, request);
   res.headers.set("Cache-Control", "private, no-store"); // страница зависит от входа и языка
   return res;
 }
@@ -107,8 +107,10 @@ export async function mapPage(env, request) {
   const a = await access(env, request);
   const title = UI.title[lang];
   if (!a.visible) {
-    const body = head(title, UI.closed[lang]) + section(`      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`);
-    return respond(request, env, { title, body, canonical: "/academy" });
+    // Пока раздел закрыт, гость и поисковик видят только направления и названия уровней: без уроков и ссылок на них.
+    const outline = TRACKS.map((t) => `      <h2>${t.name}</h2><p>${esc(t.about[lang])}</p><ul>${t.levels.map((l) => `<li>${esc(l.title[lang])}</li>`).join("")}</ul>`).join("\n");
+    const body = head(title, `${UI.lead[lang]} ${UI.closed[lang]}`) + section(`      <div class="prose">\n${outline}\n      </div>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`);
+    return respond(request, env, { title, body, canonical: "/academy", noindex: false });
   }
   const done = await published(env);
   const lesson = (x) => {
@@ -128,7 +130,7 @@ export async function mapPage(env, request) {
   }).join("\n");
   const credits = SOURCES.map(([n, url, who]) => `<a href="${url}" rel="noopener noreferrer">${esc(n)}</a> (${esc(who)})`).join(", ");
   const body = head(title, UI.lead[lang]) + section(`      <div class="ac-grid">\n${tracks}\n      </div>\n      <p class="tool-note">${esc(UI.sources[lang])} ${credits}.</p>`);
-  return respond(request, env, { title, body, canonical: "/academy" });
+  return respond(request, env, { title, body, canonical: "/academy", noindex: false });
 }
 
 export async function lessonPage(env, request, id) {

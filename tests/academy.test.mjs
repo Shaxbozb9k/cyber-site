@@ -29,9 +29,12 @@ test("академия: коды уроков не повторяются, у к
 
 test("академия закрыта: гость не видит ни карты, ни урока", async () => {
   const env = { DB: db(null) };
-  assert.doesNotMatch(await (await mapPage(env, req("/academy"))).text(), /ac-level/);
+  const map = await (await mapPage(env, req("/academy"))).text();
+  assert.doesNotMatch(map, /ac-level|href="\/academy\//);
+  assert.doesNotMatch(map, /name="robots"/); // описание курсов индексируется, уроки — нет
   const r = await lessonPage(env, req("/academy/network"), "network");
   assert.equal(r.status, 403);
+  assert.equal((await r.clone().text()).includes('content="noindex"'), true);
   assert.doesNotMatch(await r.text(), new RegExp(SECRET));
 });
 

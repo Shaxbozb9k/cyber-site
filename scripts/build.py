@@ -38,6 +38,7 @@ CSP = (
 NAV = [
     ("/", "home", "Главная"),
     ("/blog", "blog", "Блог"),
+    ("/academy", "academy", "Academy"),
     ("/cyphern", "decode", "CYPHERN"),
     ("/contact", "contact", "Контакты"),
 ]
