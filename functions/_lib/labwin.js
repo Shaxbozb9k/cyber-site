@@ -1,10 +1,12 @@
 // Учебный терминал Windows (PowerShell и CMD). Как и labshell.js, ничего не запускает:
 // читает описание лаборатории. Имена команд и пути не зависят от регистра.
+import { say } from "./labtext.js";
+
 const HELP = "команды: cd, dir (ls, Get-ChildItem) [-Force | /a], type (cat, Get-Content), findstr, Select-String, Get-FileHash, whoami, hostname, cls\nкоманды из урока (Get-Process, netstat -ano, net user, reg query и другие) тоже работают";
 const MAX_OUT = 8000;
 const squash = (s) => s.toLowerCase().replace(/[\s'"]/g, "");
 
-export function runWin(lab, cwdIn, line) {
+export function runWin(lab, cwdIn, line, lang = "ru") {
   const user = lab.user || "student";
   const home = `C:\\Users\\${user}`;
   const files = new Map(), dirs = new Map([["c:\\", { path: "C:\\" }]]);
@@ -50,7 +52,7 @@ export function runWin(lab, cwdIn, line) {
     const has = (re) => args.some((a) => re.test(a));
     const plain = args.filter((a) => !/^-[a-z]+$/i.test(a) && !/^\/[a-z?](:[a-z-]*)?$/i.test(a));
     switch (cmd) {
-      case "help": return HELP;
+      case "help": return say(lang, HELP);
       case "whoami": return `${(lab.host || "LAB").toLowerCase()}\\${user.toLowerCase()}`;
       case "hostname": return lab.host || "LAB";
       case "pwd": case "get-location": return cwd;
@@ -103,6 +105,6 @@ export function runWin(lab, cwdIn, line) {
     return { out: out.slice(0, MAX_OUT), cwd, ok: true };
   } catch (e) {
     if (typeof e !== "string") throw e;
-    return { out: e, cwd, ok: false };
+    return { out: say(lang, e), cwd, ok: false };
   }
 }

@@ -1,5 +1,7 @@
 // Учебный терминал академии. Настоящих команд сервер не запускает: всё читается из описания лаборатории
 // (блок [lab] урока в базе). Файлы с флагами остаются на сервере, в браузер уходит только вывод команды.
+import { say } from "./labtext.js";
+
 const DOC = {
   help: "команды: ls cd pwd cat head tail grep find file stat sha256sum wc sort uniq base64 echo whoami id uname history man clear\nсистема: sudo ps ss ip journalctl last lastb crontab systemctl dpkg apt",
   ls: "ls [-a] [-l] [путь] — список файлов (-a со скрытыми, -l подробно)",
@@ -63,7 +65,7 @@ const flagsOf = (args) => ({
   rest: args.filter((a) => !/^-[a-zA-Z0-9]+$/.test(a)),
 });
 
-export function runLine(lab, cwdIn, line) {
+export function runLine(lab, cwdIn, line, lang = "ru") {
   const nodes = tree(lab);
   const user = lab.user || "student";
   const home = user === "root" ? "/root" : `/home/${user}`;
@@ -91,7 +93,7 @@ export function runLine(lab, cwdIn, line) {
     let [cmd, ...args] = argv;
     if (cmd === "sudo") {
       if (!lab.sudo) throw `${user} отсутствует в файле sudoers`;
-      if (args[0] === "-l") return `${user} может выполнять через sudo: (ALL) ALL`;
+      if (args[0] === "-l") return say(lang, `${user} может выполнять через sudo: (ALL) ALL`);
       return exec(args, stdin, true);
     }
     const full = argv.join(" ");
@@ -103,8 +105,8 @@ export function runLine(lab, cwdIn, line) {
     }
     const { flags, rest } = flagsOf(args);
     switch (cmd) {
-      case "help": return DOC.help;
-      case "man": return DOC[rest[0]] || `нет справки для ${rest[0] || "?"}; набери help`;
+      case "help": return say(lang, DOC.help);
+      case "man": return say(lang, DOC[rest[0]] || `нет справки для ${rest[0] || "?"}; набери help`);
       case "pwd": return cwd;
       case "whoami": return root ? "root" : user;
       case "id": return root || user === "root" ? "uid=0(root) gid=0(root) groups=0(root)" : `uid=1000(${user}) gid=1000(${user}) groups=1000(${user})${lab.sudo ? ",27(sudo)" : ""}`;
@@ -204,6 +206,6 @@ export function runLine(lab, cwdIn, line) {
     return { out: out.slice(0, MAX_OUT), cwd, ok: true };
   } catch (e) {
     if (typeof e !== "string") throw e;
-    return { out: e, cwd, ok: false };
+    return { out: say(lang, e), cwd, ok: false };
   }
 }
