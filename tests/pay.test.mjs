@@ -65,3 +65,30 @@ test("замок: без бота Blue бесплатный, с ботом пл�
   const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna", { headers: { Cookie: "cz_lang=ru" } }))).text();
   for (const x of ["500", "1000", "3500", "Оплата не возвращается"]) assert.ok(page.includes(x), x);
 });
+
+test("бот оплаты: /start спрашивает язык, выбор запоминается", async () => {
+  const DB = d1(), sent = [];
+  DB.raw.exec(readFileSync("migrations/0015_paybot_lang.sql", "utf8"));
+  const env = { DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (sent.push(JSON.parse(init.body)), new Response('{"ok":true}'));
+  try {
+    const say = (text) => bot({ env, request: new Request("https://cyberzen.uz/api/paybot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" },
+      body: JSON.stringify({ message: { chat: { id: 5, type: "private" }, from: { id: 5, language_code: "en" }, text } }) }) });
+    await say("/start");
+    assert.deepEqual(sent.at(-1).reply_markup.keyboard[0].map((b) => b.text), ["🇷🇺 Русский", "🇺🇿 Oʻzbekcha", "🇬🇧 English"]);
+    assert.match(sent.at(-1).photo, /\/assets\/img\/paybot\.jpg$/);
+    await say("🇺🇿 Oʻzbekcha");
+    assert.equal(sent.at(-1).reply_markup.keyboard[0][0].text, "💳 Tariflar");
+    await say("💳 Tariflar");
+    assert.match(sent.at(-1).text, /3500/);
+    assert.equal(sent.at(-1).reply_markup.inline_keyboard[0][0].url, "https://cyberzen.uz/obuna");
+    await say("📜 Qoidalar");
+    assert.match(sent.at(-1).text, /qaytarilmaydi/);
+    await say("💬 Yordam");
+    assert.equal(sent.at(-1).reply_markup.force_reply, true);
+    await say("🇷🇺 Русский");
+    await say("📜 Правила");
+    assert.match(sent.at(-1).text, /не возвращается/);
+  } finally { globalThis.fetch = real; }
+});
