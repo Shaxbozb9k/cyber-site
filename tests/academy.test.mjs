@@ -219,3 +219,20 @@ test("задания: верный ответ пишется в аккаунт, 
   assert.equal(claim.status, 400);
   assert.equal(saved.length, 0);
 });
+
+test("карта: пройденный урок с галочкой, начатый со счётом, гостю отметок нет", async () => {
+  const session = { id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999 };
+  const env = { ACADEMY_OPEN: "1", DB: { prepare(sql) {
+    const q = { bind: () => q,
+      first: async () => (sql.includes("sessions") ? session : null),
+      all: async () => ({ results: sql.startsWith("SELECT lesson, n") ? [{ lesson: "network", n: 0 }, { lesson: "logs", n: 0 }]
+        : sql.startsWith("SELECT slug, body") ? [{ slug: "network", body: "[tasks]\n? a\n= 1" }, { slug: "logs", body: "[tasks]\n? a\n= 1\n? b\n= 2" }]
+        : [{ slug: "network", lang: "uz" }, { slug: "logs", lang: "uz" }] }) };
+    return q;
+  } } };
+  const map = async (cookie) => (await mapPage(env, req("/academy", "cyberzen.uz", cookie))).text();
+  const mine = await map("__Host-sid=abc");
+  assert.match(mine, /href="\/academy\/network">[^<]*<\/a><\/span><span class="ac-prog ac-done" role="img" aria-label="100%"><i class="on"><\/i><b>/);
+  assert.match(mine, /href="\/academy\/logs">[^<]*<\/a><\/span><span class="ac-prog" role="img" aria-label="50%"><i class="on"><\/i><i><\/i><b>/);
+  assert.doesNotMatch(await map(""), /ac-prog/);
+});

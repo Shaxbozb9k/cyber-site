@@ -149,6 +149,24 @@ function respond(request, env, { title, body, status = 200, canonical, scripts =
   return res;
 }
 
+// Прогресс аккаунта: код урока -> сколько заданий решено и сколько их всего. Считается только по начатым урокам.
+async function progress(env, uid) {
+  const map = new Map();
+  if (!uid) return map;
+  try {
+    const { results: solved } = await env.DB.prepare("SELECT lesson, n FROM academy_solved WHERE user_id = ?1").bind(uid).all();
+    if (!solved.length) return map;
+    const { results: rows } = await env.DB.prepare("SELECT slug, body FROM lessons WHERE published = 1 AND slug IN (SELECT lesson FROM academy_solved WHERE user_id = ?1)").bind(uid).all();
+    for (const r of rows) {
+      if (map.has(r.slug)) continue; // число заданий у всех языков одно
+      const total = splitLesson(r.body).tasks.length;
+      const done = solved.filter((x) => x.lesson === r.slug && x.n < total).length;
+      if (done) map.set(r.slug, { done, total });
+    }
+  } catch (_) { /* таблицы ещё нет: карта без отметок */ }
+  return map;
+}
+
 const head = (h1, lead) => `    <section class="page-head" data-noi18n><div class="wrap"><h1>${esc(h1)}</h1><p>${esc(lead)}</p></div></section>`;
 const section = (inner) => `\n    <section class="section" data-noi18n><div class="wrap">\n${inner}\n    </div></section>`;
 
@@ -157,6 +175,16 @@ export async function mapPage(env, request) {
   const a = await access(env, request);
   const title = UI.title[lang];
   const done = await published(env);
+  const mine = await progress(env, a.uid);
+  const passed = (x) => { const p = mine.get(x.id); return !!p && p.done === p.total; };
+  // по ячейке на задание; у нетронутых уроков отметки нет
+  const cells = (x) => {
+    const p = mine.get(x.id);
+    if (!p) return "";
+    const percent = Math.round((p.done / p.total) * 100);
+    const marks = Array.from({ length: p.total }, (_, i) => (i < p.done ? '<i class="on"></i>' : "<i></i>")).join("");
+    return `<span class="ac-prog${passed(x) ? " ac-done" : ""}" role="img" aria-label="${percent}%">${marks}<b>${percent}%</b></span>`;
+  };
   // Пока раздел закрыт, гость и поисковик видят все темы, но без ссылок на уроки и без заданий.
   const lesson = (x) => {
     const ready = done.has(x.id);
@@ -164,7 +192,9 @@ export async function mapPage(env, request) {
     const task = a.visible && x.task ? `<small><b>${esc(UI.task[lang])}:</b> ${esc(x.task[lang])}</small>` : "";
     const code = a.admin ? ` <code>${esc(x.id)}</code>` : "";
     const label = ready && a.visible ? `<a href="/academy/${esc(x.id)}">${name}</a>` : `<span>${name}</span>`;
-    return `<li class="${ready ? "ready" : "soon"}">${label}${ready ? "" : ` <em class="tag">${esc(UI.soon[lang])}</em>`}${code}${task}</li>`;
+    const title = `${label}${ready ? "" : ` <em class="tag">${esc(UI.soon[lang])}</em>`}${code}`;
+    const marks = cells(x);
+    return `<li class="${ready ? "ready" : "soon"}">${marks ? `<div class="ac-row"><span>${title}</span>${marks}</div>` : title}${task}</li>`;
   };
   const count = (t) => t.levels.reduce((n, l) => n + l.lessons.length, 0);
   // по-русски число после слова: не нужно склонять «93 урока», «26 уроков»
@@ -173,7 +203,7 @@ export async function mapPage(env, request) {
   const tracks = TRACKS.map((t) => {
     const levels = t.levels.map((l, i) => {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
-      return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
+      return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.some(passed) ? `✓ ${l.lessons.filter(passed).length}/` : ""}${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
     return `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>\n${levels}\n      </div>`;
   }).join("\n");

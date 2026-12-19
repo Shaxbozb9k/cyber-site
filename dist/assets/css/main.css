@@ -777,6 +777,15 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-level li { margin-bottom: .55rem; }
 .ac-level li.soon > span { color: var(--muted); }
 .ac-level small { display: block; color: var(--muted); }
+/* прогресс урока: скошенная ячейка на каждое задание, тянется до правого края; названия держат общую колонку */
+.ac-row { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); align-items: center; gap: .3rem 1rem; }
+.ac-prog { display: flex; align-items: center; gap: 6px; padding-left: 3px; }
+.ac-prog i { flex: 1; height: 11px; border: 1px solid #55555f; transform: skewX(-18deg); }
+.ac-prog i.on { background: var(--red); border-color: var(--red); }
+.ac-prog b { min-width: 2.8rem; text-align: right; font: 600 .8rem var(--mono); color: var(--muted); }
+.ac-prog.ac-done i.on { background: #2e9e5b; border-color: #2e9e5b; }
+.ac-prog.ac-done b { color: #2e9e5b; }
+@media (max-width: 640px) { .ac-row { grid-template-columns: minmax(0, 1fr); } }
 .logo .ac-word { color: var(--red-text); white-space: pre; }
 @media (max-width: 420px) { .logo .ac-word { font-size: .8em; } }
 
