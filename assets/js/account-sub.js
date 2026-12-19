@@ -86,10 +86,14 @@
   };
   new MutationObserver(start).observe(bell, { attributes: true, attributeFilter: ["hidden"] });
   start();
-  button.addEventListener("click", () => open(!panel.classList.contains("on")));
+  // мышью окно открывается наведением, поэтому щелчок его не закрывает; палец и клавиатура переключают
+  button.addEventListener("click", (e) => open((e.detail > 0 && matchMedia("(hover: hover)").matches) || !panel.classList.contains("on")));
   // мышь ушла — окно закрывается; небольшая пауза, чтобы успеть перейти с колокольчика на окно
   let timer = 0;
-  bell.addEventListener("pointerenter", () => clearTimeout(timer));
+  bell.addEventListener("pointerenter", (e) => {
+    clearTimeout(timer);
+    if (e.pointerType === "mouse") open(true);
+  });
   bell.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") timer = setTimeout(() => open(false), 400); });
   document.addEventListener("click", (e) => { if (!bell.contains(e.target)) open(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
