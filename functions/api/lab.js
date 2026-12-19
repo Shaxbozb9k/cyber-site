@@ -2,6 +2,7 @@
 import { allow, checkPost, clientIp, fail, json, readJson } from "../_lib/core.js";
 import { access, splitLesson } from "../_lib/academy.js";
 import { runLine } from "../_lib/labshell.js";
+import { runWin } from "../_lib/labwin.js";
 
 export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
@@ -14,5 +15,5 @@ export async function onRequestPost({ request, env }) {
   const row = await env.DB.prepare("SELECT body FROM lessons WHERE slug = ?1 AND lang = ?2 AND published = 1").bind(b.slug, b.lang).first();
   const lab = row && splitLesson(row.body).lab;
   if (!lab) return fail("not_found", 404);
-  return json({ ...runLine(lab, b.cwd, b.cmd), ok: true });
+  return json({ ...(lab.os === "windows" ? runWin : runLine)(lab, b.cwd, b.cmd), ok: true });
 }

@@ -6,12 +6,13 @@
   const form = box.querySelector("form");
   const input = form.querySelector("input");
   const prompt = form.querySelector(".ps1");
-  const { lesson, labLang, user, host, error } = box.dataset;
-  const home = user === "root" ? "/root" : `/home/${user}`;
+  const { lesson, labLang, user, host, error, os } = box.dataset;
+  const win = os === "windows";
+  const home = win ? `C:\\Users\\${user}` : user === "root" ? "/root" : `/home/${user}`;
   const history = [];
   let cwd = home, at = 0, busy = false;
 
-  const ps = () => `${user}@${host}:${cwd === home ? "~" : cwd.startsWith(home + "/") ? "~" + cwd.slice(home.length) : cwd}${user === "root" ? "#" : "$"}`;
+  const ps = () => win ? `PS ${cwd}>` : `${user}@${host}:${cwd === home ? "~" : cwd.startsWith(home + "/") ? "~" + cwd.slice(home.length) : cwd}${user === "root" ? "#" : "$"}`;
   const print = (text, cls) => {
     const d = document.createElement("div");
     d.className = cls ? `ln ${cls}` : "ln";
@@ -29,7 +30,7 @@
     history.push(cmd);
     at = history.length;
     print(`${ps()} ${cmd}`, "cmd");
-    if (cmd === "clear") { out.textContent = ""; return; }
+    if (cmd === "clear" || (win && cmd.toLowerCase() === "cls")) { out.textContent = ""; return; }
     if (cmd === "history") { print(history.map((c, i) => `${i + 1}  ${c}`).join("\n")); return; }
     busy = true;
     try {

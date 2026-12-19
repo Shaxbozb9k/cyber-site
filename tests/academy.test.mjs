@@ -6,6 +6,7 @@ import { onRequest as middleware } from "../functions/_middleware.js";
 import { siteBase } from "../functions/_lib/core.js";
 import { onRequestPost as answerApi } from "../functions/api/academy.js";
 import { onRequestPost as labApi } from "../functions/api/lab.js";
+import { runWin } from "../functions/_lib/labwin.js";
 import { runLine } from "../functions/_lib/labshell.js";
 import { onRequest as adminApi } from "../functions/api/admin/[[path]].js";
 
@@ -171,4 +172,17 @@ test("терминал: команды читают только лаборат�
   const tasks = splitLesson(body).tasks;
   assert.equal(rightAnswer(tasks[1], "dpkg -S"), true);
   assert.equal(rightAnswer(tasks[1], "dpkg -s"), false);
+});
+
+test("терминал Windows: пути без учёта регистра, скрытое по -Force, защищённые файлы закрыты", () => {
+  const lab = { os: "windows", user: "ali", files: { "C:\\Users\\ali\\a.txt": "one\nTwo", "C:\\Users\\ali\\h.txt": { c: "x", h: true }, "C:\\Windows\\sam": { c: "s", root: true } }, out: { "netstat -ano": "TCP 4444" } };
+  const run = (cmd, cwd = "") => runWin(lab, cwd, cmd).out;
+  assert.equal(run("cd"), "");
+  assert.doesNotMatch(run("dir"), /h\.txt/);
+  assert.match(run("Get-ChildItem -Force"), /h\.txt/);
+  assert.equal(run("type A.TXT | findstr two"), "Two");
+  assert.equal(runWin(lab, "", "cd \\windows").cwd, "C:\\Windows");
+  assert.match(run("type C:\\Windows\\sam"), /отказано/);
+  assert.equal(run("NETSTAT  -ano | findstr 4444"), "TCP 4444");
+  assert.match(run("format c:"), /не найдена/);
 });
