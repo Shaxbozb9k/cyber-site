@@ -10,7 +10,8 @@ export const PLANS = {
 export const payOn = (env) => !!(env.PAY_BOT_TOKEN && env.PAY_WEBHOOK_SECRET);
 
 // Red team платный всегда. Blue team (кроме фундамента b1) — только когда оплата включена.
-export const paidLesson = (env, slug) => /^r\d/.test(slug) || (payOn(env) && /^b[2-9]/.test(slug));
+// r2-1 — пробный урок с веб-лабораторией: бесплатный.
+export const paidLesson = (env, slug) => (slug !== "r2-1" && /^r\d/.test(slug)) || (payOn(env) && /^b[2-9]/.test(slug));
 
 // Номер аккаунта и тариф зашиты в счёт сервером: покупатель их изменить не может.
 export const invoicePayload = (uid, plan) => `sub:${uid}:${plan}`;

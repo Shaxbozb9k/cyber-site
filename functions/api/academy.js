@@ -19,7 +19,11 @@ export async function onRequestPost({ request, env }) {
   const task = row && splitLesson(row.body).tasks[b.n];
   if (!task) return fail("not_found", 404);
   const answer = claim ? task.answers[0].replace(/^= /, "") : b.answer.trim().slice(0, 200);
-  const correct = claim || rightAnswer(task, answer);
+  let correct = claim || rightAnswer(task, answer);
+  const lab = !correct && a.uid && task.answers.find((x) => x.startsWith("@lab:"));
+  if (lab) {
+    correct = !!(await env.DB.prepare("SELECT 1 AS ok FROM lab_instances WHERE user_id = ?1 AND lab = ?2 AND flag = ?3").bind(a.uid, lab.slice(5), answer).first());
+  }
   // в аккаунт пишется только верный ответ; сбой записи проверку не ломает
   if (correct && a.uid) {
     try {

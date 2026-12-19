@@ -254,7 +254,10 @@ test("платный раздел: Red team закрыт всем, кроме в
   assert.doesNotMatch(map, /href="\/academy\/r0-1"/);
   const red = map.slice(map.indexOf('id="red"'), map.indexOf('id="dfir"'));
   assert.match(red, /ac-lock/);
-  assert.doesNotMatch(red, /<li|ac-level/);
+  // виден только один урок: бесплатный пробный r2-1
+  assert.equal(red.match(/<li/g)?.length, 1);
+  assert.match(red, /Injection/);
+  assert.doesNotMatch(red, /Broken Access/);
   assert.match(await (await mapPage(env, req("/academy", "localhost"))).text(), /href="\/academy\/r0-1"/);
   const post = (handler, path, data) => handler({ env, request: new Request(`https://cyberzen.uz${path}`, {
     method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(data) }) });

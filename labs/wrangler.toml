@@ -1,0 +1,12 @@
+# Отдельный Worker для лабораторий. Выкат: npx wrangler deploy -c labs/wrangler.toml
+# Нужна DNS-запись в зоне cyberzen.website: AAAA, имя *, адрес 100::, проксирование включено.
+name = "cyberzen-labs"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "*.cyberzen.website/*", zone_name = "cyberzen.website" }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cyberzen"
+database_id = "91d9568c-c710-4ec4-8d7f-300b713aea21"

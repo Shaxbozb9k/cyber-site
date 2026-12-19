@@ -59,6 +59,8 @@ const UI = {
   nope: { ru: "Неверно, попробуй ещё.", uz: "Notög'ri, yana urinib köring.", en: "Wrong, try again." },
   fault: { ru: "Не получилось проверить. Попробуй позже.", uz: "Tekşirib bölmadi. Keyinroq urining.", en: "Could not check. Try again later." },
   lab: { ru: "Лаборатория", uz: "Laboratoriya", en: "Lab" },
+  webStart: { ru: "Запустить лабораторию", uz: "Laboratoriyani işga tuşiriş", en: "Start the lab" },
+  webHint: { ru: "Откроется твой личный учебный сайт на случайном адресе. Он живёт 1 час. Найди флаг CZ{...} и впиши его в задании.", uz: "Tasodifiy manzilda şaxsiy öquv saytingiz oçiladi. U 1 soat işlaydi. CZ{...} flagni topib, topşiriqqa yozing.", en: "Your own practice site opens at a random address. It lives for 1 hour. Find the CZ{...} flag and put it in the task." },
   labHint: { ru: "Учебный терминал. Набери help. Найди флаг вида CZ{...} и впиши его в задании.", uz: "Öquv terminali. help deb yozing. CZ{...} körinişidagi flagni topib, topşiriqqa yozing.", en: "A practice terminal. Type help. Find the CZ{...} flag and put it in the task." },
   quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
   quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
@@ -143,14 +145,17 @@ export function splitLesson(source) {
 }
 
 const normal = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
-export const rightAnswer = (task, answer) => task.answers.some((x) => (x.startsWith("= ")
+// «@lab:…» — личный флаг веб-лаборатории, он проверяется по базе, а не по тексту урока
+export const rightAnswer = (task, answer) => task.answers.some((x) => !x.startsWith("@lab:") && (x.startsWith("= ")
   ? x.slice(2).trim() === String(answer).trim().replace(/\s+/g, " ")
   : normal(x) === normal(answer)));
 
 function extras(lang, id, { questions, cards, tasks, lab }, solved, account, admin) {
   const t = (k) => esc(UI[k][lang]);
   let out = "";
-  if (lab) {
+  if (lab?.web) {
+    out += `\n      <section class="ac-weblab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-error="${t("fault")}"><h2>${t("lab")}</h2><p class="tool-note">${t("webHint")}</p><button type="button" class="btn primary">${t("webStart")}</button><p class="ac-weblab-out" role="status"></p></section>`;
+  } else if (lab) {
     const host = esc(lab.host || "lab"), user = esc(lab.user || "student");
     out += `\n      <section class="ac-lab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-user="${user}" data-host="${host}" data-os="${lab.os === "windows" ? "windows" : "linux"}" data-error="${t("fault")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${user}@${host}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>`;
   }
@@ -235,10 +240,10 @@ export async function mapPage(env, request) {
   const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${t.name}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
     const top = `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
-    // закрытые уровни не показываются: вместо них одно приглашение оформить подписку
-    const shut = t.levels.filter((l) => l.lessons.every((x) => a.locked(x.id)));
+    // закрытые уроки не показываются: вместо них одно приглашение оформить подписку
+    const shut = t.levels.filter((l) => l.lessons.some((x) => a.locked(x.id)));
     const lock = shut.length ? `\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><a class="btn primary" href="/obuna">${esc(UI.subscribe[lang])}</a></div>` : "";
-    const levels = t.levels.filter((l) => !shut.includes(l)).map((l, i) => {
+    const levels = t.levels.map((l) => ({ ...l, lessons: l.lessons.filter((x) => !a.locked(x.id)) })).filter((l) => l.lessons.length).map((l, i) => {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
       return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.some(passed) ? `✓ ${l.lessons.filter(passed).length}/` : ""}${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
@@ -326,5 +331,5 @@ export async function lessonPage(env, request, id) {
   const lesson = splitLesson(row.body);
   const solved = await solvedBy(env, a.uid, id);
   const body = head(row.title, meta.title[lang]) + section(`${back}\n      <article class="prose" lang="${use}">${dimNotes(sanitize(lesson.html))}</article>${extras(use, id, lesson, solved, !!a.uid, a.admin)}\n${back}`);
-  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js", "academy-lab.js"] });
+  return respond(request, env, { title: `${row.title} — ${UI.title[lang]}`, body, canonical: `/academy/${id}`, scripts: ["academy-quiz.js", "academy-tasks.js", "academy-lab.js", "academy-weblab.js"] });
 }

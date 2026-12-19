@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import worker, { login } from "../labs/worker.js";
+import { onRequestPost as start } from "../functions/api/weblab.js";
+import { onRequestPost as check } from "../functions/api/academy.js";
+import { paidLesson } from "../functions/_lib/pay.js";
+import { rightAnswer, splitLesson } from "../functions/_lib/academy.js";
+
+const BODY = '<p>x</p>\n[tasks]\n? флаг\n= @lab:sqli\n[lab]\n{"web": "sqli"}\n';
+
+function db() {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("CREATE TABLE lessons (slug, lang, body, published); CREATE TABLE academy_solved (user_id, lesson, n, answer, solved_at, UNIQUE (user_id, lesson, n));");
+  raw.exec(readFileSync("migrations/0017_lab_instances.sql", "utf8"));
+  raw.prepare("INSERT INTO lessons VALUES ('r2-1', 'ru', ?, 1), ('r2-2', 'ru', ?, 1)").run(BODY, BODY);
+  let uid = 7;
+  const stub = (row) => ({ bind() { return this; }, first: async () => row, run: async () => ({ meta: { changes: 1 } }), all: async () => ({ results: [] }) });
+  const prepare = (sql) => {
+    // вход, лимиты и прочие служебные таблицы здесь заменены заглушкой
+    if (sql.includes("sessions")) return stub({ id: uid, email: "a@example.test", mfa_ok: 0, created_at: 9999999999 });
+    if (!/lessons|lab_instances|academy_solved/.test(sql)) return stub({ count: 1 });
+    let args = [];
+    const st = raw.prepare(sql.replace(/\?(\d+)/g, ":p$1"));
+    const named = () => Object.fromEntries(args.map((v, i) => [`p${i + 1}`, v]).filter(([k]) => new RegExp(`\\?${k.slice(1)}(?!\\d)`).test(sql)));
+    return { bind(...a) { args = a; return this; }, first: async () => st.get(named()) || null, run: async () => ({ meta: st.run(named()) }), all: async () => ({ results: st.all(named()) }) };
+  };
+  return { raw, prepare, batch: async (list) => Promise.all(list.map((x) => x.run())), as: (n) => { uid = n; } };
+}
+
+const post = (handler, env, body) => handler({ env, request: new Request("https://cyberzen.uz/api/x", { method: "POST",
+  headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Host-sid=abc" }, body: JSON.stringify(body) }) });
+
+test("SQL-инъекция: проходят приёмы из урока, обычные данные нет", () => {
+  for (const ok of ["admin@cz-shop.lab'--", "' or 1=1--", "' OR true --", "x' or 'a'='a'--"]) assert.equal(login(ok, "x").ok, true, ok);
+  for (const no of ["admin@cz-shop.lab", "' or 1=2--", "jane@cz-shop.lab'--", "' or '1'='1"]) assert.equal(login(no, "x").ok, false, no);
+  assert.match(login("'", "x").error, /SQLITE_ERROR/);
+});
+
+test("r2-1 бесплатный, остальной Red team платный", () => {
+  assert.equal(paidLesson({}, "r2-1"), false);
+  assert.equal(paidLesson({}, "r2-2"), true);
+  assert.equal(paidLesson({}, "r0-1"), true);
+  assert.equal(rightAnswer({ answers: ["@lab:sqli"] }, "@lab:sqli"), false);
+});
+
+test("лаборатория: личный адрес и флаг, чужой флаг не засчитывается, старая закрывается", async () => {
+  const DB = db(), env = { DB, ACADEMY_OPEN: "1" };
+  assert.equal((await post(start, env, { slug: "r2-2", lang: "ru" })).status, 403);
+  const first = await (await post(start, env, { slug: "r2-1", lang: "ru" })).json();
+  assert.match(first.url, /^https:\/\/[0-9a-f]{32}\.cyberzen\.website\/$/);
+  const flag = DB.raw.prepare("SELECT flag FROM lab_instances").get().flag;
+  const open = (url, init) => worker.fetch(new Request(url, init), { DB });
+  const won = await (await open(first.url + "login", { method: "POST", body: new URLSearchParams({ email: "' or 1=1--", password: "x" }) })).text();
+  assert.ok(won.includes(flag));
+  const lost = await (await open(first.url + "login", { method: "POST", body: new URLSearchParams({ email: "<script>'", password: "x" }) })).text();
+  assert.ok(!lost.includes("<script>") && !lost.includes(flag));
+  DB.as(8);
+  assert.equal((await (await post(check, env, { slug: "r2-1", lang: "ru", n: 0, answer: flag })).json()).correct, false);
+  DB.as(7);
+  await post(start, env, { slug: "r2-1", lang: "ru" });
+  assert.equal((await open(first.url)).status, 404);
+  assert.equal((await (await post(check, env, { slug: "r2-1", lang: "ru", n: 0, answer: flag })).json()).correct, true);
+});
+
+test("урок r2-1: задания и лаборатория читаются на трёх языках", { skip: !existsSync("tmp/academy/red_2_1.sql") }, () => {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("CREATE TABLE lessons (slug, lang, title, body, published, created_at, updated_at);");
+  raw.exec(readFileSync("tmp/academy/red_2_1.sql", "utf8"));
+  const rows = raw.prepare("SELECT body FROM lessons").all();
+  assert.equal(rows.length, 3);
+  for (const r of rows) {
+    const x = splitLesson(r.body);
+    assert.deepEqual([x.lab.web, x.tasks.length, x.questions.length], ["sqli", 2, 2]);
+    assert.equal(x.tasks[1].answers[0], "@lab:sqli");
+  }
+});
