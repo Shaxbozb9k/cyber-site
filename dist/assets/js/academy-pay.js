@@ -19,6 +19,14 @@
     });
   }
 
+  // выбор валюты запоминается в cookie: страница сразу приходит с ценами в ней
+  document.querySelector(".ac-cur")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-cur]");
+    if (!b) return;
+    document.cookie = `cz_cur=${b.dataset.cur}; path=/; max-age=31536000; SameSite=Lax`;
+    location.reload();
+  });
+
   const form = document.querySelector(".ac-card-pay");
   if (!form) return;
   const { plan, method } = form.elements;
@@ -29,6 +37,11 @@
     form.querySelector(".ac-sum").textContent = plan.selectedOptions[0].dataset[method.value];
   };
   form.addEventListener("change", show);
+  // кнопка «Оплатить картой» на тарифе выбирает его в форме
+  document.querySelectorAll("a[data-card-plan]").forEach((a) => a.addEventListener("click", () => {
+    plan.value = a.dataset.cardPlan;
+    show();
+  }));
   show();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -29,15 +29,17 @@ const money = {
   rub: (plan, r) => `${spaced(Math.ceil((USD[plan] * r.usd) / r.rub / 10) * 10)} ₽`,
 };
 const BY_LANG = { en: "usd", uz: "uzs", ru: "rub" };
+export const CURRENCIES = { usd: "$ USD", uzs: "UZS", rub: "₽ RUB" };
 
-// Цена в валюте языка сайта: английский — доллары, узбекский — сумы, русский — рубли.
-export const priceText = (plan, lang, r) => money[BY_LANG[lang]](plan, r);
+// Валюта, в которой человек хочет видеть цены: выбранная на странице подписки, а без выбора — по языку сайта.
+export const currencyOf = (request, lang) => /(?:^|;\s*)cz_cur=(usd|uzs|rub)\b/.exec(request.headers.get("Cookie") || "")?.[1] || BY_LANG[lang];
+export const priceText = (plan, cur, r) => money[cur](plan, r);
 
-// Сколько переводить: цена на языке человека и, если карта в другой валюте, сумма для этой карты.
-export function amountText(method, plan, lang, r) {
+// Сколько переводить: цена в выбранной валюте и, если карта в другой, сумма для этой карты.
+export function amountText(method, plan, cur, r) {
   const card = method === "visa" ? "usd" : "uzs";
-  const own = priceText(plan, lang, r);
-  return card === BY_LANG[lang] ? own : `${own} = ${money[card](plan, r)}`;
+  const own = priceText(plan, cur, r);
+  return card === cur ? own : `${own} = ${money[card](plan, r)}`;
 }
 
 export async function lastRequest(env, uid) {

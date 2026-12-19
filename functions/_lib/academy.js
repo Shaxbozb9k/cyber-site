@@ -4,7 +4,7 @@ import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
 import { LESSONS, TRACKS } from "./academy-map.js";
 import { paidLesson, paidUntil, payOn, PLANS } from "./pay.js";
-import { amountText, cardMethods, lastRequest, priceText, rates } from "./card.js";
+import { amountText, cardMethods, CURRENCIES, currencyOf, lastRequest, priceText, rates } from "./card.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
@@ -34,7 +34,10 @@ const UI = {
   cardWait: { ru: "Заявка на проверке. Доступ откроется после проверки перевода; обнови страницу позже.", uz: "Ariza tekşirilmoqda. Ötkazma tekşirilgaç kiriş oçiladi; sahifani keyinroq yangilang.", en: "Your request is being checked. Access opens after the transfer is verified; reload later." },
   cardNo: { ru: "Прошлая заявка отклонена: перевод не найден. Проверь данные или напиши на странице контактов.", uz: "Oldingi ariza rad etildi: ötkazma topilmadi. Malumotlarni tekşiring yoki kontaktlar sahifasida yozing.", en: "The previous request was declined: the transfer was not found. Check the details or write via the contacts page." },
   cardFail: { ru: "Не получилось отправить заявку. Проверь поля и попробуй позже.", uz: "Ariza yuborilmadi. Maydonlarni tekşirib, keyinroq urining.", en: "Could not send the request. Check the fields and try later." },
-  orCard: { ru: "или картой", uz: "yoki karta bilan", en: "or by card" },
+  byCard: { ru: "картой", uz: "karta bilan", en: "by card" },
+  or: { ru: "или", uz: "yoki", en: "or" },
+  curAsk: { ru: "В какой валюте показать цены?", uz: "Narxlarni qaysi valyutada körsataylik?", en: "Show prices in which currency?" },
+  payCard: { ru: "Оплатить картой", uz: "Karta bilan tölaş", en: "Pay by card" },
   payFail: { ru: "Не получилось создать счёт. Попробуй позже.", uz: "Hisob yaratib bölmadi. Keyinroq urining.", en: "Could not create the invoice. Try again later." },
   how: { ru: "Оплата открывается в Telegram. Stars покупаются внутри Telegram. Доступ привязывается к этому аккаунту сайта; после оплаты обнови страницу.", uz: "Tölov Telegram da oçiladi. Stars Telegram içida sotib olinadi. Kiriş şu sayt akkauntiga boğlanadi; tölovdan keyin sahifani yangilang.", en: "Payment opens in Telegram. Stars are bought inside Telegram. Access is tied to this site account; reload the page after paying." },
   noRefund: { ru: "Оплата не возвращается.", uz: "Tölov qaytarilmaydi.", en: "Payments are not refunded." },
@@ -249,7 +252,7 @@ export async function mapPage(env, request) {
 }
 
 // Перевод на карту: номера видит только вошедший пользователь.
-async function cardForm(env, uid, lang) {
+async function cardForm(env, uid, lang, cur) {
   const methods = cardMethods(env);
   if (!methods.length) return "";
   const t = (k) => esc(UI[k][lang]);
@@ -258,7 +261,7 @@ async function cardForm(env, uid, lang) {
   const last = (await lastRequest(env, uid))?.status;
   if (last === "new") return `${title}      <p class="ac-total">${t("cardWait")}</p>\n`;
   const r = await rates();
-  const options = Object.keys(PLANS).map((id) => `<option value="${id}" data-humo="${amountText("humo", id, lang, r)}" data-visa="${amountText("visa", id, lang, r)}">${t(id)}</option>`).join("");
+  const options = Object.keys(PLANS).map((id) => `<option value="${id}" data-humo="${amountText("humo", id, cur, r)}" data-visa="${amountText("visa", id, cur, r)}">${t(id)}</option>`).join("");
   const cards = methods.map((c) => `<p class="ac-num-card" data-card="${c.id}"><b>${esc(c.number)}</b>${env.CARD_NAME ? ` ${esc(env.CARD_NAME)}` : ""}</p>`).join("");
   return `${title}${last === "no" ? `      <p class="tool-note">${t("cardNo")}</p>\n` : ""}      <form class="ac-card-pay">
         <label>${t("cardPlan")}<select name="plan">${options}</select></label>
@@ -280,15 +283,21 @@ export async function subPage(env, request) {
   const on = payOn(env);
   // если переводы на карту включены, под ценой в Stars показывается и цена картой в валюте языка
   const fx = cardMethods(env).length ? await rates() : null;
-  const plans = Object.entries(PLANS).map(([id, p]) => `<div class="ac-plan"><h2>${t(id)}</h2><p class="ac-price">${p.stars} <span>Stars</span></p>${fx ? `<p class="ac-fiat">${t("orCard")} ${priceText(id, lang, fx)}</p>` : ""}${
+  const cur = currencyOf(request, lang);
+  const switcher = fx ? `      <div class="ac-cur" role="group" aria-label="${t("curAsk")}"><span>${t("curAsk")}</span>${Object.entries(CURRENCIES).map(([id, label]) => `<button type="button" data-cur="${id}" aria-pressed="${id === cur}">${label}</button>`).join("")}</div>\n` : "";
+  const plans = Object.entries(PLANS).map(([id, p]) => `<div class="ac-plan"><h2>${t(id)}</h2>${
+    // карта включена: крупно цена картой, под ней Stars; без карты крупно Stars
+    fx ? `<p class="ac-price"><span class="ac-by">${t("byCard")}</span>${priceText(id, cur, fx)}</p><p class="ac-fiat">${t("or")} ${p.stars} Stars</p>`
+      : `<p class="ac-price">${p.stars} <span>Stars</span></p>`}${
     !on ? `<button type="button" class="btn outline" disabled>${t("soon")}</button>`
-      : a.uid ? `<button type="button" class="btn primary" data-plan="${id}">${t("pay")}</button>`
+      // с картой главная кнопка ведёт к форме перевода и выбирает в ней этот тариф, Stars вторая
+      : a.uid ? `${fx ? `<a class="btn primary" href="#card" data-card-plan="${id}">${t("payCard")}</a> ` : ""}<button type="button" class="btn ${fx ? "outline" : "primary"}" data-plan="${id}">${t("pay")}</button>`
         : `<a class="btn outline" href="/login">${t("login")}</a>`}</div>`).join("");
   const date = until > Date.now() / 1000 ? `      <p class="ac-total">${t("until")} ${new Date((until + 5 * 3600) * 1000).toISOString().slice(0, 10)}</p>\n` : "";
-  const body = head(UI.sub[lang], UI.subLead[lang]) + section(`${date}      <div class="ac-plans">${plans}<p class="ac-pay-note tool-note" role="status" data-error="${t("payFail")}"></p></div>
+  const body = head(UI.sub[lang], UI.subLead[lang]) + section(`${date}${switcher}      <div class="ac-plans">${plans}<p class="ac-pay-note tool-note" role="status" data-error="${t("payFail")}"></p></div>
       <p class="tool-note">${t("how")}</p>
       <p class="tool-note">${t("noRefund")} <a href="/terms#subscription">${t("rules")}</a></p>
-${await cardForm(env, a.uid, lang)}      <p><a href="/academy">${t("back")}</a></p>`);
+${await cardForm(env, a.uid, lang, cur)}      <p><a href="/academy">${t("back")}</a></p>`);
   return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", scripts: ["academy-pay.js"] });
 }
 

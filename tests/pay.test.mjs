@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { mapPage, subPage, access } from "../functions/_lib/academy.js";
 import { addPayment, invoicePayload, paidUntil, parsePayload } from "../functions/_lib/pay.js";
-import { amountText, onCardButton } from "../functions/_lib/card.js";
+import { amountText, currencyOf, onCardButton } from "../functions/_lib/card.js";
 import { onRequestPost as bot } from "../functions/api/paybot.js";
 
 // настоящий SQLite с нашей миграцией, обёрнутый под интерфейс D1
@@ -109,10 +109,10 @@ test("перевод на карту: заявка не открывает до�
     : (sent.push(JSON.parse(init.body)), new Response('{"ok":true}')));
   try {
     const r = { usd: 12118.67, rub: 145.74 };
-    assert.equal(amountText("humo", "m1", "uz", r), "85 000 UZS");
-    assert.equal(amountText("visa", "y1", "en", r), "$65");
-    assert.equal(amountText("humo", "m1", "ru", r), "590 ₽ = 85 000 UZS");
-    assert.equal(amountText("visa", "m3", "uz", r), "219 000 UZS = $18");
+    assert.equal(amountText("humo", "m1", "uzs", r), "85 000 UZS");
+    assert.equal(amountText("visa", "y1", "usd", r), "$65");
+    assert.equal(amountText("humo", "m1", "rub", r), "590 ₽ = 85 000 UZS");
+    assert.equal(amountText("visa", "m3", "uzs", r), "219 000 UZS = $18");
     DB.raw.prepare("INSERT INTO card_requests (user_id, plan, method, amount, last4, paid_note, status, created_at) VALUES (7,'m3','humo','x','1111','now','new',1)").run();
     assert.equal(await paidUntil(env, 7), 0);
     const tap = (data) => onCardButton({ env }, { id: "c", data, message: { chat: { id: 1 }, message_id: 2, text: "заявка" } });
@@ -128,4 +128,11 @@ test("перевод на карту: заявка не открывает до�
     const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna"))).text();
     assert.doesNotMatch(page, /9860/);
   } finally { globalThis.fetch = real; }
+});
+
+test("валюта: по языку сайта, а выбранная на странице важнее", () => {
+  const at = (cookie) => new Request("https://cyberzen.uz/obuna", { headers: { Cookie: cookie } });
+  assert.equal(currencyOf(at(""), "ru"), "rub");
+  assert.equal(currencyOf(at("cz_cur=uzs"), "ru"), "uzs");
+  assert.equal(currencyOf(at("cz_cur=btc"), "en"), "usd");
 });
