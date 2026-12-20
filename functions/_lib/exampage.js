@@ -1,0 +1,171 @@
+// Страницы /academy/exam/<направление> и /cert/<номер>.
+import { access, head, langOf, respond, section } from "./academy.js";
+import { esc, sanitize } from "./render.js";
+import { qrcode } from "./qr.js";
+import { EXAM_TRACKS, HOURS, PASS, TRIES, WAIT_DAYS, YEARS, answers, courseProgress, examData, examState, fill, now, values } from "./exam.js";
+
+const L = (ru, uz, en) => ({ ru, uz, en });
+const NAMES = { blue: "Blue team", red: "Red team" };
+const UI = {
+  title: L("Экзамен", "Imtihon", "Exam"),
+  soon: L("Экзамен ещё готовится.", "Imtihon hali tayyorlanmoqda.", "The exam is being prepared."),
+  login: L("Войди в аккаунт, чтобы сдавать экзамен.", "Imtihon topşiriş uçun akkauntga kiring.", "Log in to take the exam."),
+  loginBtn: L("Войти", "Kiriş", "Log in"),
+  paid: L("Экзамен входит в подписку.", "Imtihon obunaga kiradi.", "The exam is included in the subscription."),
+  subscribe: L("Оформить подписку", "Obuna oliş", "Subscribe"),
+  rules: L("Правила", "Qoidalar", "Rules"),
+  r1: L(`Одна большая лаборатория с единым сценарием и 10 вопросами. Сдано при ${PASS} верных ответах.`, `Yagona ssenariyli bitta katta laboratoriya va 10 ta savol. ${PASS} ta tög'ri javob bölsa topşirilgan.`, `One large lab with a single scenario and 10 questions. You pass with ${PASS} correct answers.`),
+  r2: L(`На всё даётся ${HOURS} часа с нажатия «Начать». Таймер не останавливается.`, `«Boşlaş» bosilgandan keyin ${HOURS} soat beriladi. Taymer töxtamaydi.`, `You have ${HOURS} hours from pressing Start. The timer does not stop.`),
+  r3: L(`На каждый вопрос не больше ${TRIES} неверных ответов.`, `Har bir savolga köpi bilan ${TRIES} ta notög'ri javob.`, `No more than ${TRIES} wrong answers per question.`),
+  r4: L(`Две попытки подряд, потом перерыв ${WAIT_DAYS} дней. Ответы у каждой попытки свои.`, `Ketma-ket ikkita uriniş, keyin ${WAIT_DAYS} kun tanaffus. Har urinişda javoblar boşqaça.`, `Two attempts in a row, then a ${WAIT_DAYS}-day break. Every attempt has its own answers.`),
+  r5: L(`Сертификат действует ${YEARS} года и подтверждает прохождение курса CyberZen.`, `Sertifikat ${YEARS} yil amal qiladi va CyberZen kursi ötilganini tasdiqlaydi.`, `The certificate is valid for ${YEARS} years and confirms completion of a CyberZen course.`),
+  course: L("Пройдено заданий курса", "Kurs topşiriqlari bajarilgan", "Course tasks solved"),
+  need: L("Экзамен открывается после всех заданий направления.", "Imtihon yönalişning barça topşiriqlaridan keyin oçiladi.", "The exam opens after all tasks of this track are solved."),
+  wait: L("Следующая попытка с", "Keyingi uriniş sanasi:", "Next attempt from"),
+  start: L("Начать экзамен", "Imtihonni boşlaş", "Start the exam"),
+  confirm: L(`Начать? Отсчёт ${HOURS} часов пойдёт сразу и не остановится.`, `Boşlaysizmi? ${HOURS} soatlik hisob darrov boşlanadi va töxtamaydi.`, `Start now? The ${HOURS}-hour countdown begins immediately and cannot be paused.`),
+  left: L("Осталось времени", "Qolgan vaqt", "Time left"),
+  scenario: L("Сценарий", "Ssenariy", "Scenario"),
+  lab: L("Лаборатория", "Laboratoriya", "Lab"),
+  labHint: L("Набери help. Пароли и ответы в этой попытке только твои.", "help deb yozing. Bu urinişdagi parol va javoblar faqat sizniki.", "Type help. Passwords and answers in this attempt are yours only."),
+  tasks: L("Вопросы", "Savollar", "Questions"),
+  answer: L("Твой ответ", "Javobingiz", "Your answer"),
+  check: L("Проверить", "Tekşiriş", "Check"),
+  right: L("✓ Верно", "✓ Tög'ri", "✓ Correct"),
+  wrong: L("Неверно. Осталось попыток:", "Notög'ri. Qolgan urinişlar:", "Wrong. Tries left:"),
+  none: L("Попытки на этот вопрос закончились.", "Bu savol uçun urinişlar tugadi.", "No tries left for this question."),
+  web: L("Открыть веб-цель", "Veb-nişonni oçiş", "Open the web target"),
+  error: L("Не получилось. Обнови страницу и попробуй ещё.", "Bölmadi. Sahifani yangilab, yana urinib köring.", "Something went wrong. Reload and try again."),
+  passed: L("Экзамен сдан. Впиши имя и фамилию латиницей или кириллицей: после выдачи изменить их нельзя.", "Imtihon topşirildi. Ism va familiyangizni yozing: berilgandan keyin özgartirib bölmaydi.", "You passed. Enter your first and last name: they cannot be changed after the certificate is issued."),
+  first: L("Имя", "Ism", "First name"),
+  lastName: L("Фамилия", "Familiya", "Last name"),
+  issue: L("Получить сертификат", "Sertifikatni oliş", "Get the certificate"),
+  issueConfirm: L("Выдать сертификат на это имя? Изменить потом нельзя.", "Sertifikat şu nomga berilsinmi? Keyin özgartirib bölmaydi.", "Issue the certificate to this name? It cannot be changed later."),
+  badName: L("Имя и фамилия: только буквы, пробел, дефис и апостроф, от 2 до 40 знаков.", "Ism va familiya: faqat harf, boş joy, defis va apostrof, 2–40 belgi.", "Names: letters, spaces, hyphens and apostrophes only, 2 to 40 characters."),
+  have: L("Твой сертификат", "Sertifikatingiz", "Your certificate"),
+  back: L("← К карте курса", "← Kurs xaritasiga", "← Back to the course map"),
+  cert: L("Сертификат", "Sertifikat", "Certificate"),
+  certLead: L("Подтверждает, что", "Quyidagi şaxs", "This certifies that"),
+  certText: L("прошёл курс и сдал практический экзамен CyberZen по направлению", "CyberZen kursini ötib, quyidagi yönaliş böyiça amaliy imtihonni topşirdi:", "completed the CyberZen course and passed the practical exam in"),
+  number: L("Номер", "Raqami", "Number"),
+  issued: L("Выдан", "Berilgan sana", "Issued"),
+  until: L("Действует до", "Amal qiladi", "Valid until"),
+  valid: L("Действителен", "Haqiqiy", "Valid"),
+  expired: L("Срок действия истёк", "Muddati tugagan", "Expired"),
+  director: L("Директор CyberZen", "CyberZen direktori", "Director of CyberZen"),
+  scan: L("Проверка подлинности", "Haqiqiyligini tekşiriş", "Verify"),
+  print: L("Скачать PDF", "PDF yuklab oliş", "Download PDF"),
+  notFound: L("Сертификата с таким номером нет.", "Bunday raqamli sertifikat yöq.", "There is no certificate with this number."),
+};
+
+const day = (sec) => new Date((sec + 5 * 3600) * 1000).toISOString().slice(0, 10);
+
+export async function examPage(env, request, track) {
+  const lang = langOf(request);
+  const t = (k) => esc(UI[k][lang]);
+  const a = await access(env, request);
+  const known = EXAM_TRACKS.includes(track);
+  const title = `${UI.title[lang]}: ${known ? NAMES[track] : "?"}`;
+  const back = `      <p><a href="/academy">${t("back")}</a></p>`;
+  const page = (inner, status = 200) => respond(request, env, { title, status, canonical: "/academy", body: head(title, "CyberZen") + section(`${inner}\n${back}`), scripts: ["academy-lab.js", "exam.js"] });
+  if (!known) return page("", 404);
+  const data = a.visible ? await examData(env, track) : null;
+  if (!data) return page(`      <p>${t("soon")}</p>`);
+  if (!a.uid) return page(`      <p>${t("login")}</p><p><a class="btn primary" href="/login">${t("loginBtn")}</a></p>`, 401);
+
+  const state = await examState(env, a, track);
+  const rules = `      <h2>${t("rules")}</h2><ul class="ex-rules">${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
+  const attrs = `class="ex" data-track="${track}" data-lang="${lang}" data-error="${t("error")}"`;
+  const have = state.cert ? `      <p class="ac-total">${t("have")}: <a href="/cert/${esc(state.cert.id)}">${esc(state.cert.id)}</a></p>` : "";
+  const nameForm = state.passed ? `      <form class="ex-name form" data-confirm="${t("issueConfirm")}" data-bad="${t("badName")}"><p><b>${t("passed")}</b></p><label>${t("first")}<input name="first" maxlength="40" required autocomplete="given-name"></label><label>${t("lastName")}<input name="last" maxlength="40" required autocomplete="family-name"></label><button type="submit" class="btn primary">${t("issue")}</button><p class="ac-state" role="status"></p></form>` : "";
+
+  if (state.active) {
+    const vals = await values(state.active.seed, data);
+    const done = await answers(env, state.active.id);
+    const text = (x) => fill(x?.[lang] || "", vals);
+    const [user, host] = data.start.split("@");
+    const list = data.tasks.map((x, i) => {
+      const row = done.get(i), ok = !!row?.solved_at, out = !ok && (row?.tries || 0) >= TRIES;
+      const unlock = ok && x.unlock ? `<p class="ex-unlock">${esc(text(x.unlock))}</p>` : "";
+      const web = x.web && !ok ? `<p><button type="button" class="btn small ex-web">${t("web")}</button> <span class="ex-web-out"></span></p>` : "";
+      return `<form class="ac-task ex-task${ok ? " ok" : ""}" data-n="${i}"><label for="ex-a${i}"><b>${i + 1}.</b> ${esc(text(x.text))}</label>${web}<div class="row"><input id="ex-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"${ok || out ? " disabled" : ""}><button type="submit" class="btn primary small"${ok || out ? " disabled" : ""}>${t("check")}</button></div>${unlock}<p class="ac-state" role="status">${ok ? t("right") : out ? t("none") : ""}</p></form>`;
+    }).join("");
+    return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
+      <p class="ex-timer" role="timer">${t("left")}: <b></b></p>
+${have}${nameForm}
+      <h2>${t("scenario")}</h2><article class="prose">${sanitize(fill(data.intro[lang], vals))}</article>
+      <section class="ac-lab" data-exam="${track}" data-lab-lang="${lang}" data-session="${esc(data.start)}" data-user="${esc(user)}" data-host="${esc(host)}" data-os="linux" data-error="${t("error")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${esc(data.start)}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>
+      <section class="ac-tasks"><h2>${t("tasks")}</h2>${list}</section>
+      </div>`);
+  }
+
+  if (state.cert) return page(`${have}\n${rules}`);
+  if (state.passed) return page(`      <div ${attrs}>\n${nameForm}\n      </div>`);
+
+  let blocked = "", note = "";
+  if (!a.paid) blocked = `<p><b>${t("paid")}</b></p><p><a class="btn primary" href="/obuna">${t("subscribe")}</a></p>`;
+  else {
+    const p = await courseProgress(env, a.uid, track);
+    note = `<p class="ac-total">${t("course")}: ${p.done} / ${p.total}</p>`;
+    if (state.waitUntil) blocked = `<p><b>${t("wait")} ${day(state.waitUntil)}</b></p>`;
+    else if (!a.admin && (!p.total || p.done < p.total)) blocked = `<p><b>${t("need")}</b></p>`;
+  }
+  const action = blocked || `<p><button type="button" class="btn primary ex-start" data-confirm="${t("confirm")}">${t("start")}</button></p>`;
+  return page(`      <div ${attrs}>\n${rules}\n      ${note}\n      ${action}<p class="ac-state" role="status"></p>\n      </div>`);
+}
+
+// QR-код как встроенный SVG (политика безопасности не разрешает внешние картинки и стили).
+export function qrSvg(text) {
+  const q = qrcode(0, "M");
+  q.addData(text);
+  q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="QR" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+// Имя директора и картинка подписи лежат в settings (ключ cert_sign), не в репозитории.
+async function signature(env) {
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'cert_sign'").first();
+    const v = row ? JSON.parse(row.value) : {};
+    return { name: String(v.name || ""), image: /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v.image || "") ? v.image : "" };
+  } catch (_) { return { name: "", image: "" }; }
+}
+
+export async function certPage(env, request, id) {
+  const url = new URL(request.url);
+  const asked = url.searchParams.get("lang");
+  const lang = ["ru", "uz", "en"].includes(asked) ? asked : langOf(request);
+  const t = (k) => esc(UI[k][lang]);
+  const code = String(id).toUpperCase();
+  let row = null;
+  if (/^CZ-(BLUE|RED)-[2-9A-HJ-NP-Z]{8}$/.test(code)) {
+    try {
+      row = await env.DB.prepare("SELECT id, track, name, issued_at, expires_at FROM certificates WHERE id = ?1").bind(code).first();
+    } catch (_) { /* таблицы ещё нет */ }
+  }
+  const page = (body, status) => respond(request, env, { title: `${UI.cert[lang]} ${row ? row.id : ""} — CyberZen`, status, canonical: row ? `/cert/${row.id}` : "/cert", body, scripts: ["exam.js"] });
+  if (!row) return page(head(UI.cert[lang], UI.notFound[lang]) + section(""), 404);
+  const origin = (env.SITE_ORIGIN || url.origin).replace(/\/$/, "");
+  const link = `${origin}/cert/${row.id}`;
+  const sign = await signature(env);
+  const ok = row.expires_at > now();
+  const langs = ["ru", "uz", "en"].map((l) => `<a href="?lang=${l}"${l === lang ? ' aria-current="true"' : ""}>${l.toUpperCase()}</a>`).join(" ");
+  return page(section(`      <div class="cert-tools"><p>${langs}</p><button type="button" class="btn primary cert-print">${t("print")}</button></div>
+      <article class="cert" lang="${lang}">
+        <p class="cert-brand">CyberZen</p>
+        <h1>${t("cert")}</h1>
+        <p>${t("certLead")}</p>
+        <p class="cert-name">${esc(row.name)}</p>
+        <p>${t("certText")}</p>
+        <p class="cert-track">${NAMES[row.track]}</p>
+        <p class="cert-status${ok ? "" : " bad"}">${ok ? t("valid") : t("expired")}</p>
+        <div class="cert-foot">
+          <dl><dt>${t("number")}</dt><dd>${esc(row.id)}</dd><dt>${t("issued")}</dt><dd>${day(row.issued_at)}</dd><dt>${t("until")}</dt><dd>${day(row.expires_at)}</dd></dl>
+          <div class="cert-sign">${sign.image ? `<img src="${sign.image}" alt="">` : ""}<p>${esc(sign.name)}</p><p>${t("director")}</p></div>
+          <figure class="cert-qr">${qrSvg(link)}<figcaption>${t("scan")}<br>${esc(link.replace(/^https?:\/\//, ""))}</figcaption></figure>
+        </div>
+      </article>`), 200);
+}

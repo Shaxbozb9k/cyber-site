@@ -920,3 +920,36 @@ main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
 .ac-weblab-out { font: .9rem var(--mono); overflow-wrap: anywhere; }
 .ac-lab { max-width: 68ch; margin: 2.5rem 0; }
 .ac-lab h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }
+
+/* Экзамен и сертификат */
+.ex-timer { position: sticky; top: 4.5rem; z-index: 5; display: inline-block; margin: 0 0 1rem; padding: .5rem .9rem; border: 1px solid var(--red); background: var(--paper); font-family: var(--mono); }
+.ex-rules { max-width: 68ch; }
+.ex-unlock { margin: .75rem 0 0; font-family: var(--mono); font-size: .9rem; color: var(--ok); overflow-wrap: anywhere; }
+.cert-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.cert-tools a[aria-current] { color: var(--red-text); }
+.cert { border: 2px solid var(--red); padding: clamp(1rem, 4vw, 2.5rem); text-align: center; background: var(--paper-2); overflow-wrap: anywhere; }
+.cert h1 { font: 800 clamp(1.8rem, 5vw, 3rem) var(--display); margin: .25rem 0 1rem; }
+.cert-brand { font: 600 1rem var(--mono); letter-spacing: .3em; color: var(--red-text); margin: 0; }
+.cert-name { font: 800 clamp(1.5rem, 4.5vw, 2.4rem) var(--display); margin: .5rem 0; }
+.cert-track { font: 800 1.5rem var(--display); color: var(--red-text); margin: .25rem 0; }
+.cert-status { display: inline-block; border: 1px solid var(--ok); color: var(--ok); padding: .15rem .7rem; font: .85rem var(--mono); }
+.cert-status.bad { border-color: var(--red); color: var(--red-text); }
+.cert-foot { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; justify-content: space-between; margin-top: 1.5rem; text-align: left; }
+.cert-foot dl { margin: 0; font-size: .9rem; }
+.cert-foot dt { color: var(--muted); }
+.cert-foot dd { margin: 0 0 .4rem; font-family: var(--mono); }
+.cert-sign { text-align: center; }
+.cert-sign img { display: block; max-width: 12rem; max-height: 5rem; margin: 0 auto; background: #fff; }
+.cert-sign p { margin: .2rem 0 0; }
+.cert-qr { margin: 0; text-align: center; font-size: .72rem; }
+.cert-qr svg { width: 8rem; height: 8rem; }
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body:has(.cert) > *:not(main), body:has(.cert) main > *:not(.section), .cert-tools { display: none !important; }
+  body:has(.cert), body:has(.cert) .section { background: #fff; margin: 0; padding: 0; }
+  .cert { background: #fff; color: #111; break-inside: avoid; }
+  .cert * { color: #111; opacity: 1; animation: none; text-shadow: none; }
+  .cert h1::before, .cert h1::after { content: none; }
+  .cert-brand, .cert-track { color: #b00012; }
+  .cert-status { border-color: #111; }
+}

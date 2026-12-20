@@ -6,13 +6,19 @@
   const form = box.querySelector("form");
   const input = form.querySelector("input");
   const prompt = form.querySelector(".ps1");
-  const { lesson, labLang, user, host, error, os } = box.dataset;
+  const { lesson, labLang, error, os, exam } = box.dataset;
+  // в экзамене можно перейти на другую учётку, поэтому пользователь и машина меняются
+  let { user, host, session } = box.dataset;
   const win = os === "windows";
-  const home = win ? `C:\\Users\\${user}` : user === "root" ? "/root" : `/home/${user}`;
+  const homeOf = () => (win ? `C:\\Users\\${user}` : user === "root" ? "/root" : `/home/${user}`);
   const history = [];
-  let cwd = home, at = 0, busy = false;
+  let cwd = homeOf(), at = 0, busy = false;
 
-  const ps = () => win ? `PS ${cwd}>` : `${user}@${host}:${cwd === home ? "~" : cwd.startsWith(home + "/") ? "~" + cwd.slice(home.length) : cwd}${user === "root" ? "#" : "$"}`;
+  const ps = () => {
+    if (win) return `PS ${cwd}>`;
+    const home = homeOf();
+    return `${user}@${host}:${cwd === home ? "~" : cwd.startsWith(home + "/") ? "~" + cwd.slice(home.length) : cwd}${user === "root" ? "#" : "$"}`;
+  };
   const print = (text, cls) => {
     const d = document.createElement("div");
     d.className = cls ? `ln ${cls}` : "ln";
@@ -34,10 +40,12 @@
     if (cmd === "history") { print(history.map((c, i) => `${i + 1}  ${c}`).join("\n")); return; }
     busy = true;
     try {
-      const res = await fetch("/api/lab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: lesson, lang: labLang, cmd, cwd }) });
+      const body = exam ? { action: "cmd", track: exam, session, lang: labLang, cmd, cwd } : { slug: lesson, lang: labLang, cmd, cwd };
+      const res = await fetch(exam ? "/api/exam" : "/api/lab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error);
       cwd = data.cwd;
+      if (data.session) ({ session, user, host } = data);
       if (data.out) print(data.out);
     } catch (_) {
       print(error, "err");

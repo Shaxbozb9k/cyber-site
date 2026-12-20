@@ -14,6 +14,7 @@ const UI = {
   pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
   dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
+  exam: { ru: "Экзамен и сертификат", uz: "Imtihon va sertifikat", en: "Exam and certificate" },
   paidText: { ru: "Оформи подписку, чтобы открыть этот раздел.", uz: "Bu bölimni oçiş uçun obuna oling.", en: "Get a subscription to open this section." },
   subscribe: { ru: "Оформить подписку", uz: "Obuna oliş", en: "Subscribe" },
   sub: { ru: "Подписка", uz: "Obuna", en: "Subscription" },
@@ -182,7 +183,7 @@ const dimNotes = (html) => html.replace(/<pre>[\s\S]*?<\/pre>/g, (pre) => pre.re
 
 const pick = (lang, have) => [lang, "ru", "uz", "en"].find((l) => have.includes(l));
 
-function respond(request, env, { title, body, status = 200, canonical, scripts = [], noindex = true }) {
+export function respond(request, env, { title, body, status = 200, canonical, scripts = [], noindex = true }) {
   const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex, scripts, active: "academy" }), status, request);
   res.headers.set("Cache-Control", "private, no-store"); // страница зависит от входа и языка
   return res;
@@ -206,8 +207,8 @@ async function progress(env, uid) {
   return map;
 }
 
-const head = (h1, lead) => `    <section class="page-head" data-noi18n><div class="wrap"><h1>${esc(h1)}</h1><p>${esc(lead)}</p></div></section>`;
-const section = (inner) => `\n    <section class="section" data-noi18n><div class="wrap">\n${inner}\n    </div></section>`;
+export const head = (h1, lead) => `    <section class="page-head" data-noi18n><div class="wrap"><h1>${esc(h1)}</h1><p>${esc(lead)}</p></div></section>`;
+export const section = (inner) => `\n    <section class="section" data-noi18n><div class="wrap">\n${inner}\n    </div></section>`;
 
 export async function mapPage(env, request) {
   const lang = langOf(request);
@@ -215,6 +216,14 @@ export async function mapPage(env, request) {
   const title = UI.title[lang];
   const done = await published(env);
   const mine = await progress(env, a.uid);
+  // ссылка на экзамен появляется только там, где сценарий уже загружен в базу
+  const exams = new Set();
+  if (a.visible) {
+    try {
+      const { results } = await env.DB.prepare("SELECT track FROM exams").all();
+      for (const r of results) exams.add(r.track);
+    } catch (_) { /* таблицы ещё нет */ }
+  }
   const passed = (x) => { const p = mine.get(x.id); return !!p && p.done === p.total; };
   // по ячейке на задание; у нетронутых уроков отметки нет
   const cells = (x) => {
@@ -248,7 +257,8 @@ export async function mapPage(env, request) {
       const open = l.lessons.some((x) => done.has(x.id)) ? " open" : "";
       return `      <details class="ac-level"${open}><summary>${i + 1}. ${esc(l.title[lang])} <span>${l.lessons.some(passed) ? `✓ ${l.lessons.filter(passed).length}/` : ""}${l.lessons.length}</span></summary><ol>${l.lessons.map(lesson).join("")}</ol></details>`;
     }).join("\n");
-    return `${top}\n${levels}${lock}\n      </div>`;
+    const exam = exams.has(t.id) ? `\n      <p><a class="btn outline" href="/academy/exam/${t.id}">${esc(UI.exam[lang])}</a></p>` : "";
+    return `${top}\n${levels}${lock}${exam}\n      </div>`;
   }).join("\n");
   const closed = a.visible ? "" : `\n      <p class="tool-note">${esc(UI.closed[lang])}</p>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`;
   const body = head(title, UI.lead[lang])
