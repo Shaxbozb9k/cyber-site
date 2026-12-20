@@ -15,6 +15,7 @@ function db() {
   const raw = new DatabaseSync(":memory:");
   raw.exec("CREATE TABLE lessons (slug, lang, body, published); CREATE TABLE academy_solved (user_id, lesson, n, answer, solved_at, UNIQUE (user_id, lesson, n));");
   raw.exec(readFileSync("migrations/0017_lab_instances.sql", "utf8"));
+  raw.exec(readFileSync("migrations/0018_lab_holder.sql", "utf8"));
   raw.prepare("INSERT INTO lessons VALUES ('r2-1', 'ru', ?, 1), ('r2-2', 'ru', ?, 1)").run(BODY, BODY);
   let uid = 7;
   const stub = (row) => ({ bind() { return this; }, first: async () => row, run: async () => ({ meta: { changes: 1 } }), all: async () => ({ results: [] }) });
@@ -52,7 +53,14 @@ test("лаборатория: личный адрес и флаг, чужой ф
   const first = await (await post(start, env, { slug: "r2-1", lang: "ru" })).json();
   assert.match(first.url, /^https:\/\/[0-9a-f]{32}\.cyberzen\.website\/$/);
   const flag = DB.raw.prepare("SELECT flag FROM lab_instances").get().flag;
-  const open = (url, init) => worker.fetch(new Request(url, init), { DB });
+  // первый заход привязывает ссылку: дальше нужна метка этого браузера
+  const visit = (url, init, cookie = "") => worker.fetch(new Request(url, { ...init, headers: { Cookie: cookie } }), { DB });
+  const hello = await visit(first.url);
+  const mine = hello.headers.get("Set-Cookie").split(";")[0];
+  assert.equal(hello.status, 200);
+  assert.equal((await visit(first.url)).status, 403);
+  assert.equal((await visit(first.url, {}, "__Host-lab=other")).status, 403);
+  const open = (url, init) => visit(url, init, mine);
   const won = await (await open(first.url + "login", { method: "POST", body: new URLSearchParams({ email: "' or 1=1--", password: "x" }) })).text();
   assert.ok(won.includes(flag));
   const lost = await (await open(first.url + "login", { method: "POST", body: new URLSearchParams({ email: "<script>'", password: "x" }) })).text();
@@ -60,9 +68,13 @@ test("лаборатория: личный адрес и флаг, чужой ф
   DB.as(8);
   assert.equal((await (await post(check, env, { slug: "r2-1", lang: "ru", n: 0, answer: flag })).json()).correct, false);
   DB.as(7);
+  const right = async (answer) => (await (await post(check, env, { slug: "r2-1", lang: "ru", n: 0, answer })).json()).correct;
   await post(start, env, { slug: "r2-1", lang: "ru" });
+  // новый запуск: старый адрес закрыт, старый флаг не принимается, новый принимается
   assert.equal((await open(first.url)).status, 404);
-  assert.equal((await (await post(check, env, { slug: "r2-1", lang: "ru", n: 0, answer: flag })).json()).correct, true);
+  assert.equal(await right(flag), false);
+  const next = DB.raw.prepare("SELECT flag FROM lab_instances WHERE flag != ?").get(flag).flag;
+  assert.equal(await right(next), true);
 });
 
 test("урок r2-1: задания и лаборатория читаются на трёх языках", { skip: !existsSync("tmp/academy/red_2_1.sql") }, () => {
@@ -90,6 +102,9 @@ test("каждая лаборатория решается своим приём
     errors: ["/rest/abc"],
     component: ["/ftp/package.json.bak%2500.md"],
     crypto: ["/login", { email: admin, password: "admin123" }],
+    soc: ["/triage", [["a", "2"], ["a", "4"], ["ip", "203.0.113.45"]]],
+    siem: ["/report", { ip: "198.51.100.23", file: "customers.sql" }],
+    mail: ["/report", { id: "3", domain: "cz-sh0p.help" }],
   };
   assert.deepEqual(Object.keys(solve).sort(), Object.keys(LABS).sort());
   const flag = "CZ{test}";
@@ -101,6 +116,8 @@ test("каждая лаборатория решается своим приём
     assert.ok((await run(kind, path, data)).includes(flag), kind);
     assert.ok(!(await run(kind, "/")).includes(flag), kind + " home");
   }
+  // без ссылки на вход лабораторию не пройти
+  for (const kind of ["sqli", "weakpass"]) assert.match(await run(kind, "/"), /href="\/login"/);
   assert.ok(!(await run("zero", "/feedback", { comment: "x", rating: "5" })).includes(flag));
   assert.ok(!(await run("domxss", "/?q=hello")).includes(flag));
   const shown = (await run("crypto", "/")).match(/<pre>([^<]+)<\/pre>/)[1];

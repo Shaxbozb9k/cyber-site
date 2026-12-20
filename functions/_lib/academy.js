@@ -60,7 +60,7 @@ const UI = {
   fault: { ru: "Не получилось проверить. Попробуй позже.", uz: "Tekşirib bölmadi. Keyinroq urining.", en: "Could not check. Try again later." },
   lab: { ru: "Лаборатория", uz: "Laboratoriya", en: "Lab" },
   webStart: { ru: "Запустить лабораторию", uz: "Laboratoriyani işga tuşiriş", en: "Start the lab" },
-  webHint: { ru: "Откроется твой личный учебный сайт на случайном адресе. Он живёт 1 час. Найди флаг CZ{...} и впиши его в задании.", uz: "Tasodifiy manzilda şaxsiy öquv saytingiz oçiladi. U 1 soat işlaydi. CZ{...} flagni topib, topşiriqqa yozing.", en: "Your own practice site opens at a random address. It lives for 1 hour. Find the CZ{...} flag and put it in the task." },
+  webHint: { ru: "Откроется твой личный учебный сайт на случайном адресе. Он живёт 1 час, и флаг действует только это время. Ссылка работает только в том браузере, где ты открыл её первым. Найди флаг CZ{...} и впиши его в задании.", uz: "Tasodifiy manzilda şaxsiy öquv saytingiz oçiladi. U 1 soat işlaydi, flag ham faqat şu vaqt içida amal qiladi. Havola faqat uni birinçi oçgan brauzerda işlaydi. CZ{...} flagni topib, topşiriqqa yozing.", en: "Your own practice site opens at a random address. It lives for 1 hour, and its flag works only during that time. The link works only in the browser that opened it first. Find the CZ{...} flag and put it in the task." },
   labHint: { ru: "Учебный терминал. Набери help. Найди флаг вида CZ{...} и впиши его в задании.", uz: "Öquv terminali. help deb yozing. CZ{...} körinişidagi flagni topib, topşiriqqa yozing.", en: "A practice terminal. Type help. Find the CZ{...} flag and put it in the task." },
   quiz: { ru: "Викторина", uz: "Viktorina", en: "Quiz" },
   quizHint: { ru: "Выбери ответ: объяснение появится сразу. Повтори через 1, 3 и 7 дней.", uz: "Javobni tanlang: izoh darrov çiqadi. 1, 3 va 7 kundan keyin takrorlang.", en: "Pick an answer to see the explanation. Repeat after 1, 3 and 7 days." },
@@ -155,7 +155,8 @@ function extras(lang, id, { questions, cards, tasks, lab }, solved, account, adm
   let out = "";
   if (lab?.web) {
     out += `\n      <section class="ac-weblab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-error="${t("fault")}"><h2>${t("lab")}</h2><p class="tool-note">${t("webHint")}</p><button type="button" class="btn primary">${t("webStart")}</button><p class="ac-weblab-out" role="status"></p></section>`;
-  } else if (lab) {
+  }
+  if (lab && (!lab.web || lab.files)) {
     const host = esc(lab.host || "lab"), user = esc(lab.user || "student");
     out += `\n      <section class="ac-lab" data-lesson="${esc(id)}" data-lab-lang="${lang}" data-user="${user}" data-host="${host}" data-os="${lab.os === "windows" ? "windows" : "linux"}" data-error="${t("fault")}" data-start="${t("start")}" data-reread="${t("reread")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${user}@${host}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>`;
   }

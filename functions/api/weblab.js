@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }) {
   if (!kind) return fail("not_found", 404);
   if (!(await allow(env, `weblab:user:${a.uid}`, 20, 3600))) return fail("rate", 429, { "Retry-After": "3600" });
   const id = hex(), t = Math.floor(Date.now() / 1000);
-  // активная лаборатория одна: прежние закрываются (строки остаются, чтобы найденный там флаг засчитался)
+  // активная лаборатория одна: прежние закрываются и их флаги перестают приниматься
   await env.DB.prepare("UPDATE lab_instances SET expires_at = ?2 WHERE user_id = ?1 AND expires_at > ?2").bind(a.uid, t).run();
   await env.DB.prepare("INSERT INTO lab_instances (id, user_id, lab, flag, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
     .bind(id, a.uid, kind, `CZ{${hex()}}`, t, t + MINUTES * 60).run();

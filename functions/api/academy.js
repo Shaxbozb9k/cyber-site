@@ -22,7 +22,7 @@ export async function onRequestPost({ request, env }) {
   let correct = claim || rightAnswer(task, answer);
   const lab = !correct && a.uid && task.answers.find((x) => x.startsWith("@lab:"));
   if (lab) {
-    correct = !!(await env.DB.prepare("SELECT 1 AS ok FROM lab_instances WHERE user_id = ?1 AND lab = ?2 AND flag = ?3").bind(a.uid, lab.slice(5), answer).first());
+    correct = !!(await env.DB.prepare("SELECT 1 AS ok FROM lab_instances WHERE user_id = ?1 AND lab = ?2 AND flag = ?3 AND expires_at > ?4").bind(a.uid, lab.slice(5), answer, Math.floor(Date.now() / 1000)).first());
   }
   // в аккаунт пишется только верный ответ; сбой записи проверку не ломает
   if (correct && a.uid) {
