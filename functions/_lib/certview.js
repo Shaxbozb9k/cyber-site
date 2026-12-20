@@ -36,7 +36,7 @@ const icons = `<g fill="none" stroke="${RED}" stroke-width="3" stroke-linejoin="
 <circle cx="109" cy="917" r="18"/><path d="M109 906v11l9 6"/></g>`;
 
 // s: подписи на нужном языке; qr: готовый <svg> с QR-кодом
-export function certSvg({ s, lang, name, track, id, issued, until, ok, sign, link, qr }) {
+export function certSvg({ s, lang, name, track, score, id, issued, until, ok, sign, link, qr }) {
   const badge = ok ? INK : "#ff4d55";
   const facts = [[s.number, `№ ${id}`, 772], [s.issued, issued, 842], [s.until, until, 912]]
     .map(([label, value, y]) => text(162, y, `${label}:`, 20, MUTED) + text(162, y + 28, value, 24, INK, SANS, 'font-weight="700"')).join("");
@@ -56,7 +56,7 @@ ${mid(466, name, fit(name, 74, 1150), INK, SANS, 'font-weight="700"')}
 ${s.certText.map((line, i) => mid(526 + i * 40, line, fit(line, 31, 1100, 0.52), MUTED)).join("")}
 <path d="M90 635H472 M1021 635H1400" stroke="${RED}" stroke-width="2"/>
 <path d="M472 635L502 603H991L1021 635L991 667H502Z" fill="#14070a" stroke="${RED}" stroke-width="3"/>
-${mid(648, track.toUpperCase(), 36, RED, TITLE, 'letter-spacing="2"')}
+${score ? `${mid(636, track.toUpperCase(), 28, RED, TITLE, 'letter-spacing="2"')}${mid(661, score.toUpperCase(), 20, INK, SANS, 'font-weight="700" letter-spacing="2"')}` : mid(648, track.toUpperCase(), 36, RED, TITLE, 'letter-spacing="2"')}
 <path d="M643 708L660 688H830L848 708L830 728H660Z" fill="none" stroke="${RED}" stroke-width="2"/>
 ${mid(716, s.status.toUpperCase(), fit(s.status, 21, 170, 0.68), badge, SANS, 'font-weight="700"')}
 <path d="M488 757V945 M1004 757V945" stroke="${RED}" stroke-width="2"/>

@@ -1,10 +1,11 @@
 // Практический экзамен: доступ, попытки, личные ответы и сертификат. Сам сценарий лежит в таблице exams.
+import { sendReport } from "./exambot.js";
 import { TRACKS } from "./academy-map.js";
 import { splitLesson } from "./academy.js";
 import { runLine } from "./labshell.js";
 
 export const HOURS = 6;
-export const PASS = 8;
+export const POINTS = 10, PASS = 70, REPORT_MIN = 200, REPORT_MAX = 6000;
 export const TRIES = 3; // неверных ответов на одно задание
 export const WAIT_DAYS = 30; // после каждой второй попытки
 export const YEARS = 4;
@@ -123,18 +124,37 @@ export async function courseProgress(env, uid, track) {
 // на каком уходе со страницы попытка закрывается (первый — только предупреждение)
 export const LEAVES = 2;
 
-export async function examState(env, a, track) {
+// отчёт без управляющих символов и лишней длины
+export const cleanReport = (s) => String(s ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, REPORT_MAX);
+
+// Закрывает попытку и фиксирует балл. На проверку уходит только набравший проходной балл, с отчётом и без блокировки.
+// Один запрос с условием score IS NULL: два одновременных закрытия не отправят отчёт дважды.
+export async function finalize(env, attempt, origin) {
+  const solved = "(SELECT COUNT(*) FROM exam_answers WHERE attempt_id = ?1 AND solved_at IS NOT NULL) * ?3";
+  const row = await env.DB.prepare(
+    `UPDATE exam_attempts SET score = ${solved}, ends_at = MIN(ends_at, ?2),
+       review = CASE WHEN ${solved} >= ?4 AND length(report) >= ?5 AND leaves < ?6 THEN 'wait' END
+     WHERE id = ?1 AND score IS NULL AND passed_at IS NULL RETURNING *`
+  ).bind(attempt.id, now(), POINTS, PASS, REPORT_MIN, LEAVES).first();
+  if (row?.review === "wait") await sendReport(env, row, origin);
+  return row;
+}
+
+export async function examState(env, a, track, origin) {
   const t = now();
   const { results: attempts } = await env.DB.prepare("SELECT * FROM exam_attempts WHERE user_id = ?1 AND track = ?2 ORDER BY id").bind(a.uid, track).all();
   const cert = await env.DB.prepare("SELECT * FROM certificates WHERE user_id = ?1 AND track = ?2 AND expires_at > ?3 ORDER BY issued_at DESC LIMIT 1").bind(a.uid, track, t).first();
   const last = attempts[attempts.length - 1] || null;
   const active = last && last.ends_at > t ? last : null;
+  // время вышло, а «Завершить» не нажимали
+  if (last && !active && last.score === null && !last.passed_at) Object.assign(last, await finalize(env, last, origin));
+  const pending = !cert && last?.review === "wait" ? last : null;
   // сданная попытка, по которой ещё не выписан сертификат
   const used = last && (await env.DB.prepare("SELECT 1 AS ok FROM certificates WHERE attempt_id = ?1").bind(last.id).first());
   const passed = !cert && last?.passed_at && !used ? last : null;
   const waitUntil = !a.admin && last && !active && attempts.length % 2 === 0 ? last.ends_at + WAIT_DAYS * 86400 : 0;
   const blocked = !active && !passed && !cert && last?.leaves >= LEAVES;
-  return { cert, active, passed, blocked, attempts: attempts.length, waitUntil: waitUntil > t ? waitUntil : 0 };
+  return { cert, active, passed, pending, blocked, last, attempts: attempts.length, waitUntil: waitUntil > t ? waitUntil : 0 };
 }
 
 export async function answers(env, attemptId) {

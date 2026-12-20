@@ -1,7 +1,7 @@
 // POST /api/exam { action, track, ... } — старт попытки, терминал, ответы, веб-лаборатория, выдача сертификата.
 import { allow, checkPost, fail, json, readJson } from "../_lib/core.js";
 import { access } from "../_lib/academy.js";
-import { HOURS, LEAVES, PASS, TRIES, answerOk, answers, certId, cleanName, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
+import { HOURS, LEAVES, PASS, POINTS, REPORT_MIN, TRIES, answerOk, answers, certId, cleanName, cleanReport, finalize, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
 
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -10,18 +10,20 @@ export async function onRequestPost({ request, env }) {
   if (bad) return bad;
   const a = await access(env, request);
   if (!a.visible || !a.uid) return fail("forbidden", 403);
-  const b = await readJson(request, 1500);
+  const b = await readJson(request, 20000);
   if (!b || typeof b.action !== "string" || typeof b.track !== "string") return fail("bad_request");
   if (!(await allow(env, `exam:user:${a.uid}`, 400, 600))) return fail("rate", 429, { "Retry-After": "600" });
   const data = await examData(env, b.track);
   if (!data) return fail("not_found", 404);
-  const state = await examState(env, a, b.track);
+  const origin = new URL(request.url).origin;
+  const state = await examState(env, a, b.track, origin);
   const t = now();
 
   if (b.action === "start") {
     if (state.active) return json({ ok: true });
     if (!a.paid) return fail("subscription", 403);
     if (state.cert || state.passed) return fail("done", 409);
+    if (state.pending) return fail("pending", 409);
     if (state.waitUntil) return fail("wait", 403);
     if (!a.admin) {
       const p = await courseProgress(env, a.uid, b.track);
@@ -39,8 +41,8 @@ export async function onRequestPost({ request, env }) {
     const first = cleanName(b.first), last = cleanName(b.last);
     if (!first || !last) return fail("bad_name");
     // attempt_id уникален: по одной попытке только один сертификат, имя потом не меняется
-    await env.DB.prepare("INSERT OR IGNORE INTO certificates (id, user_id, attempt_id, track, name, issued_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-      .bind(certId(), a.uid, state.passed.id, b.track, `${first} ${last}`, t, expiry(t)).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO certificates (id, user_id, attempt_id, track, name, issued_at, expires_at, score) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+      .bind(certId(), a.uid, state.passed.id, b.track, `${first} ${last}`, t, expiry(t), state.passed.score).run();
     const row = await env.DB.prepare("SELECT id FROM certificates WHERE attempt_id = ?1").bind(state.passed.id).first();
     return json({ ok: true, id: row.id });
   }
@@ -62,6 +64,19 @@ export async function onRequestPost({ request, env }) {
       "UPDATE exam_attempts SET leaves = leaves + 1, ends_at = CASE WHEN leaves + 1 >= ?3 THEN ?2 ELSE ends_at END WHERE id = ?1 AND passed_at IS NULL AND ends_at > ?2 RETURNING leaves"
     ).bind(attempt.id, t, LEAVES).first();
     return json({ ok: true, leaves: row?.leaves || 0, blocked: (row?.leaves || 0) >= LEAVES });
+  }
+
+  if (b.action === "draft" || b.action === "finish") {
+    if (typeof b.report !== "string") return fail("bad_request");
+    const report = cleanReport(b.report);
+    if (b.action === "finish") {
+      const solved = [...(await answers(env, attempt.id)).values()].filter((x) => x.solved_at).length;
+      // проходной балл без отчёта не завершается: иначе сдавший по ошибке всё потеряет
+      if (solved * POINTS >= PASS && report.length < REPORT_MIN) return fail("report_short");
+    }
+    await env.DB.prepare("UPDATE exam_attempts SET report = ?2 WHERE id = ?1 AND score IS NULL AND ends_at > ?3").bind(attempt.id, report, t).run();
+    if (b.action === "finish") await finalize(env, attempt, origin);
+    return json({ ok: true });
   }
 
   const task = Number.isInteger(b.n) ? data.tasks[b.n] : null;
@@ -92,8 +107,7 @@ export async function onRequestPost({ request, env }) {
     if (!row) return json({ ok: true, correct: false, left: 0 });
     if (!correct) return json({ ok: true, correct: false, left: TRIES - row.tries });
     const solved = [...(await answers(env, attempt.id)).values()].filter((x) => x.solved_at).length;
-    if (solved >= PASS) await env.DB.prepare("UPDATE exam_attempts SET passed_at = ?2 WHERE id = ?1 AND passed_at IS NULL").bind(attempt.id, t).run();
-    return json({ ok: true, correct: true, solved, passed: solved >= PASS });
+    return json({ ok: true, correct: true, solved, score: solved * POINTS });
   }
   return fail("bad_request");
 }

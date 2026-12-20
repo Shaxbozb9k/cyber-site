@@ -63,12 +63,41 @@
     if (left && !reloaded && Date.now() - left > 10000) report();
   }
 
+  // отчёт: черновик сохраняется сам, завершение — через окно (системный confirm считался бы уходом со страницы)
+  const report = box.querySelector(".ex-report");
+  let saveDraft = null;
+  if (report) {
+    const area = report.elements.report, note = report.querySelector(".ac-state"), ask = box.querySelector(".ex-finish");
+    let saved = area.value, wait = 0;
+    saveDraft = () => {
+      clearTimeout(wait);
+      wait = 0;
+      if (area.value === saved) return Promise.resolve();
+      saved = area.value;
+      return api({ action: "draft", report: saved }).catch(() => (saved = null));
+    };
+    area.addEventListener("input", () => (wait ||= setTimeout(saveDraft, 5000)));
+    report.addEventListener("submit", (e) => {
+      e.preventDefault();
+      note.textContent = "";
+      ask.showModal();
+    });
+    ask.querySelector(".ex-done").addEventListener("click", async () => {
+      const d = await api({ action: "finish", report: area.value }).catch(() => null);
+      if (d?.ok) return location.reload();
+      ask.close();
+      note.textContent = d?.error === "report_short" ? area.dataset.short : error;
+    });
+  }
+
   const timer = box.querySelector(".ex-timer b");
   if (timer) {
     const end = Date.now() + Number(box.dataset.ends) * 1000;
     const tick = () => {
       const s = Math.max(0, Math.round((end - Date.now()) / 1000));
       timer.textContent = [s / 3600, (s % 3600) / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
+      // черновик отчёта сохраняется перед самым концом: после срока сервер его не примет
+      if (s === 3) saveDraft?.();
       if (!s) return location.reload();
       setTimeout(tick, 1000);
     };
@@ -83,7 +112,10 @@
       button.disabled = true;
       const d = await api({ action: "answer", n, answer: input.value }).catch(() => null);
       // после верного ответа страница строится заново: открываются подсказки следующего шага и форма имени
-      if (d?.ok && d.correct) return location.reload();
+      if (d?.ok && d.correct) {
+        await saveDraft?.();
+        return location.reload();
+      }
       form.classList.add("bad");
       if (!d?.ok) state.textContent = error;
       else state.textContent = d.left ? `${box.dataset.wrong} ${d.left}` : box.dataset.none;
