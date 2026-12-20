@@ -1,7 +1,7 @@
 // POST /api/exam { action, track, ... } — старт попытки, терминал, ответы, веб-лаборатория, выдача сертификата.
 import { allow, checkPost, fail, json, readJson } from "../_lib/core.js";
 import { access } from "../_lib/academy.js";
-import { HOURS, PASS, TRIES, answerOk, answers, certId, cleanName, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
+import { HOURS, LEAVES, PASS, TRIES, answerOk, answers, certId, cleanName, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
 
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -51,6 +51,17 @@ export async function onRequestPost({ request, env }) {
   if (b.action === "cmd") {
     if (typeof b.cmd !== "string" || b.cmd.length > 300 || typeof b.cwd !== "string" || typeof b.session !== "string") return fail("bad_request");
     return json({ ...(await runExam(env, data, attempt, b.session, b.cwd, b.cmd, b.lang)), ok: true });
+  }
+
+  if (b.action === "leave") {
+    // веб-цель открывается в соседней вкладке: пока она не пройдена и нет ни одного ssh-входа, уходы не считаются
+    const web = data.tasks.findIndex((x) => x.web);
+    if (web >= 0 && attempt.hosts === "[]" && !(await answers(env, attempt.id)).get(web)?.solved_at) return json({ ok: true, leaves: 0 });
+    // счётчик и закрытие в одном запросе; сданную попытку не трогаем
+    const row = await env.DB.prepare(
+      "UPDATE exam_attempts SET leaves = leaves + 1, ends_at = CASE WHEN leaves + 1 >= ?3 THEN ?2 ELSE ends_at END WHERE id = ?1 AND passed_at IS NULL AND ends_at > ?2 RETURNING leaves"
+    ).bind(attempt.id, t, LEAVES).first();
+    return json({ ok: true, leaves: row?.leaves || 0, blocked: (row?.leaves || 0) >= LEAVES });
   }
 
   const task = Number.isInteger(b.n) ? data.tasks[b.n] : null;

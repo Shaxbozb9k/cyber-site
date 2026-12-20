@@ -28,7 +28,7 @@ const DATA = {
 function db() {
   const raw = new DatabaseSync(":memory:");
   raw.exec("CREATE TABLE lessons (slug, lang, body, published); CREATE TABLE academy_solved (user_id, lesson, n, answer, solved_at); CREATE TABLE settings (key, value);");
-  for (const m of ["0017_lab_instances", "0018_lab_holder", "0019_exam"]) raw.exec(readFileSync(`migrations/${m}.sql`, "utf8"));
+  for (const m of ["0017_lab_instances", "0018_lab_holder", "0019_exam", "0020_exam_leaves"]) raw.exec(readFileSync(`migrations/${m}.sql`, "utf8"));
   raw.prepare("INSERT INTO exams VALUES ('blue', ?, 0)").run(JSON.stringify(DATA));
   raw.prepare("INSERT INTO lessons VALUES ('b1-intro', 'ru', ?, 1)").run("<p>x</p>\n[tasks]\n? q\n= a\n");
   let uid = 7;
@@ -154,4 +154,25 @@ test("сертификат: имя, номер и срок 4 года", () => {
   assert.notEqual(certId(), certId());
   for (let i = 0; i < 200; i++) assert.match(certId(), /^[A-HJ-NP-Z]{2}\d{7}-[A-HJ-NP-Z]{2}$/);
   assert.equal(new Date(expiry(Date.UTC(2026, 11, 20) / 1000) * 1000).toISOString().slice(0, 10), "2030-12-20");
+});
+
+test("экзамен: первый уход со страницы — предупреждение, второй закрывает попытку", async () => {
+  const DB = db(), env = { DB, ACADEMY_OPEN: "1" };
+  solveCourse(DB, 7);
+  await post(env, { action: "start" });
+  // пока не пройдена веб-цель и не было ssh, открывать соседнюю вкладку можно
+  assert.equal((await post(env, { action: "leave" })).leaves, 0);
+  DB.raw.prepare("UPDATE exam_attempts SET hosts = '[\"root@db\"]'").run();
+  const first = await post(env, { action: "leave" });
+  assert.deepEqual([first.leaves, first.blocked], [1, false]);
+  assert.match(await (await examPage(env, get("/academy/exam/blue"), "blue")).text(), /class="ex-warn" role="alert">/);
+  const second = await post(env, { action: "leave" });
+  assert.deepEqual([second.leaves, second.blocked], [2, true]);
+  assert.equal((await post(env, { action: "cmd", cmd: "ls", cwd: "", session: "analyst@soc" })).error, "no_attempt");
+  assert.match(await (await examPage(env, get("/academy/exam/blue"), "blue")).text(), /дважды ушёл/);
+  // сданную попытку уходы не трогают
+  await post(env, { action: "start" });
+  DB.raw.prepare("UPDATE exam_attempts SET hosts = '[\"root@db\"]', passed_at = 1 WHERE ends_at > strftime('%s','now')").run();
+  assert.equal((await post(env, { action: "leave" })).leaves, 0);
+  assert.equal(attempt(DB).leaves, 0);
 });

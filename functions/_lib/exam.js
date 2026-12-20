@@ -120,6 +120,9 @@ export async function courseProgress(env, uid, track) {
   return { done, total: [...totals.values()].reduce((a, b) => a + b, 0) };
 }
 
+// на каком уходе со страницы попытка закрывается (первый — только предупреждение)
+export const LEAVES = 2;
+
 export async function examState(env, a, track) {
   const t = now();
   const { results: attempts } = await env.DB.prepare("SELECT * FROM exam_attempts WHERE user_id = ?1 AND track = ?2 ORDER BY id").bind(a.uid, track).all();
@@ -130,7 +133,8 @@ export async function examState(env, a, track) {
   const used = last && (await env.DB.prepare("SELECT 1 AS ok FROM certificates WHERE attempt_id = ?1").bind(last.id).first());
   const passed = !cert && last?.passed_at && !used ? last : null;
   const waitUntil = !a.admin && last && !active && attempts.length % 2 === 0 ? last.ends_at + WAIT_DAYS * 86400 : 0;
-  return { cert, active, passed, attempts: attempts.length, waitUntil: waitUntil > t ? waitUntil : 0 };
+  const blocked = !active && !passed && !cert && last?.leaves >= LEAVES;
+  return { cert, active, passed, blocked, attempts: attempts.length, waitUntil: waitUntil > t ? waitUntil : 0 };
 }
 
 export async function answers(env, attemptId) {

@@ -924,6 +924,7 @@ main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
 /* Экзамен и сертификат */
 .ex-timer { position: sticky; top: 4.5rem; z-index: 5; display: inline-block; margin: 0 0 1rem; padding: .5rem .9rem; border: 1px solid var(--red); background: var(--paper); font-family: var(--mono); }
 .ex-rules { max-width: 68ch; }
+.ex-warn { max-width: 68ch; padding: .75rem 1rem; border: 2px solid var(--red); color: var(--red); font-weight: 700; }
 .ex-unlock { margin: .75rem 0 0; font-family: var(--mono); font-size: .9rem; color: var(--ok); overflow-wrap: anywhere; }
 .cert-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .cert-tools a[aria-current] { color: var(--red-text); }

@@ -20,6 +20,9 @@ const UI = {
   r3: L(`На каждый вопрос не больше ${TRIES} неверных ответов.`, `Har bir savolga köpi bilan ${TRIES} ta notög'ri javob.`, `No more than ${TRIES} wrong answers per question.`),
   r4: L(`Две попытки подряд, потом перерыв ${WAIT_DAYS} дней. Ответы у каждой попытки свои.`, `Ketma-ket ikkita uriniş, keyin ${WAIT_DAYS} kun tanaffus. Har urinişda javoblar boşqaça.`, `Two attempts in a row, then a ${WAIT_DAYS}-day break. Every attempt has its own answers.`),
   r5: L(`Сертификат действует ${YEARS} года и подтверждает прохождение курса CyberZen.`, `Sertifikat ${YEARS} yil amal qiladi va CyberZen kursi ötilganini tasdiqlaydi.`, `The certificate is valid for ${YEARS} years and confirms completion of a CyberZen course.`),
+  r6: L("Не уходи со страницы экзамена: не переключай вкладки и окна, не закрывай её и не блокируй экран. Первый уход — предупреждение, второй — попытка закрыта. В Red team это правило действует после веб-цели.", "Imtihon sahifasidan çiqmang: boşqa vkladka yoki oynaga ötmang, sahifani yopmang va ekranni qulflamang. Birinçi çiqişda ogohlantiriş, ikkinçisida uriniş yopiladi. Red teamda bu qoida veb-nişondan keyin işlaydi.", "Do not leave the exam page: no switching tabs or windows, no closing it, no locking the screen. The first time is a warning, the second ends the attempt. In Red team this applies after the web target."),
+  warn: L("⚠ Ты уходил со страницы экзамена. В следующий раз попытка закроется.", "⚠ Siz imtihon sahifasidan çiqdingiz. Keyingi safar uriniş yopiladi.", "⚠ You left the exam page. Next time the attempt will be closed."),
+  kicked: L("Попытка закрыта: ты дважды ушёл со страницы экзамена.", "Uriniş yopildi: imtihon sahifasidan ikki marta çiqdingiz.", "The attempt was closed: you left the exam page twice."),
   course: L("Пройдено заданий курса", "Kurs topşiriqlari bajarilgan", "Course tasks solved"),
   need: L("Экзамен открывается после всех заданий направления.", "Imtihon yönalişning barça topşiriqlaridan keyin oçiladi.", "The exam opens after all tasks of this track are solved."),
   wait: L("Следующая попытка с", "Keyingi uriniş sanasi:", "Next attempt from"),
@@ -76,7 +79,7 @@ export async function examPage(env, request, track) {
   if (!a.uid) return page(`      <p>${t("login")}</p><p><a class="btn primary" href="/login">${t("loginBtn")}</a></p>`, 401);
 
   const state = await examState(env, a, track);
-  const rules = `      <h2>${t("rules")}</h2><ul class="ex-rules">${["r1", "r2", "r3", "r4", "r5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
+  const rules = `      <h2>${t("rules")}</h2><ul class="ex-rules">${["r1", "r2", "r6", "r3", "r4", "r5"].map((k) => `<li>${t(k)}</li>`).join("")}</ul>`;
   const attrs = `class="ex" data-track="${track}" data-lang="${lang}" data-error="${t("error")}"`;
   const have = state.cert ? `      <p class="ac-total">${t("have")}: <a href="/cert/${esc(state.cert.id)}">${esc(state.cert.id)}</a></p>` : "";
   const nameForm = state.passed ? `      <form class="ex-name form" data-confirm="${t("issueConfirm")}" data-bad="${t("badName")}"><p><b>${t("passed")}</b></p><label>${t("first")}<input name="first" maxlength="40" required autocomplete="given-name"></label><label>${t("lastName")}<input name="last" maxlength="40" required autocomplete="family-name"></label><button type="submit" class="btn primary">${t("issue")}</button><p class="ac-state" role="status"></p></form>` : "";
@@ -92,8 +95,9 @@ export async function examPage(env, request, track) {
       const web = x.web && !ok ? `<p><button type="button" class="btn small ex-web">${t("web")}</button> <span class="ex-web-out"></span></p>` : "";
       return `<form class="ac-task ex-task${ok ? " ok" : ""}" data-n="${i}"><label for="ex-a${i}"><b>${i + 1}.</b> ${esc(text(x.text))}</label>${web}<div class="row"><input id="ex-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t(x.type ? "list" : "answer")}"${ok || out ? " disabled" : ""}><button type="submit" class="btn primary small"${ok || out ? " disabled" : ""}>${t("check")}</button></div>${unlock}<p class="ac-state" role="status">${ok ? t("right") : out ? t("none") : ""}</p></form>`;
     }).join("");
-    return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
+    return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-attempt="${state.active.id}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
       <p class="ex-timer" role="timer">${t("left")}: <b></b></p>
+      <p class="ex-warn" role="alert"${state.active.leaves ? "" : " hidden"}>${t("warn")}</p>
 ${have}${nameForm}
       <h2>${t("scenario")}</h2><article class="prose">${sanitize(fill(data.intro[lang], vals))}</article>
       <section class="ac-lab" data-exam="${track}" data-lab-lang="${lang}" data-session="${esc(data.start)}" data-user="${esc(user)}" data-host="${esc(host)}" data-os="linux" data-error="${t("error")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${esc(data.start)}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>
@@ -113,7 +117,8 @@ ${have}${nameForm}
     else if (!a.admin && (!p.total || p.done < p.total)) blocked = `<p><b>${t("need")}</b></p>`;
   }
   const action = blocked || `<p><button type="button" class="btn primary ex-start" data-confirm="${t("confirm")}">${t("start")}</button></p>`;
-  return page(`      <div ${attrs}>\n${rules}\n      ${note}\n      ${action}<p class="ac-state" role="status"></p>\n      </div>`);
+  const kicked = state.blocked ? `<p class="ex-warn" role="alert">${t("kicked")}</p>` : "";
+  return page(`      <div ${attrs}>\n      ${kicked}\n${rules}\n      ${note}\n      ${action}<p class="ac-state" role="status"></p>\n      </div>`);
 }
 
 // QR-код как встроенный SVG (политика безопасности не разрешает внешние картинки и стили).

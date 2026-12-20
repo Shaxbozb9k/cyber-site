@@ -20,6 +20,38 @@
     start.disabled = false;
   });
 
+  // уход со страницы: другая вкладка, другое окно, закрытие. Считает и решает сервер.
+  if (box.dataset.attempt) {
+    const key = `cz-exam-away:${box.dataset.attempt}`;
+    const warn = box.querySelector(".ex-warn");
+    const store = (v) => { try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch (_) { /* хранилище закрыто */ } };
+    const report = async () => {
+      const d = await api({ action: "leave" }).catch(() => null);
+      if (d?.blocked || d?.error === "no_attempt") return location.reload();
+      if (d?.leaves) {
+        warn.hidden = false;
+        warn.scrollIntoView({ block: "center" });
+      }
+    };
+    let since = 0;
+    const gone = () => { if (!since) store((since = Date.now())); };
+    const back = () => {
+      if (!since) return;
+      const ms = Date.now() - since;
+      since = 0;
+      store(0);
+      if (ms > 2000) report();
+    };
+    document.addEventListener("visibilitychange", () => (document.hidden ? gone() : back()));
+    addEventListener("blur", gone);
+    addEventListener("focus", back);
+    // страницу закрыли или ушли по ссылке и вернулись позже; быстрая перезагрузка не в счёт
+    let left = 0;
+    try { left = Number(localStorage.getItem(key)); } catch (_) { /* хранилище закрыто */ }
+    store(0);
+    if (left && Date.now() - left > 10000) report();
+  }
+
   const timer = box.querySelector(".ex-timer b");
   if (timer) {
     const end = Date.now() + Number(box.dataset.ends) * 1000;
