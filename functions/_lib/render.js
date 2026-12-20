@@ -60,9 +60,9 @@ export const safeUrl = (u) => (typeof u === "string" && /^https?:\/\/[^\s"'<>]{1
 // у ссылок оставляется лишь href со схемой http, https, mailto, либо адрес внутри сайта.
 const ALLOWED = new Set([
   "p", "br", "hr", "h2", "h3", "h4", "ul", "ol", "li", "strong", "b", "em", "i", "code", "pre", "blockquote",
-  "a", "table", "thead", "tbody", "tr", "th", "td",
+  "a", "table", "thead", "tbody", "tr", "th", "td", "img",
 ]);
-const VOID = new Set(["br", "hr"]);
+const VOID = new Set(["br", "hr", "img"]);
 const DROP_WITH_CONTENT = /<(script|style|iframe|object|embed|template|noscript|svg|math|form|textarea|title|head)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
 
 // Только пять базовых сущностей: числовые (&#106;) намеренно не раскрываются, чтобы ими нельзя было спрятать схему.
@@ -91,6 +91,12 @@ export function sanitize(input) {
     if (!ALLOWED.has(name)) { out += rest; continue; } // чужой тег отбрасывается, текст остаётся
     if (slash) { out += VOID.has(name) ? "" : `</${name}>`; out += rest; continue; }
     let tag = `<${name}`;
+    if (name === "img") {
+      // только свои схемы к урокам: чужой адрес или обработчик сюда не пройдёт
+      const src = /\bsrc\s*=\s*"(\/assets\/lessons\/[a-z0-9-]+\.svg)"/.exec(attrs)?.[1];
+      if (!src) { out += rest; continue; }
+      tag += ` src="${src}" alt="${esc(/\balt\s*=\s*"([^"<>&]*)"/.exec(attrs)?.[1] || "")}" loading="lazy"`;
+    }
     if (name === "a") {
       const am = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
       const href = am ? safeHref(am[1] ?? am[2] ?? am[3] ?? "") : null;

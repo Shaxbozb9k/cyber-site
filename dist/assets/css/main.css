@@ -237,6 +237,7 @@ a.post:hover, a.area:hover { color: #fff; border-color: var(--red); }
   padding: 1rem 1.25rem; overflow-x: auto; line-height: 1.55; font: 500 .88rem/1.55 var(--mono);
 }
 .prose pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+.prose img { display: block; max-width: 100%; height: auto; margin: 0 0 1.15rem; border: 1px solid var(--line); }
 .prose table { border-collapse: collapse; width: 100%; font-size: .98rem; border: 1px solid var(--line); }
 .prose th, .prose td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
 .prose th { font: 600 .85rem var(--mono); background: var(--paper-3); }

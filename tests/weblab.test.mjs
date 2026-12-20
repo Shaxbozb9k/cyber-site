@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import worker, { LABS, login } from "../labs/worker.js";
 import { onRequestPost as start } from "../functions/api/weblab.js";
 import { onRequestPost as check } from "../functions/api/academy.js";
+import { sanitize } from "../functions/_lib/render.js";
 import { paidLesson } from "../functions/_lib/pay.js";
 import { rightAnswer, splitLesson } from "../functions/_lib/academy.js";
 
@@ -122,4 +123,9 @@ test("каждая лаборатория решается своим приём
   assert.ok(!(await run("domxss", "/?q=hello")).includes(flag));
   const shown = (await run("crypto", "/")).match(/<pre>([^<]+)<\/pre>/)[1];
   assert.equal(JSON.parse(atob(shown)).password, createHash("md5").update("admin123").digest("hex"));
+});
+
+test("в уроках показываются только свои картинки", () => {
+  assert.equal(sanitize('<img src="/assets/lessons/a-1.svg" alt="x" onerror="alert(1)">'), '<img src="/assets/lessons/a-1.svg" alt="x" loading="lazy">');
+  for (const bad of ['<img src="https://evil.example/a.svg">', '<img src="/assets/lessons/../../a.svg">', '<img src=x onerror=alert(1)>']) assert.equal(sanitize(bad), "");
 });
