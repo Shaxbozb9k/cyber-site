@@ -241,6 +241,16 @@ a.post:hover, a.area:hover { color: #fff; border-color: var(--red); }
 .prose table { border-collapse: collapse; width: 100%; font-size: .98rem; border: 1px solid var(--line); }
 .prose th, .prose td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
 .prose th { font: 600 .85rem var(--mono); background: var(--paper-3); }
+@media (max-width: 560px) {
+  .prose table { font-size: .9rem; }
+  .prose th, .prose td { padding: .5rem .55rem; overflow-wrap: anywhere; }
+  /* две колонки на телефоне складываются в столбик, чтобы команды не рвались посреди слова */
+  .prose table:not(:has(tr > :nth-child(3))) :is(thead, tbody, tr, td) { display: block; }
+  .prose table:not(:has(tr > :nth-child(3))) tr:has(th) { display: none; }
+  .prose table:not(:has(tr > :nth-child(3))) td { border-bottom: 0; padding-block: .2rem; }
+  .prose table:not(:has(tr > :nth-child(3))) td:first-child { padding-top: .7rem; }
+  .prose table:not(:has(tr > :nth-child(3))) td:last-child { border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+}
 .prose-p { max-width: 62ch; margin: 0; font-size: 1.1rem; }
 
 /* ===== Поля формы ===== */
