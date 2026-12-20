@@ -40,7 +40,7 @@ export async function onRequestPost({ request, env }) {
     if (!first || !last) return fail("bad_name");
     // attempt_id уникален: по одной попытке только один сертификат, имя потом не меняется
     await env.DB.prepare("INSERT OR IGNORE INTO certificates (id, user_id, attempt_id, track, name, issued_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-      .bind(certId(b.track), a.uid, state.passed.id, b.track, `${first} ${last}`, t, expiry(t)).run();
+      .bind(certId(), a.uid, state.passed.id, b.track, `${first} ${last}`, t, expiry(t)).run();
     const row = await env.DB.prepare("SELECT id FROM certificates WHERE attempt_id = ?1").bind(state.passed.id).first();
     return json({ ok: true, id: row.id });
   }

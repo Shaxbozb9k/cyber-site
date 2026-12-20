@@ -2,6 +2,7 @@
 import { access, head, langOf, respond, section } from "./academy.js";
 import { esc, sanitize } from "./render.js";
 import { qrcode } from "./qr.js";
+import { certSvg } from "./certview.js";
 import { EXAM_TRACKS, HOURS, PASS, TRIES, WAIT_DAYS, YEARS, answers, courseProgress, examData, examState, fill, now, values } from "./exam.js";
 
 const L = (ru, uz, en) => ({ ru, uz, en });
@@ -46,8 +47,8 @@ const UI = {
   back: L("← К карте курса", "← Kurs xaritasiga", "← Back to the course map"),
   cert: L("Сертификат", "Sertifikat", "Certificate"),
   certLead: L("Подтверждает, что", "Quyidagi şaxs", "This certifies that"),
-  certText: L("прошёл курс и сдал практический экзамен CyberZen по направлению", "CyberZen kursini ötib, quyidagi yönaliş böyiça amaliy imtihonni topşirdi:", "completed the CyberZen course and passed the practical exam in"),
-  number: L("Номер", "Raqami", "Number"),
+  certText: L(["Успешно завершил программу CyberZen Academy", "и прошёл практический экзамен по направлению:"], ["CyberZen Academy dasturini muvaffaqiyatli yakunlab,", "quyidagi yönaliş böyiça amaliy imtihonni topşirdi:"], ["has successfully completed the CyberZen Academy programme", "and passed the practical exam in:"]),
+  number: L("Номер сертификата", "Sertifikat raqami", "Certificate number"),
   issued: L("Выдан", "Berilgan sana", "Issued"),
   until: L("Действует до", "Amal qiladi", "Valid until"),
   valid: L("Действителен", "Haqiqiy", "Valid"),
@@ -141,7 +142,7 @@ export async function certPage(env, request, id) {
   const t = (k) => esc(UI[k][lang]);
   const code = String(id).toUpperCase();
   let row = null;
-  if (/^CZ-(BLUE|RED)-[2-9A-HJ-NP-Z]{8}$/.test(code)) {
+  if (/^[A-HJ-NP-Z]{2}\d{7}-[A-HJ-NP-Z]{2}$/.test(code)) {
     try {
       row = await env.DB.prepare("SELECT id, track, name, issued_at, expires_at FROM certificates WHERE id = ?1").bind(code).first();
     } catch (_) { /* таблицы ещё нет */ }
@@ -150,22 +151,14 @@ export async function certPage(env, request, id) {
   if (!row) return page(head(UI.cert[lang], UI.notFound[lang]) + section(""), 404);
   const origin = (env.SITE_ORIGIN || url.origin).replace(/\/$/, "");
   const link = `${origin}/cert/${row.id}`;
-  const sign = await signature(env);
   const ok = row.expires_at > now();
+  const date = (sec) => day(sec).split("-").reverse().join(".");
+  const svg = certSvg({
+    s: { ...Object.fromEntries(["cert", "certLead", "certText", "number", "issued", "until", "director", "scan"].map((k) => [k, UI[k][lang]])), status: UI[ok ? "valid" : "expired"][lang] },
+    lang, name: row.name, track: NAMES[row.track], id: row.id, issued: date(row.issued_at), until: date(row.expires_at), ok,
+    sign: await signature(env), link: link.replace(/^https?:\/\//, ""), qr: qrSvg(link),
+  });
   const langs = ["ru", "uz", "en"].map((l) => `<a href="?lang=${l}"${l === lang ? ' aria-current="true"' : ""}>${l.toUpperCase()}</a>`).join(" ");
   return page(section(`      <div class="cert-tools"><p>${langs}</p><button type="button" class="btn primary cert-print">${t("print")}</button></div>
-      <article class="cert" lang="${lang}">
-        <p class="cert-brand">CyberZen</p>
-        <h1>${t("cert")}</h1>
-        <p>${t("certLead")}</p>
-        <p class="cert-name">${esc(row.name)}</p>
-        <p>${t("certText")}</p>
-        <p class="cert-track">${NAMES[row.track]}</p>
-        <p class="cert-status${ok ? "" : " bad"}">${ok ? t("valid") : t("expired")}</p>
-        <div class="cert-foot">
-          <dl><dt>${t("number")}</dt><dd>${esc(row.id)}</dd><dt>${t("issued")}</dt><dd>${day(row.issued_at)}</dd><dt>${t("until")}</dt><dd>${day(row.expires_at)}</dd></dl>
-          <div class="cert-sign">${sign.image ? `<img src="${sign.image}" alt="">` : ""}<p>${esc(sign.name)}</p><p>${t("director")}</p></div>
-          <figure class="cert-qr">${qrSvg(link)}<figcaption>${t("scan")}<br>${esc(link.replace(/^https?:\/\//, ""))}</figcaption></figure>
-        </div>
-      </article>`), 200);
+${svg}`), 200);
 }

@@ -113,7 +113,7 @@ test("экзамен: лимит ответов, веб-флаг, сдача с 
   assert.ok((await (await examPage(env, get("/academy/exam/blue"), "blue")).text()).includes(`пароль ${vals.PW}`));
   assert.equal((await post(env, { action: "name", first: "<b>", last: "x" })).error, "bad_name");
   const { id } = await post(env, { action: "name", first: "Ali", last: "Valiyev" });
-  assert.match(id, /^CZ-BLUE-[2-9A-HJ-NP-Z]{8}$/);
+  assert.match(id, /^[A-HJ-NP-Z]{2}\d{7}-[A-HJ-NP-Z]{2}$/);
   assert.equal((await post(env, { action: "name", first: "Other", last: "Name" })).error, "not_passed");
   assert.equal(DB.raw.prepare("SELECT name FROM certificates").get().name, "Ali Valiyev");
 
@@ -121,8 +121,8 @@ test("экзамен: лимит ответов, веб-флаг, сдача с 
   const page = await certPage(env, get(`/cert/${id}?lang=en`), id);
   const html = await page.text();
   assert.equal(page.status, 200);
-  for (const part of ["Ali Valiyev", "Blue team", id, "Test Director", "data:image/png;base64,AAAA", "<svg", "Valid"]) assert.ok(html.includes(part), part);
-  assert.equal((await certPage(env, get("/cert/CZ-BLUE-22222222"), "CZ-BLUE-22222222")).status, 404);
+  for (const part of ["Ali Valiyev", "BLUE TEAM", `№ ${id}`, "Test Director", "data:image/png;base64,AAAA", "<svg", "VALID"]) assert.ok(html.includes(part), part);
+  assert.equal((await certPage(env, get("/cert/AA0000000-AA"), "AA0000000-AA")).status, 404);
   assert.equal((await certPage(env, get("/cert/x"), "<script>")).status, 404);
 });
 
@@ -145,6 +145,7 @@ test("сертификат: имя, номер и срок 4 года", () => {
   assert.equal(cleanName("  Oʻgʻil  "), "O'g'il");
   assert.equal(cleanName("Володя"), "Володя");
   for (const bad of ["a", "1van", "x".repeat(50), "<img>", ""]) assert.equal(cleanName(bad), null, bad);
-  assert.notEqual(certId("red"), certId("red"));
+  assert.notEqual(certId(), certId());
+  for (let i = 0; i < 200; i++) assert.match(certId(), /^[A-HJ-NP-Z]{2}\d{7}-[A-HJ-NP-Z]{2}$/);
   assert.equal(new Date(expiry(Date.UTC(2026, 11, 20) / 1000) * 1000).toISOString().slice(0, 10), "2030-12-20");
 });

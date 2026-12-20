@@ -136,9 +136,12 @@ export const cleanName = (s) => {
   return /^\p{L}[\p{L}' -]{0,38}\p{L}$/u.test(v) ? v : null;
 };
 
-export function certId(track) {
-  const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // без похожих 0/O и 1/I
-  return `CZ-${track.toUpperCase()}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => abc[b % abc.length]).join("")}`;
+// вид DH3286194-DS: по номеру нельзя понять направление или сколько сертификатов выдано
+export function certId() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // без I и O, похожих на 1 и 0
+  const r = crypto.getRandomValues(new Uint32Array(11));
+  const letter = (i) => abc[r[i] % abc.length];
+  return `${letter(0)}${letter(1)}${Array.from(r.slice(2, 9), (v) => v % 10).join("")}-${letter(9)}${letter(10)}`;
 }
 
 export function expiry(issued) {
