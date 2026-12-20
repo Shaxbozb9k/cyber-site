@@ -60,14 +60,22 @@ export async function values(seed, data) {
   return out;
 }
 
-// {{ИМЯ}} и {{b64:ИМЯ}} в любом тексте сценария.
-export const fill = (text, vals) => String(text).replace(/\{\{(b64:)?([A-Z0-9_]+)\}\}/g, (m, b64, name) =>
-  Object.prototype.hasOwnProperty.call(vals, name) ? (b64 ? btoa(vals[name]) : vals[name]) : m);
+// {{ИМЯ}}, {{b64:ИМЯ}}, {{hex:ИМЯ}} и {{rev:ИМЯ}} в любом тексте сценария.
+const encode = { "b64:": (v) => btoa(v), "hex:": (v) => Array.from(v, (ch) => ch.charCodeAt(0).toString(16).padStart(2, "0")).join(""), "rev:": (v) => [...v].reverse().join("") };
+export const fill = (text, vals) => String(text).replace(/\{\{(b64:|hex:|rev:)?([A-Z0-9_]+)\}\}/g, (m, kind, name) =>
+  Object.prototype.hasOwnProperty.call(vals, name) ? (kind ? encode[kind](vals[name]) : vals[name]) : m);
 
 const fillMap = (map, vals) => Object.fromEntries(Object.entries(map || {}).map(([k, v]) => [fill(k, vals), fill(v, vals)]));
 
+// type "set": перечень в любом порядке; "order": перечень по порядку; иначе одно значение.
 export const answerOk = (task, answer, vals) => {
   const clean = (s) => String(s).trim().toLowerCase().replace(/\s+/g, " ");
+  if (task.type === "set" || task.type === "order") {
+    const split = (s) => clean(s).split(/\s*(?:[,;>]|->|→)\s*|\s+/).filter(Boolean);
+    const want = [task.answer].flat().map((a) => clean(fill(a, vals))), got = split(answer);
+    if (task.type === "set") { want.sort(); got.sort(); }
+    return want.length === got.length && want.every((x, i) => x === got[i]);
+  }
   return [task.answer].flat().some((a) => clean(fill(a, vals)) === clean(answer));
 };
 

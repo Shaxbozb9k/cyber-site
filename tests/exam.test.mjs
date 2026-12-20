@@ -60,6 +60,12 @@ test("экзамен: значения личные, разные списки �
   assert.match(a.F, /^CZ\{[0-9a-f]{32}\}$/);
   assert.equal(fill("{{b64:PW}} {{NO}}", a), `${btoa(a.PW)} {{NO}}`);
   assert.ok(answerOk({ answer: "{{U1}}" }, `  ${a.U1.toUpperCase()} `, a));
+  assert.equal(fill("{{hex:U1}}", { U1: "ab" }), "6162");
+  const two = ["{{U1}}", "{{U2}}"], set = { type: "set", answer: two }, order = { type: "order", answer: two };
+  assert.ok(answerOk(set, `${a.U2}, ${a.U1}`, a));
+  assert.ok(answerOk(order, `${a.U1} -> ${a.U2}`, a));
+  for (const bad of [`${a.U2}, ${a.U1}`, a.U1, `${a.U1}, ${a.U2}, x`]) assert.ok(!answerOk(order, bad, a), bad);
+  assert.ok(!answerOk(set, `${a.U1}, ${a.U1}`, a));
 });
 
 test("экзамен: без пройденного курса не начать, два клика дают одну попытку", async () => {

@@ -152,6 +152,12 @@ test("терминал: команды читают только лаборат�
   assert.equal(run("grep -oE \"from [0-9.]+\" /var/log/a.log | sort | uniq -c | sort -rn | head -n 1").trim(), "2 from 2.2.2.2");
   assert.equal(run("cat /var/log/a.log /var/log/a.log | sort | uniq -u"), "");
   assert.equal(run("cat .secret/flag.txt | uniq -u"), "CZ{t}");
+  assert.equal(run("echo a:b:c | cut -d : -f 2"), "b");
+  assert.equal(run("echo a,b,c,d | cut -d, -f1,3-"), "a,c,d");
+  assert.equal(run("echo abc | rev"), "cba");
+  assert.equal(run("echo 435a | xxd -r -p"), "CZ");
+  assert.equal(run("echo CZ | xxd -p"), "435a");
+  assert.match(run("echo zz | xxd -r -p"), /шестнадцатеричная/);
   assert.equal(run("find / -perm -4000 -type f 2>/dev/null"), "/usr/bin/x");
   assert.equal(run("ss -tulpn"), "LISTEN 0.0.0.0:4444");
   assert.match(run("grep -E \"(a+)+$\" /var/log/a.log"), /сложный/);

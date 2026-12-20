@@ -1,5 +1,7 @@
 // Учебные лаборатории на случайных поддоменах: https://<32 знака>.cyberzen.website
 // Уязвимость имитируется: введённое никуда не выполняется, настоящей базы пользователей здесь нет.
+import { portal } from "./portal.js";
+
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ADMIN = "admin@cz-shop.lab";
 
@@ -178,6 +180,12 @@ export const LABS = {
       ? win(flag, "Correct: a look-alike domain, failed SPF and a link that goes somewhere else.")
       : page("Report", '<h1>Not quite</h1><p class="err">Compare Return-Path, the SPF result and where each link really goes.</p><p><a href="/">Back</a></p>');
   },
+  // веб-цель экзамена Red: её устройство берётся из сценария в базе
+  async portal(request, url, flag, env) {
+    const row = await env.DB.prepare("SELECT data FROM exams WHERE track = 'red'").first();
+    const cfg = row && JSON.parse(row.data).web;
+    return cfg ? portal(request, url, flag, cfg, page) : notFound();
+  },
 };
 
 export default {
@@ -192,11 +200,11 @@ export default {
     // ссылка одноразовая: первый открывший браузер получает метку, без неё лаборатория не открывается
     let mark = /(?:^|;\s*)__Host-lab=([^;]+)/.exec(request.headers.get("Cookie") || "")?.[1];
     const taken = () => page("Taken", "<h1>This link is already in use</h1><p>It was opened in another browser. Start your own lab from the lesson.</p>", 403);
-    if (row.holder) return mark === row.holder ? LABS[row.lab](request, url, row.flag) : taken();
+    if (row.holder) return mark === row.holder ? LABS[row.lab](request, url, row.flag, env) : taken();
     mark = crypto.randomUUID();
     const claim = await env.DB.prepare("UPDATE lab_instances SET holder = ?2 WHERE id = ?1 AND holder IS NULL").bind(id, mark).run();
     if (!claim.meta.changes) return taken();
-    const response = await LABS[row.lab](request, url, row.flag);
+    const response = await LABS[row.lab](request, url, row.flag, env);
     response.headers.append("Set-Cookie", `__Host-lab=${mark}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600`);
     return response;
   },

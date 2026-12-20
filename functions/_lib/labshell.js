@@ -3,13 +3,16 @@
 import { say } from "./labtext.js";
 
 const DOC = {
-  help: "команды: ls cd pwd cat head tail grep find file stat sha256sum wc sort uniq base64 echo whoami id uname history man clear\nсистема: sudo ps ss ip journalctl last lastb crontab systemctl dpkg apt",
+  help: "команды: ls cd pwd cat head tail grep find file stat sha256sum wc sort uniq cut rev xxd base64 echo whoami id uname history man clear\nсистема: sudo ps ss ip journalctl last lastb crontab systemctl dpkg apt",
   ls: "ls [-a] [-l] [путь] — список файлов (-a со скрытыми, -l подробно)",
   cd: "cd [путь] — перейти в папку (cd .. выше, cd ~ домой)",
   cat: "cat файл — показать файл",
   grep: "grep [-i -c -n -v -r -o -E] шаблон файл — найти строки",
   find: "find [путь] [-name шаблон] [-type f|d] [-perm -4000|-o+w]",
   base64: "base64 -d [файл] — раскодировать Base64",
+  cut: "cut -d разделитель -f номера [файл] — вырезать поля",
+  rev: "rev [файл] — перевернуть каждую строку",
+  xxd: "xxd -p [файл] — в шестнадцатеричный вид; xxd -r -p — обратно",
 };
 const MAX_OUT = 8000;
 
@@ -190,6 +193,31 @@ export function runLine(lab, cwdIn, line, lang = "ru") {
         }
         const kept = flags.has("u") ? groups.filter(([, n]) => n === 1) : groups;
         return kept.map(([l, n]) => (flags.has("c") ? `${String(n).padStart(7)} ${l}` : l)).join("\n");
+      }
+      case "cut": {
+        let sep = "\t", spec = "";
+        const files = [];
+        for (let i = 0; i < args.length; i++) {
+          const a = args[i];
+          if (a.startsWith("-d")) sep = a.length > 2 ? a.slice(2) : args[++i] || "\t";
+          else if (a.startsWith("-f")) spec = a.length > 2 ? a.slice(2) : args[++i] || "";
+          else files.push(a);
+        }
+        if (!/^(\d*-?\d*)(,\d*-?\d*)*$/.test(spec) || !spec) throw "использование: cut -d разделитель -f номера файл";
+        const ranges = spec.split(",").map((r) => { const [from, to] = r.split("-"); return [Number(from) || 1, to === undefined ? Number(from) : Number(to) || Infinity]; });
+        return lines(input(files, stdin, root)).map((l) => {
+          if (!l.includes(sep)) return l;
+          return l.split(sep).filter((_, i) => ranges.some(([from, to]) => i + 1 >= from && i + 1 <= to)).join(sep);
+        }).join("\n");
+      }
+      case "rev": return lines(input(rest, stdin, root)).map((l) => [...l].reverse().join("")).join("\n");
+      case "xxd": {
+        const data = input(rest, stdin, root);
+        if (!flags.has("p")) throw "здесь поддерживается только xxd -p и xxd -r -p";
+        if (!flags.has("r")) return Array.from(data, (ch) => (ch.charCodeAt(0) & 255).toString(16).padStart(2, "0")).join("");
+        const hex = data.replace(/\s+/g, "");
+        if (!/^([0-9a-fA-F]{2})*$/.test(hex)) throw "это не шестнадцатеричная строка";
+        return (hex.match(/../g) || []).map((b) => String.fromCharCode(parseInt(b, 16))).join("");
       }
       case "base64": {
         if (!flags.has("d")) throw "здесь поддерживается только base64 -d";

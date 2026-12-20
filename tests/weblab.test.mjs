@@ -107,7 +107,8 @@ test("каждая лаборатория решается своим приём
     siem: ["/report", { ip: "198.51.100.23", file: "customers.sql" }],
     mail: ["/report", { id: "3", domain: "cz-sh0p.help" }],
   };
-  assert.deepEqual(Object.keys(solve).sort(), Object.keys(LABS).sort());
+  // portal (цель экзамена) проверяется отдельным тестом ниже
+  assert.deepEqual(Object.keys(solve).sort(), Object.keys(LABS).filter((k) => k !== "portal").sort());
   const flag = "CZ{test}";
   const run = async (kind, path, data) => {
     const request = new Request(`https://x.test${path}`, data ? { method: "POST", body: new URLSearchParams(data) } : undefined);
@@ -128,4 +129,33 @@ test("каждая лаборатория решается своим приём
 test("в уроках показываются только свои картинки", () => {
   assert.equal(sanitize('<img src="/assets/lessons/a-1.svg" alt="x" onerror="alert(1)">'), '<img src="/assets/lessons/a-1.svg" alt="x" loading="lazy">');
   for (const bad of ['<img src="https://evil.example/a.svg">', '<img src="/assets/lessons/../../a.svg">', '<img src=x onerror=alert(1)>']) assert.equal(sanitize(bad), "");
+});
+
+test("веб-цель экзамена: путь из пяти шагов, без каждого шага дальше не пройти", async () => {
+  const cfg = { title: "Shop", goods: ["a"], about: "x", robots: ["/old"], js: "/s.js", api: "/api/p/", reset: "/recover", desk: "/desk", file: "/desk/get",
+    people: [{ id: 1, email: "a@x.lab" }, { id: 2, email: "b@x.lab", target: true }], base: "/srv/desk/reports", reports: { "r1.txt": "note" },
+    secret: "/srv/desk/config/desk.env", secretText: "PASS=__FLAG__" };
+  const env = { DB: { prepare: () => ({ first: async () => ({ data: JSON.stringify({ web: cfg }) }) }) } };
+  const flag = "Cz-secret$&";
+  const hit = (path, init = {}, cookie = "") => {
+    const url = new URL(`https://lab.example${path}`);
+    return LABS.portal(new Request(url, { ...init, headers: { Cookie: cookie } }), url, flag, env);
+  };
+  const recover = (email, token) => hit("/recover", { method: "POST", body: new URLSearchParams({ email, token, password: "secret123" }) });
+  assert.match(await (await hit("/")).text(), /\/s\.js/);
+  assert.match(await (await hit("/s.js")).text(), /\/api\/p\//);
+  const old = (await (await hit("/api/p/1")).json()).recovery_token;
+  const card = await (await hit("/api/p/2")).json();
+  assert.ok(card.recovery_token && !("target" in card));
+  assert.equal((await recover("b@x.lab", old)).status, 403);
+  assert.equal((await hit("/desk")).status, 403);
+  assert.equal((await hit("/desk", {}, "desk=1")).status, 403);
+  const ok = await recover("b@x.lab", card.recovery_token);
+  const cookie = ok.headers.get("Set-Cookie").split(";")[0];
+  assert.equal((await hit("/desk", {}, cookie)).status, 200);
+  const get = async (name) => (await hit(`/desk/get?file=${encodeURIComponent(name)}`, {}, cookie)).text();
+  assert.equal(await get("r1.txt"), "note");
+  // обычный обход вырезается фильтром, удвоенный проходит
+  assert.ok(!(await get("../config/desk.env")).includes(flag));
+  assert.equal(await get("....//config/desk.env"), `PASS=${flag}`);
 });

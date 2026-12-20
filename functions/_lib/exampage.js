@@ -31,6 +31,7 @@ const UI = {
   labHint: L("Набери help. Пароли и ответы в этой попытке только твои.", "help deb yozing. Bu urinişdagi parol va javoblar faqat sizniki.", "Type help. Passwords and answers in this attempt are yours only."),
   tasks: L("Вопросы", "Savollar", "Questions"),
   answer: L("Твой ответ", "Javobingiz", "Your answer"),
+  list: L("Перечень через запятую", "Vergul bilan röyxat", "Comma-separated list"),
   check: L("Проверить", "Tekşiriş", "Check"),
   right: L("✓ Верно", "✓ Tög'ri", "✓ Correct"),
   wrong: L("Неверно. Осталось попыток:", "Notög'ri. Qolgan urinişlar:", "Wrong. Tries left:"),
@@ -89,7 +90,7 @@ export async function examPage(env, request, track) {
       const row = done.get(i), ok = !!row?.solved_at, out = !ok && (row?.tries || 0) >= TRIES;
       const unlock = ok && x.unlock ? `<p class="ex-unlock">${esc(text(x.unlock))}</p>` : "";
       const web = x.web && !ok ? `<p><button type="button" class="btn small ex-web">${t("web")}</button> <span class="ex-web-out"></span></p>` : "";
-      return `<form class="ac-task ex-task${ok ? " ok" : ""}" data-n="${i}"><label for="ex-a${i}"><b>${i + 1}.</b> ${esc(text(x.text))}</label>${web}<div class="row"><input id="ex-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("answer")}"${ok || out ? " disabled" : ""}><button type="submit" class="btn primary small"${ok || out ? " disabled" : ""}>${t("check")}</button></div>${unlock}<p class="ac-state" role="status">${ok ? t("right") : out ? t("none") : ""}</p></form>`;
+      return `<form class="ac-task ex-task${ok ? " ok" : ""}" data-n="${i}"><label for="ex-a${i}"><b>${i + 1}.</b> ${esc(text(x.text))}</label>${web}<div class="row"><input id="ex-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t(x.type ? "list" : "answer")}"${ok || out ? " disabled" : ""}><button type="submit" class="btn primary small"${ok || out ? " disabled" : ""}>${t("check")}</button></div>${unlock}<p class="ac-state" role="status">${ok ? t("right") : out ? t("none") : ""}</p></form>`;
     }).join("");
     return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
       <p class="ex-timer" role="timer">${t("left")}: <b></b></p>
