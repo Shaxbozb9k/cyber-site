@@ -188,7 +188,8 @@ export function runLine(lab, cwdIn, line, lang = "ru") {
           if (last && last[0] === l) last[1]++;
           else groups.push([l, 1]);
         }
-        return groups.map(([l, n]) => (flags.has("c") ? `${String(n).padStart(7)} ${l}` : l)).join("\n");
+        const kept = flags.has("u") ? groups.filter(([, n]) => n === 1) : groups;
+        return kept.map(([l, n]) => (flags.has("c") ? `${String(n).padStart(7)} ${l}` : l)).join("\n");
       }
       case "base64": {
         if (!flags.has("d")) throw "здесь поддерживается только base64 -d";

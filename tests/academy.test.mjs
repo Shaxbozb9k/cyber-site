@@ -150,6 +150,8 @@ test("терминал: команды читают только лаборат�
   assert.match(run("cat /etc/shadow"), /отказано/);
   assert.equal(run("sudo cat /etc/shadow"), "hash");
   assert.equal(run("grep -oE \"from [0-9.]+\" /var/log/a.log | sort | uniq -c | sort -rn | head -n 1").trim(), "2 from 2.2.2.2");
+  assert.equal(run("cat /var/log/a.log /var/log/a.log | sort | uniq -u"), "");
+  assert.equal(run("cat .secret/flag.txt | uniq -u"), "CZ{t}");
   assert.equal(run("find / -perm -4000 -type f 2>/dev/null"), "/usr/bin/x");
   assert.equal(run("ss -tulpn"), "LISTEN 0.0.0.0:4444");
   assert.match(run("grep -E \"(a+)+$\" /var/log/a.log"), /сложный/);
