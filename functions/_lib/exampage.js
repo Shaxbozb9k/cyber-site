@@ -3,7 +3,7 @@ import { access, head, langOf, respond, section } from "./academy.js";
 import { esc, sanitize } from "./render.js";
 import { qrcode } from "./qr.js";
 import { certSvg } from "./certview.js";
-import { EXAM_TRACKS, HOURS, PASS, POINTS, REPORT_MAX, REPORT_MIN, TRIES, WAIT_DAYS, YEARS, answers, courseProgress, examData, examState, fill, now, values } from "./exam.js";
+import { EXAM_TRACKS, HOURS, PASS, REPORT_MAX, REPORT_MIN, TRIES, WAIT_DAYS, YEARS, answers, courseProgress, examData, examState, fill, now, values } from "./exam.js";
 
 const L = (ru, uz, en) => ({ ru, uz, en });
 const NAMES = { blue: "Blue team", red: "Red team" };
@@ -15,7 +15,7 @@ const UI = {
   paid: L("Экзамен входит в подписку.", "Imtihon obunaga kiradi.", "The exam is included in the subscription."),
   subscribe: L("Оформить подписку", "Obuna oliş", "Subscribe"),
   rules: L("Правила", "Qoidalar", "Rules"),
-  r1: L(`Одна большая лаборатория, 10 вопросов по ${POINTS} баллов. Проходной балл ${PASS} из 100.`, `Bitta katta laboratoriya, har biri ${POINTS} ballik 10 ta savol. Ötiş bali 100 dan ${PASS}.`, `One large lab, 10 questions worth ${POINTS} points each. The pass mark is ${PASS} of 100.`),
+  r1: L(`Одна большая лаборатория с вопросами разного веса, всего 100 баллов. Проходной балл ${PASS} из 100.`, `Har xil ballik savollar bilan bitta katta laboratoriya, jami 100 ball. Ötiş bali 100 dan ${PASS}.`, `One large lab with questions of different weight, 100 points in total. The pass mark is ${PASS} of 100.`),
   r2: L(`На всё даётся ${HOURS} часов с нажатия «Начать». Таймер не останавливается.`, `«Boşlaş» bosilgandan keyin ${HOURS} soat beriladi. Taymer töxtamaydi.`, `You have ${HOURS} hours from pressing Start. The timer does not stop.`),
   r3: L(`На каждый вопрос не больше ${TRIES} неверных ответов.`, `Har bir savolga köpi bilan ${TRIES} ta notög'ri javob.`, `No more than ${TRIES} wrong answers per question.`),
   r4: L(`Две попытки подряд, потом перерыв ${WAIT_DAYS} дней. Ответы у каждой попытки свои.`, `Ketma-ket ikkita uriniş, keyin ${WAIT_DAYS} kun tanaffus. Har urinişda javoblar boşqaça.`, `Two attempts in a row, then a ${WAIT_DAYS}-day break. Every attempt has its own answers.`),
@@ -120,7 +120,7 @@ export async function examPage(env, request, track) {
       const web = x.web && !ok ? `<p><button type="button" class="btn small ex-web">${t("web")}</button> <span class="ex-web-out"></span></p>` : "";
       return `<form class="ac-task ex-task${ok ? " ok" : ""}" data-n="${i}"><label for="ex-a${i}"><b>${i + 1}.</b> ${esc(text(x.text))}</label>${web}<div class="row"><input id="ex-a${i}" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t(x.type ? "list" : "answer")}"${ok || out ? " disabled" : ""}><button type="submit" class="btn primary small"${ok || out ? " disabled" : ""}>${t("check")}</button></div>${unlock}<p class="ac-state" role="status">${ok ? t("right") : out ? t("none") : ""}</p></form>`;
     }).join("");
-    const score = data.tasks.reduce((n, _, i) => n + (done.get(i)?.solved_at ? POINTS : 0), 0);
+    const score = data.tasks.reduce((n, _, i) => n + (done.get(i)?.value || 0), 0);
     const report = `<form class="ex-report form"><h2>${t("report")}</h2><p class="tool-note">${t("reportHint")}</p><textarea name="report" rows="12" maxlength="${REPORT_MAX}" data-short="${t("short")}">${esc(state.active.report)}</textarea><p class="ac-total">${t("score")}: ${score} / 100</p><p><button type="submit" class="btn primary">${t("finish")}</button></p><p class="ac-state" role="status"></p></form>${modal("ex-finish", t("stop"), `<p>${t("finishAsk")}</p><p class="ex-modal-buttons"><button type="button" class="btn primary ex-done">${t("finish")}</button> <button type="submit" class="btn">${t("cancel")}</button></p>`)}`;
     return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-attempt="${state.active.id}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
       <p class="ex-timer" role="timer">${t("left")}: <b></b></p>

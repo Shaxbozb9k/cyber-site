@@ -30,7 +30,7 @@ const DATA = {
 function db() {
   const raw = new DatabaseSync(":memory:");
   raw.exec("CREATE TABLE lessons (slug, lang, body, published); CREATE TABLE academy_solved (user_id, lesson, n, answer, solved_at); CREATE TABLE settings (key, value);");
-  for (const m of ["0017_lab_instances", "0018_lab_holder", "0019_exam", "0020_exam_leaves", "0021_exam_report"]) raw.exec(readFileSync(`migrations/${m}.sql`, "utf8"));
+  for (const m of ["0017_lab_instances", "0018_lab_holder", "0019_exam", "0020_exam_leaves", "0021_exam_report", "0022_exam_weight"]) raw.exec(readFileSync(`migrations/${m}.sql`, "utf8"));
   raw.prepare("INSERT INTO exams VALUES ('blue', ?, 0)").run(JSON.stringify(DATA));
   raw.prepare("INSERT INTO lessons VALUES ('b1-intro', 'ru', ?, 1)").run("<p>x</p>\n[tasks]\n? q\n= a\n");
   let uid = 7;

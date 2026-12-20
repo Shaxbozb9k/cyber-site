@@ -5,6 +5,7 @@ import { splitLesson } from "./academy.js";
 import { runLine } from "./labshell.js";
 
 export const HOURS = 6;
+// POINTS — цена вопроса по умолчанию; свой вес задаётся полем task.pts (нужно, когда вопросов не 10)
 export const POINTS = 10, PASS = 70, REPORT_MIN = 200, REPORT_MAX = 6000;
 export const TRIES = 3; // неверных ответов на одно задание
 export const WAIT_DAYS = 30; // после каждой второй попытки
@@ -80,6 +81,9 @@ export const answerOk = (task, answer, vals) => {
   return [task.answer].flat().some((a) => clean(fill(a, vals)) === clean(answer));
 };
 
+// вес вопроса по умолчанию — POINTS; свой вес задаётся полем task.pts (нужно, когда вопросов не 10)
+export const taskPoints = (task) => (Number.isInteger(task?.pts) && task.pts > 0 ? task.pts : POINTS);
+
 // ---------- терминал ----------
 // Сценарий состоит из учёток вида user@host. Переход: sshpass -p ПАРОЛЬ ssh user@host, назад: exit.
 export async function runExam(env, data, attempt, session, cwd, cmd, lang) {
@@ -130,12 +134,12 @@ export const cleanReport = (s) => String(s ?? "").replace(/\r\n?/g, "\n").replac
 // Закрывает попытку и фиксирует балл. На проверку уходит только набравший проходной балл, с отчётом и без блокировки.
 // Один запрос с условием score IS NULL: два одновременных закрытия не отправят отчёт дважды.
 export async function finalize(env, attempt, origin) {
-  const solved = "(SELECT COUNT(*) FROM exam_answers WHERE attempt_id = ?1 AND solved_at IS NOT NULL) * ?3";
+  const solved = "(SELECT COALESCE(SUM(value), 0) FROM exam_answers WHERE attempt_id = ?1)";
   const row = await env.DB.prepare(
     `UPDATE exam_attempts SET score = ${solved}, ends_at = MIN(ends_at, ?2),
-       review = CASE WHEN ${solved} >= ?4 AND length(report) >= ?5 AND leaves < ?6 THEN 'wait' END
+       review = CASE WHEN ${solved} >= ?3 AND length(report) >= ?4 AND leaves < ?5 THEN 'wait' END
      WHERE id = ?1 AND score IS NULL AND passed_at IS NULL RETURNING *`
-  ).bind(attempt.id, now(), POINTS, PASS, REPORT_MIN, LEAVES).first();
+  ).bind(attempt.id, now(), PASS, REPORT_MIN, LEAVES).first();
   if (row?.review === "wait") await sendReport(env, row, origin);
   return row;
 }
@@ -158,7 +162,7 @@ export async function examState(env, a, track, origin) {
 }
 
 export async function answers(env, attemptId) {
-  const { results } = await env.DB.prepare("SELECT n, tries, solved_at FROM exam_answers WHERE attempt_id = ?1").bind(attemptId).all();
+  const { results } = await env.DB.prepare("SELECT n, tries, solved_at, value FROM exam_answers WHERE attempt_id = ?1").bind(attemptId).all();
   return new Map(results.map((r) => [r.n, r]));
 }
 

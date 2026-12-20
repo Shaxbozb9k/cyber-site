@@ -1,7 +1,7 @@
 // POST /api/exam { action, track, ... } — старт попытки, терминал, ответы, веб-лаборатория, выдача сертификата.
 import { allow, checkPost, fail, json, readJson } from "../_lib/core.js";
 import { access } from "../_lib/academy.js";
-import { HOURS, LEAVES, PASS, POINTS, REPORT_MIN, TRIES, answerOk, answers, certId, cleanName, cleanReport, finalize, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
+import { HOURS, LEAVES, PASS, REPORT_MIN, TRIES, taskPoints, answerOk, answers, certId, cleanName, cleanReport, finalize, courseProgress, examData, examState, expiry, fill, newSeed, now, runExam, values } from "../_lib/exam.js";
 
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -70,9 +70,9 @@ export async function onRequestPost({ request, env }) {
     if (typeof b.report !== "string") return fail("bad_request");
     const report = cleanReport(b.report);
     if (b.action === "finish") {
-      const solved = [...(await answers(env, attempt.id)).values()].filter((x) => x.solved_at).length;
+      const score = [...(await answers(env, attempt.id)).values()].reduce((n, x) => n + x.value, 0);
       // проходной балл без отчёта не завершается: иначе сдавший по ошибке всё потеряет
-      if (solved * POINTS >= PASS && report.length < REPORT_MIN) return fail("report_short");
+      if (score >= PASS && report.length < REPORT_MIN) return fail("report_short");
     }
     await env.DB.prepare("UPDATE exam_attempts SET report = ?2 WHERE id = ?1 AND score IS NULL AND ends_at > ?3").bind(attempt.id, report, t).run();
     if (b.action === "finish") await finalize(env, attempt, origin);
@@ -100,14 +100,14 @@ export async function onRequestPost({ request, env }) {
     const correct = answerOk(task, b.answer.slice(0, 200), vals);
     // счётчик и ограничение в одном запросе: параллельные ответы не обходят лимит
     const row = await env.DB.prepare(
-      `INSERT INTO exam_answers (attempt_id, n, tries, solved_at) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT(attempt_id, n) DO UPDATE SET tries = tries + excluded.tries, solved_at = COALESCE(solved_at, excluded.solved_at)
-       WHERE tries < ?5 RETURNING tries`
-    ).bind(attempt.id, b.n, correct ? 0 : 1, correct ? t : null, TRIES).first();
+      `INSERT INTO exam_answers (attempt_id, n, tries, solved_at, value) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(attempt_id, n) DO UPDATE SET tries = tries + excluded.tries, solved_at = COALESCE(solved_at, excluded.solved_at), value = excluded.value
+       WHERE tries < ?6 RETURNING tries`
+    ).bind(attempt.id, b.n, correct ? 0 : 1, correct ? t : null, correct ? taskPoints(task) : 0, TRIES).first();
     if (!row) return json({ ok: true, correct: false, left: 0 });
     if (!correct) return json({ ok: true, correct: false, left: TRIES - row.tries });
-    const solved = [...(await answers(env, attempt.id)).values()].filter((x) => x.solved_at).length;
-    return json({ ok: true, correct: true, solved, score: solved * POINTS });
+    const score = [...(await answers(env, attempt.id)).values()].reduce((n, x) => n + x.value, 0);
+    return json({ ok: true, correct: true, score });
   }
   return fail("bad_request");
 }
