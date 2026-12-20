@@ -126,7 +126,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     <div class="wrap">
       <p>© <span id="year">2026</span> CyberZen.</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
-      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/contact">Контакты</a> <a href="/terms">Правила</a></p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/contact">Контакты</a> <a href="/terms">Правила</a> <a href="/privacy">Cookies</a></p>
     </div>
   </footer>
 </body>
@@ -349,6 +349,39 @@ TERMS = [
 ]
 
 
+PRIVACY_DATE = "20 декабря 2026"
+PRIVACY = [
+    ("Коротко", "short", [
+        "На сайте нет рекламы, аналитики и сторонних счётчиков. Cookies здесь нужны только для работы сайта, поэтому окна с запросом согласия нет: отказываться не от чего.",
+        "Если появятся необязательные cookies, например аналитика, сначала откроется окно с выбором, а эта страница будет обновлена.",
+    ]),
+    ("Какие cookies ставит сайт", "cookies", [
+        "cz_lang: выбранный язык интерфейса. Хранится 1 год.",
+        "cz_cur: выбранная валюта на странице оплаты. Хранится 1 год.",
+        "Cookie сессии: чтобы вы оставались в аккаунте после входа. Скрипты страницы его не видят. Живёт 14 суток, у администратора 1 сутки, при выходе удаляется.",
+        "oauth_state и oauth_new: временные cookies входа через Google или GitHub. Живут считанные минуты и защищают вход от подделки запроса.",
+        "На учебных стендах Academy, которые открываются на отдельном домене, ставится служебный cookie стенда на 1 час.",
+    ]),
+    ("Что хранится в браузере", "storage", [
+        "Отметки решённых заданий, результаты тестов, настройки приложения Telegram, отметка прочитанных уведомлений и черновик отчёта на экзамене лежат в памяти браузера (localStorage). Очистка данных сайта в браузере удалит их.",
+        "Текст, который вы вставили в инструмент на главной, держится в памяти вкладки (sessionStorage) до её закрытия.",
+    ]),
+    ("Счётчик посетителей и журнал", "counter", [
+        "Сайт считает, сколько человек открыло страницы за день. Cookie для этого не нужен: считается обрезанный хеш из IP-адреса и данных браузера, по нему нельзя восстановить ни IP-адрес, ни вас. Сами IP-адрес и браузер для счётчика не сохраняются.",
+        "Отдельно, для защиты аккаунтов, в журнал событий (входы, ошибки входа, смена пароля) записывается IP-адрес. Подробности: правила сайта, раздел «Персональные данные».",
+    ]),
+    ("Сторонние сервисы", "third", [
+        "Шрифты загружаются с Google Fonts. Поэтому при открытии страницы ваш браузер обращается к серверам Google, и они видят ваш IP-адрес и данные браузера.",
+        "Вход через Google или GitHub работает, только если вы сами его выбрали. Пока вы не нажали кнопку входа, данные этим сервисам не передаются.",
+        "Сайт работает на хостинге Cloudflare, письма отправляет сервис Resend.",
+    ]),
+    ("Как управлять данными", "manage", [
+        "Cookies и данные сайта можно удалить в настройках браузера. После этого язык сбросится на английский, а вход в аккаунт закончится.",
+        "Вопросы и просьбы удалить данные присылайте через форму на странице «Контакты».",
+    ]),
+]
+
+
 def build_terms():
     parts = []
     for n, (title, anchor, clauses) in enumerate(TERMS, 1):
@@ -361,6 +394,20 @@ def build_terms():
       </div>
     </section>"""
     return page(title=f"Правила использования сайта — {SITE_NAME}", desc="Правила использования сайта CyberZen и обработка персональных данных.", body=body, active="", canonical="terms")
+
+
+def build_privacy():
+    parts = []
+    for n, (title, anchor, clauses) in enumerate(PRIVACY, 1):
+        rows = "\n".join(f'          <p class="clause"><span class="num">{n}.{i}</span> {text}</p>' for i, text in enumerate(clauses, 1))
+        parts.append(f'        <h2 id="{anchor}">{n}. {title}</h2>\n{rows}')
+    body = head_block("privacy", "Cookies и конфиденциальность", f"Редакция от {PRIVACY_DATE}.") + f"""
+    <section class="section">
+      <div class="wrap terms">
+{chr(10).join(parts)}
+      </div>
+    </section>"""
+    return page(title=f"Cookies и конфиденциальность — {SITE_NAME}", desc="Какие cookies ставит сайт CyberZen и что хранится в браузере.", body=body, active="", canonical="privacy")
 
 
 def build_login():
@@ -627,6 +674,7 @@ def main():
         "cyphern.html": build_decode(),
         "404.html": build_404(),
         "terms.html": build_terms(),
+        "privacy.html": build_privacy(),
         "login.html": build_login(),
         "signup.html": build_signup(),
         "welcome.html": build_welcome(),
