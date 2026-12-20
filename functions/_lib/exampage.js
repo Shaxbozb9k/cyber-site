@@ -21,6 +21,16 @@ const UI = {
   r4: L(`Две попытки подряд, потом перерыв ${WAIT_DAYS} дней. Ответы у каждой попытки свои.`, `Ketma-ket ikkita uriniş, keyin ${WAIT_DAYS} kun tanaffus. Har urinişda javoblar boşqaça.`, `Two attempts in a row, then a ${WAIT_DAYS}-day break. Every attempt has its own answers.`),
   r5: L(`Сертификат действует ${YEARS} года и подтверждает прохождение курса CyberZen.`, `Sertifikat ${YEARS} yil amal qiladi va CyberZen kursi ötilganini tasdiqlaydi.`, `The certificate is valid for ${YEARS} years and confirms completion of a CyberZen course.`),
   r6: L("Не уходи со страницы экзамена: не переключай вкладки и окна, не закрывай её и не блокируй экран. Первый уход — предупреждение, второй — попытка закрыта. В Red team это правило действует после веб-цели.", "Imtihon sahifasidan çiqmang: boşqa vkladka yoki oynaga ötmang, sahifani yopmang va ekranni qulflamang. Birinçi çiqişda ogohlantiriş, ikkinçisida uriniş yopiladi. Red teamda bu qoida veb-nişondan keyin işlaydi.", "Do not leave the exam page: no switching tabs or windows, no closing it, no locking the screen. The first time is a warning, the second ends the attempt. In Red team this applies after the web target."),
+  stop: L("⚠ ВНИМАНИЕ", "⚠ DIQQAT", "⚠ WARNING"),
+  banTitle: L("Во время экзамена запрещено:", "Imtihon paytida taqiqlanadi:", "During the exam you must not:"),
+  ban1: L("переключаться на другие вкладки, окна и приложения", "boşqa vkladka, oyna yoki ilovalarga ötiş", "switch to other tabs, windows or apps"),
+  ban2: L("закрывать страницу, уходить с неё и блокировать экран", "sahifani yopiş, undan çiqiş va ekranni qulflaş", "close or leave the page, or lock the screen"),
+  ban3: L("пользоваться AI и чужой помощью", "AI va boşqalarning yordamidan foydalaniş", "use AI or anyone else's help"),
+  penalty: L("Первый уход со страницы — предупреждение. Второй — попытка закрыта.", "Sahifadan birinçi çiqişda ogohlantiriş beriladi. Ikkinçisida uriniş yopiladi.", "The first time you leave the page you get a warning. The second time the attempt is closed."),
+  redNote: L("В Red team уходы считаются после веб-цели.", "Red teamda çiqişlar veb-nişondan keyin hisoblanadi.", "In Red team leaving counts after the web target."),
+  agree: L("Я прочитал правила и согласен", "Qoidalarni öqidim va roziman", "I have read the rules and agree"),
+  cancel: L("Отмена", "Bekor qiliş", "Cancel"),
+  ok: L("Понятно", "Tuşundim", "I understand"),
   warn: L("⚠ Ты уходил со страницы экзамена. В следующий раз попытка закроется.", "⚠ Siz imtihon sahifasidan çiqdingiz. Keyingi safar uriniş yopiladi.", "⚠ You left the exam page. Next time the attempt will be closed."),
   kicked: L("Попытка закрыта: ты дважды ушёл со страницы экзамена.", "Uriniş yopildi: imtihon sahifasidan ikki marta çiqdingiz.", "The attempt was closed: you left the exam page twice."),
   course: L("Пройдено заданий курса", "Kurs topşiriqlari bajarilgan", "Course tasks solved"),
@@ -63,6 +73,9 @@ const UI = {
   notFound: L("Сертификата с таким номером нет.", "Bunday raqamli sertifikat yöq.", "There is no certificate with this number."),
 };
 
+// большое окно поверх страницы
+const modal = (cls, title, inner, attrs = "") => `<dialog class="ex-modal ${cls}" aria-label="${title}"${attrs}><form method="dialog"><p class="ex-modal-title">${title}</p>${inner}</form></dialog>`;
+
 const day = (sec) => new Date((sec + 5 * 3600) * 1000).toISOString().slice(0, 10);
 
 export async function examPage(env, request, track) {
@@ -97,7 +110,7 @@ export async function examPage(env, request, track) {
     }).join("");
     return page(`      <div ${attrs} data-ends="${state.active.ends_at - now()}" data-attempt="${state.active.id}" data-right="${t("right")}" data-wrong="${t("wrong")}" data-none="${t("none")}">
       <p class="ex-timer" role="timer">${t("left")}: <b></b></p>
-      <p class="ex-warn" role="alert"${state.active.leaves ? "" : " hidden"}>${t("warn")}</p>
+      <p class="ex-warn" role="alert"${state.active.leaves ? "" : " hidden"}>${t("warn")}</p>\n      ${modal("ex-left", t("stop"), `<p>${t("warn")}</p><p><button type="submit" class="btn primary">${t("ok")}</button></p>`)}
 ${have}${nameForm}
       <h2>${t("scenario")}</h2><article class="prose">${sanitize(fill(data.intro[lang], vals))}</article>
       <section class="ac-lab" data-exam="${track}" data-lab-lang="${lang}" data-session="${esc(data.start)}" data-user="${esc(user)}" data-host="${esc(host)}" data-os="linux" data-error="${t("error")}"><h2>${t("lab")}</h2><p class="tool-note">${t("labHint")}</p><div class="term"><div class="term-bar"><span>${esc(data.start)}</span></div><div class="term-body"><div class="term-out" role="log" aria-live="polite"></div><form class="term-line" autocomplete="off"><span class="ps1" aria-hidden="true">$</span><input class="term-in" type="text" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t("lab")}"></form></div></div></section>
@@ -116,8 +129,9 @@ ${have}${nameForm}
     if (state.waitUntil) blocked = `<p><b>${t("wait")} ${day(state.waitUntil)}</b></p>`;
     else if (!a.admin && (!p.total || p.done < p.total)) blocked = `<p><b>${t("need")}</b></p>`;
   }
-  const action = blocked || `<p><button type="button" class="btn primary ex-start" data-confirm="${t("confirm")}">${t("start")}</button></p>`;
-  const kicked = state.blocked ? `<p class="ex-warn" role="alert">${t("kicked")}</p>` : "";
+  const rulesModal = modal("ex-ban", t("stop"), `<p><b>${t("banTitle")}</b></p><ul>${["ban1", "ban2", "ban3"].map((k) => `<li>${t(k)}</li>`).join("")}</ul><p class="ex-penalty">${t("penalty")}</p>${track === "red" ? `<p>${t("redNote")}</p>` : ""}<p>${t("confirm")}</p><label class="ex-agree"><input type="checkbox"> ${t("agree")}</label><p class="ex-modal-buttons"><button type="button" class="btn primary ex-go" disabled>${t("start")}</button> <button type="submit" class="btn">${t("cancel")}</button></p>`);
+  const action = blocked || `<p><button type="button" class="btn primary ex-start">${t("start")}</button></p>${rulesModal}`;
+  const kicked = state.blocked ? `<p class="ex-warn" role="alert">${t("kicked")}</p>${modal("ex-kicked", t("stop"), `<p>${t("kicked")}</p><p><button type="submit" class="btn primary">${t("ok")}</button></p>`)}` : "";
   return page(`      <div ${attrs}>\n      ${kicked}\n${rules}\n      ${note}\n      ${action}<p class="ac-state" role="status"></p>\n      </div>`);
 }
 

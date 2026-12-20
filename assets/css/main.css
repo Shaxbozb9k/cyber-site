@@ -924,6 +924,13 @@ main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
 /* Экзамен и сертификат */
 .ex-timer { position: sticky; top: 4.5rem; z-index: 5; display: inline-block; margin: 0 0 1rem; padding: .5rem .9rem; border: 1px solid var(--red); background: var(--paper); font-family: var(--mono); }
 .ex-rules { max-width: 68ch; }
+.ex-modal { width: min(40rem, 94vw); max-height: 92vh; margin: auto; padding: 2rem 1.5rem; border: 4px solid var(--red); background: var(--paper); color: inherit; font-size: 1.05rem; }
+.ex-modal::backdrop { background: rgba(0, 0, 0, .85); }
+.ex-modal-title { margin: 0 0 1rem; color: var(--red); font-size: clamp(2rem, 8vw, 3.2rem); font-weight: 800; line-height: 1.1; text-align: center; }
+.ex-penalty { color: var(--red); font-weight: 700; }
+.ex-agree { display: flex; gap: .6rem; align-items: center; margin: 1rem 0; cursor: pointer; }
+.ex-agree input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--red); }
+.ex-modal .btn:disabled { opacity: .4; cursor: not-allowed; }
 .ex-warn { max-width: 68ch; padding: .75rem 1rem; border: 2px solid var(--red); color: var(--red); font-weight: 700; }
 .ex-unlock { margin: .75rem 0 0; font-family: var(--mono); font-size: .9rem; color: var(--ok); overflow-wrap: anywhere; }
 .cert-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }

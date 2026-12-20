@@ -11,14 +11,23 @@
   };
 
   const start = box.querySelector(".ex-start");
-  start?.addEventListener("click", async () => {
-    if (!confirm(start.dataset.confirm)) return;
-    start.disabled = true;
+  // перед стартом — окно с запретами: кнопка оживает только после галочки
+  const ban = box.querySelector(".ex-ban");
+  const agree = ban?.querySelector("input"), go = ban?.querySelector(".ex-go");
+  start?.addEventListener("click", () => {
+    agree.checked = false;
+    go.disabled = true;
+    ban.showModal();
+  });
+  agree?.addEventListener("change", () => (go.disabled = !agree.checked));
+  go?.addEventListener("click", async () => {
+    go.disabled = true;
     const d = await api({ action: "start" }).catch(() => null);
     if (d?.ok) return location.reload();
+    ban.close();
     box.querySelector(".ac-state").textContent = error;
-    start.disabled = false;
   });
+  box.querySelector(".ex-kicked")?.showModal();
 
   // уход со страницы: другая вкладка, другое окно, закрытие. Считает и решает сервер.
   if (box.dataset.attempt) {
@@ -30,7 +39,8 @@
       if (d?.blocked || d?.error === "no_attempt") return location.reload();
       if (d?.leaves) {
         warn.hidden = false;
-        warn.scrollIntoView({ block: "center" });
+        const dialog = box.querySelector(".ex-left");
+        if (!dialog.open) dialog.showModal();
       }
     };
     let since = 0;
@@ -49,7 +59,8 @@
     let left = 0;
     try { left = Number(localStorage.getItem(key)); } catch (_) { /* хранилище закрыто */ }
     store(0);
-    if (left && Date.now() - left > 10000) report();
+    const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
+    if (left && !reloaded && Date.now() - left > 10000) report();
   }
 
   const timer = box.querySelector(".ex-timer b");
