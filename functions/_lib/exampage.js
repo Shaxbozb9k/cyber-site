@@ -16,7 +16,7 @@ const UI = {
   subscribe: L("Оформить подписку", "Obuna oliş", "Subscribe"),
   rules: L("Правила", "Qoidalar", "Rules"),
   r1: L(`Одна большая лаборатория с единым сценарием и 10 вопросами. Сдано при ${PASS} верных ответах.`, `Yagona ssenariyli bitta katta laboratoriya va 10 ta savol. ${PASS} ta tög'ri javob bölsa topşirilgan.`, `One large lab with a single scenario and 10 questions. You pass with ${PASS} correct answers.`),
-  r2: L(`На всё даётся ${HOURS} часа с нажатия «Начать». Таймер не останавливается.`, `«Boşlaş» bosilgandan keyin ${HOURS} soat beriladi. Taymer töxtamaydi.`, `You have ${HOURS} hours from pressing Start. The timer does not stop.`),
+  r2: L(`На всё даётся ${HOURS} часов с нажатия «Начать». Таймер не останавливается.`, `«Boşlaş» bosilgandan keyin ${HOURS} soat beriladi. Taymer töxtamaydi.`, `You have ${HOURS} hours from pressing Start. The timer does not stop.`),
   r3: L(`На каждый вопрос не больше ${TRIES} неверных ответов.`, `Har bir savolga köpi bilan ${TRIES} ta notög'ri javob.`, `No more than ${TRIES} wrong answers per question.`),
   r4: L(`Две попытки подряд, потом перерыв ${WAIT_DAYS} дней. Ответы у каждой попытки свои.`, `Ketma-ket ikkita uriniş, keyin ${WAIT_DAYS} kun tanaffus. Har urinişda javoblar boşqaça.`, `Two attempts in a row, then a ${WAIT_DAYS}-day break. Every attempt has its own answers.`),
   r5: L(`Сертификат действует ${YEARS} года и подтверждает прохождение курса CyberZen.`, `Sertifikat ${YEARS} yil amal qiladi va CyberZen kursi ötilganini tasdiqlaydi.`, `The certificate is valid for ${YEARS} years and confirms completion of a CyberZen course.`),

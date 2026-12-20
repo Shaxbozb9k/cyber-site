@@ -3,7 +3,7 @@ import { TRACKS } from "./academy-map.js";
 import { splitLesson } from "./academy.js";
 import { runLine } from "./labshell.js";
 
-export const HOURS = 24;
+export const HOURS = 6;
 export const PASS = 8;
 export const TRIES = 3; // неверных ответов на одно задание
 export const WAIT_DAYS = 30; // после каждой второй попытки
