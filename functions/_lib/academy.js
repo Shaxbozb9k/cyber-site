@@ -183,8 +183,8 @@ const dimNotes = (html) => html.replace(/<pre>[\s\S]*?<\/pre>/g, (pre) => pre.re
 
 const pick = (lang, have) => [lang, "ru", "uz", "en"].find((l) => have.includes(l));
 
-export function respond(request, env, { title, body, status = 200, canonical, scripts = [], noindex = true }) {
-  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex, scripts, active: "academy" }), status, request);
+export function respond(request, env, { title, body, status = 200, canonical, scripts = [], noindex = true, active = "academy" }) {
+  const res = htmlResponse(layout(request, env, { title, desc: UI.lead[langOf(request)], body, canonical, noindex, scripts, active }), status, request);
   res.headers.set("Cache-Control", "private, no-store"); // страница зависит от входа и языка
   return res;
 }
@@ -316,7 +316,7 @@ export async function subPage(env, request) {
       <p class="tool-note">${t("how")}</p>
       <p class="tool-note">${t("noRefund")} <a href="/terms#subscription">${t("rules")}</a></p>
 ${await cardForm(env, a.uid, lang, cur)}      <p><a href="/academy">${t("back")}</a></p>`);
-  return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", scripts: ["academy-pay.js"] });
+  return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", scripts: ["academy-pay.js"], active: "sub" });
 }
 
 export async function lessonPage(env, request, id) {

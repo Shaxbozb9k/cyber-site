@@ -811,6 +811,7 @@ window.CZ_DICT = [
 ["ХАОСА","CHAOS","USTUN"],
 ["Главная","Home","Boş sahifa"],
 ["Блог","Blog","Blog"],
+["Подписка","Subscription","Obuna"],
 ["Портфолио","Portfolio","Portfolio"],
 ["КИБЕРБЕЗОПАСНОСТЬ","CYBERSECURITY","KIBERXAVFSIZLIK"],
 ["УЧИСЬ / ИССЛЕДУЙ / ЗАЩИЩАЙ","LEARN / EXPLORE / PROTECT","ÖRGAN / TADQIQ ET / HIMOYALA"],
