@@ -104,7 +104,14 @@
     try { await run(value); } finally { busy = false; }
   });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowUp" && history.length) {
+    // Tab дописывает команду, как в Kali; на пустой строке остаётся обычный переход по странице
+    if (e.key === "Tab" && !e.shiftKey && /^\S+$/.test(input.value)) {
+      const found = Object.keys(COMMANDS).filter((c) => c.startsWith(input.value.toLowerCase()));
+      if (!found.length) return;
+      e.preventDefault();
+      if (found.length === 1) input.value = `${found[0]} `;
+      else line(found.join("  "), "dim");
+    } else if (e.key === "ArrowUp" && history.length) {
       e.preventDefault();
       hpos = Math.max(0, hpos - 1);
       input.value = history[hpos];

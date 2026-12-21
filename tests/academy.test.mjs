@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { lessonPage, mapPage, rightAnswer, splitLesson } from "../functions/_lib/academy.js";
 import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
@@ -290,4 +291,40 @@ test("академия и подписка переезжают на поддо�
     assert.match(sessionCookie(req("/", host), "t", 60), /^__Secure-sid=t; .*Domain=cyberzen\.uz/);
   }
   assert.match(sessionCookie(req("/", "preview.pages.dev"), "t", 60), /^__Host-sid=t; (?!.*Domain)/);
+});
+
+test("Tab в терминале дописывает команды, файлы и папки", async () => {
+  const code = readFileSync(new URL("../assets/js/academy-lab.js", import.meta.url), "utf8");
+  const open = (os, lab, run) => {
+    const printed = [], keys = [];
+    const input = { value: "", selectionStart: null, setSelectionRange() {}, addEventListener: (type, fn) => type === "keydown" && keys.push(fn) };
+    const prompt = {};
+    const form = { querySelector: (s) => (s === "input" ? input : prompt), addEventListener() {} };
+    const out = { append: (d) => printed.push(d.textContent) };
+    const box = { dataset: { os, lesson: "x", labLang: "ru", user: "student", host: "lab", error: "ошибка" }, querySelector: (s) => (s === "form" ? form : out) };
+    const document = { querySelector: () => box, createElement: () => ({}) };
+    const fetch = async (_, init) => { const b = JSON.parse(init.body); return { json: async () => ({ ...run(lab, b.cwd, b.cmd, "ru"), ok: true }) }; };
+    new Function("document", "fetch", code)(document, fetch);
+    const tab = async (value) => {
+      input.value = value;
+      for (const fn of keys) await fn({ key: "Tab", shiftKey: false, preventDefault() {} });
+      return input.value;
+    };
+    return { tab, printed };
+  };
+  const linux = open("", { files: { "/home/student/notes.txt": "a", "/home/student/.secret": "b", "/home/student/logs/auth.log": "c", "/home/student/logs/app.log": "d", "/home/student/my file.txt": "e" } }, runLine);
+  assert.equal(await linux.tab("who"), "whoami ");
+  assert.equal(await linux.tab("cat no"), "cat notes.txt ");
+  assert.equal(await linux.tab("cat .s"), "cat .secret ");
+  assert.equal(await linux.tab("cd lo"), "cd logs/");
+  assert.equal(await linux.tab("cat logs/au"), "cat logs/auth.log ");
+  assert.equal(await linux.tab("cat logs/a"), "cat logs/a");
+  assert.match(linux.printed.at(-1), /app\.log  auth\.log/);
+  assert.equal(await linux.tab("cat my"), 'cat "my file.txt" ');
+  assert.equal(await linux.tab("cat notes.txt | gr"), "cat notes.txt | grep ");
+
+  const win = open("windows", { files: { "C:\\Users\\student\\Documents\\report.txt": "a" } }, runWin);
+  assert.equal(await win.tab("get-chi"), "Get-ChildItem ");
+  assert.equal(await win.tab("cd doc"), "cd Documents\\");
+  assert.equal(await win.tab("type Documents\\rep"), "type Documents\\report.txt ");
 });
