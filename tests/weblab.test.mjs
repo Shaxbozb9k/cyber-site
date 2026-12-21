@@ -33,7 +33,7 @@ function db() {
 }
 
 const post = (handler, env, body) => handler({ env, request: new Request("https://cyberzen.uz/api/x", { method: "POST",
-  headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Host-sid=abc" }, body: JSON.stringify(body) }) });
+  headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Secure-sid=abc" }, body: JSON.stringify(body) }) });
 
 test("SQL-инъекция: проходят приёмы из урока, обычные данные нет", () => {
   for (const ok of ["admin@cz-shop.lab'--", "' or 1=1--", "' OR true --", "x' or 'a'='a'--"]) assert.equal(login(ok, "x").ok, true, ok);

@@ -65,7 +65,7 @@ const POST_PAUSE_MS = 60 * 1000;   // после сбоя счётчик ста�
 export async function countPostView(env, request, slug) {
   if (!env.DB || Date.now() < postBrokenUntil || request.method !== "GET" || !isHumanBrowser(request)) return;
   try {
-    if (/(?:^|;\s*)(?:__Host-)?sid=/.test(request.headers.get("Cookie") || "")) {
+    if (/(?:^|;\s*)(?:__Host-|__Secure-)?sid=/.test(request.headers.get("Cookie") || "")) {
       const s = await getSession(env, request);
       if (s && s.user.admin) return;
     }

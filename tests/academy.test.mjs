@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { lessonPage, mapPage, rightAnswer, splitLesson } from "../functions/_lib/academy.js";
 import { LESSONS, LESSON_IDS } from "../functions/_lib/academy-map.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
-import { siteBase } from "../functions/_lib/core.js";
+import { sessionCookie, siteBase } from "../functions/_lib/core.js";
 import { onRequestPost as answerApi } from "../functions/api/academy.js";
 import { onRequestPost as labApi } from "../functions/api/lab.js";
 import { runWin } from "../functions/_lib/labwin.js";
@@ -89,7 +89,7 @@ test("админка: урок сохраняется, неизвестный к
       run: async () => { if (sql.startsWith("INSERT INTO lessons")) saved.push(args); return { meta: { changes: 1, last_row_id: 7 } }; } };
     return q;
   } } };
-  const send = (body, cookie = "__Host-sid=t") => adminApi({ env, params: { path: ["lessons"] }, request: new Request("https://cyberzen.uz/api/admin/lessons", {
+  const send = (body, cookie = "__Secure-sid=t") => adminApi({ env, params: { path: ["lessons"] }, request: new Request("https://cyberzen.uz/api/admin/lessons", {
     method: "POST", body: JSON.stringify(body), headers: { Cookie: cookie, Origin: "https://cyberzen.uz", "Content-Type": "application/json", "X-CSRF": "c" } }) });
   const good = { slug: "network", lang: "uz", title: "Tarmoq", body: "<p>x</p>", published: 0 };
   assert.equal((await send(good)).status, 201);
@@ -207,7 +207,7 @@ test("задания: верный ответ пишется в аккаунт, 
       first: async () => (sql.includes("FROM lessons") ? { title: "t", body } : sql.includes("sessions") ? session : { count: 1 }) };
     return q;
   } } };
-  const cookie = "__Host-sid=abc";
+  const cookie = "__Secure-sid=abc";
   const send = (answer) => answerApi({ env, request: new Request("https://cyberzen.uz/api/academy", {
     method: "POST", headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ slug: "network", lang: "uz", n: 0, answer }) }) });
   const page = async () => (await lessonPage(env, req("/academy/network", "cyberzen.uz", cookie), "network")).text();
@@ -239,7 +239,7 @@ test("карта: пройденный урок с галочкой, начат�
     return q;
   } } };
   const map = async (cookie) => (await mapPage(env, req("/academy", "cyberzen.uz", cookie))).text();
-  const mine = await map("__Host-sid=abc");
+  const mine = await map("__Secure-sid=abc");
   assert.match(mine, /href="\/academy\/network">[^<]*<\/a><\/span><span class="ac-prog ac-done" role="img" aria-label="100%"><i class="on"><\/i><b>/);
   assert.match(mine, /href="\/academy\/logs">[^<]*<\/a><\/span><span class="ac-prog" role="img" aria-label="50%"><i class="on"><\/i><i><\/i><b>/);
   assert.doesNotMatch(await map(""), /ac-prog/);
@@ -254,7 +254,7 @@ test("платный раздел: Red team закрыт всем, кроме в
       all: async () => ({ results: sql.startsWith("SELECT slug, lang") ? [{ slug: "r0-1", lang: "uz" }] : [] }) };
     return q;
   } } };
-  const cookie = "__Host-sid=abc";
+  const cookie = "__Secure-sid=abc";
   const page = await lessonPage(env, req("/academy/r0-1", "cyberzen.uz", cookie), "r0-1");
   assert.equal(page.status, 403);
   assert.doesNotMatch(await page.text(), /secret-red/);
@@ -272,4 +272,22 @@ test("платный раздел: Red team закрыт всем, кроме в
   assert.equal((await post(answerApi, "/api/academy", { slug: "r0-1", lang: "uz", n: 0, answer: "1" })).status, 403);
   assert.equal((await post(labApi, "/api/lab", { slug: "r0-1", lang: "uz", cmd: "ls", cwd: "" })).status, 403);
   assert.equal((await lessonPage(env, req("/academy/r0-1", "localhost"), "r0-1")).status, 200);
+});
+
+test("академия и подписка переезжают на поддомен, вход общий", async () => {
+  const run = async (url, init) => (await middleware({ request: new Request(url, init), env: {}, waitUntil() {},
+    next: async () => new Response("ok", { headers: { "Content-Type": "text/plain" } }) }));
+  const where = async (url, init) => (await run(url, init)).headers.get("Location");
+  assert.equal(await where("https://cyberzen.uz/academy"), "https://academy.cyberzen.uz/");
+  assert.equal(await where("https://cyberzen.uz/academy/r2-1?x=1"), "https://academy.cyberzen.uz/academy/r2-1?x=1");
+  assert.equal(await where("https://www.cyberzen.uz/obuna"), "https://academy.cyberzen.uz/obuna");
+  assert.equal(await where("https://academy.cyberzen.uz/academy"), "/");
+  assert.equal(await where("https://academy.cyberzen.uz/obuna"), null);
+  assert.equal(await where("http://localhost/academy"), null);
+  assert.equal(await where("https://academy.cyberzen.uz/cyphern", { headers: { "Sec-Fetch-Dest": "empty" } }), null);
+  assert.equal(await where("https://academy.cyberzen.uz/cyphern"), "https://cyberzen.uz/cyphern");
+  for (const host of ["cyberzen.uz", "academy.cyberzen.uz"]) {
+    assert.match(sessionCookie(req("/", host), "t", 60), /^__Secure-sid=t; .*Domain=cyberzen\.uz/);
+  }
+  assert.match(sessionCookie(req("/", "preview.pages.dev"), "t", 60), /^__Host-sid=t; (?!.*Domain)/);
 });

@@ -122,7 +122,14 @@ export async function allowAll(env, rules) {
 
 // ---------- сессии ----------
 const isHttps = (request) => new URL(request.url).protocol === "https:";
-const cookieName = (request) => (isHttps(request) ? "__Host-sid" : "sid");
+// Вход общий для сайта и поддомена academy.: на этих адресах кука выдаётся на весь домен.
+// Префикс __Host- не допускает Domain, поэтому там имя с __Secure-.
+export const SHARED_DOMAIN = "cyberzen.uz";
+const isShared = (request) => {
+  const { protocol, hostname } = new URL(request.url);
+  return protocol === "https:" && (hostname === SHARED_DOMAIN || hostname === `academy.${SHARED_DOMAIN}`);
+};
+const cookieName = (request) => (isShared(request) ? "__Secure-sid" : isHttps(request) ? "__Host-sid" : "sid");
 
 function readCookie(request, name) {
   const raw = request.headers.get("Cookie") || "";
@@ -136,6 +143,7 @@ function readCookie(request, name) {
 export function sessionCookie(request, token, maxAge) {
   const attrs = [`${cookieName(request)}=${token}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${maxAge}`];
   if (isHttps(request)) attrs.push("Secure");
+  if (isShared(request)) attrs.push(`Domain=${SHARED_DOMAIN}`);
   return attrs.join("; ");
 }
 

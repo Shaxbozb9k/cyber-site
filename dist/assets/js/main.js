@@ -358,6 +358,12 @@ document.addEventListener("DOMContentLoaded", () => {
     word.textContent = " Academy";
     caret.before(word);
   }
+  // Логотип «CyberZen Academy» ведёт на главную академии. На поддомене это «/», а «Главная» в меню ведёт на основной сайт.
+  if (location.hostname.startsWith("academy.")) {
+    document.querySelector('.nav a[href="/"]')?.setAttribute("href", `https://${location.host.slice("academy.".length)}/`);
+  } else {
+    document.querySelector(".logo")?.setAttribute("href", "/academy");
+  }
   for (const old of document.querySelectorAll('link[rel="icon"]')) old.remove();
   const icon = document.createElement("link");
   icon.rel = "icon";

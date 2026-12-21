@@ -316,8 +316,12 @@
     if (!box) return;
     const r = await api("oauth/providers");
     if (!r.data) return;
-    // у GitHub один адрес возврата (основной сайт), поэтому на поддомене академии кнопки нет
-    box.querySelectorAll("[data-oauth]").forEach((a) => { a.hidden = r.data[a.dataset.oauth] !== true || (a.dataset.oauth === "github" && location.hostname.startsWith("academy.")); });
+    // у GitHub один адрес возврата (основной сайт): с поддомена кнопка ведёт туда, вход общий
+    box.querySelectorAll("[data-oauth]").forEach((a) => {
+      a.hidden = r.data[a.dataset.oauth] !== true;
+      const href = a.getAttribute("href") || "";
+      if (a.dataset.oauth === "github" && location.hostname.startsWith("academy.") && href.startsWith("/")) a.href = `https://${location.host.slice("academy.".length)}${href}`;
+    });
     box.hidden = !box.querySelector("[data-oauth]:not([hidden])");
   }
 

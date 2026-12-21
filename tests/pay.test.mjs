@@ -193,7 +193,7 @@ test("квитанция: принимается только JPEG, уходит
   };
   try {
     const post = (receipt) => cardApi({ env, request: new Request("https://cyberzen.uz/api/card", { method: "POST",
-      headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Host-sid=abc" }, body: JSON.stringify({ plan: "m1", method: "humo", receipt }) }) });
+      headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Secure-sid=abc" }, body: JSON.stringify({ plan: "m1", method: "humo", receipt }) }) });
     assert.equal((await post("data:image/png;base64,AAAA")).status, 400);
     assert.equal((await post("data:image/jpeg;base64," + Buffer.alloc(200).toString("base64"))).status, 400);
     const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]).toString("base64");
@@ -217,7 +217,7 @@ test("аккаунт: тариф и уведомления берутся из �
     : prepare(sql));
   const get = (cookie) => subApi({ env: { DB }, request: new Request("https://cyberzen.uz/api/subscription", { headers: { Cookie: cookie } }) });
   assert.equal((await get("")).status, 403);
-  const d = await (await get("__Host-sid=abc")).json();
+  const d = await (await get("__Secure-sid=abc")).json();
   assert.ok(d.until > now());
   assert.deepEqual(d.events.map((e) => [e.kind, e.how]), [["paid", "gift"], ["declined", undefined], ["signup", undefined]]);
 });

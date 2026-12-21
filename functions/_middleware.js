@@ -3,6 +3,7 @@
 // опубликована старая версия сайта или файл лежит в кэше: запрос получает 404 раньше, чем что-либо выдаётся.
 import { SECURITY_HEADERS } from "./_lib/render.js";
 import { mapPage } from "./_lib/academy.js";
+import { SHARED_DOMAIN } from "./_lib/core.js";
 import { countVisit, isPageView, maybeSendDigest } from "./_lib/visits.js";
 
 const BLOCKED = /^\/(docs|migrations|scripts|content|node_modules|tests|functions|tmp|\.git|\.wrangler)(\/|$)|^\/(wrangler\.toml|package\.json|package-lock\.json|README\.md|\.dev\.vars|\.env)$/i;
@@ -24,7 +25,18 @@ export async function onRequest({ request, next, env, waitUntil }) {
   const url = new URL(request.url);
   const raw = url.pathname;
   const academy = url.hostname.startsWith("academy.");
-  if (academy && raw !== "/" && !ACADEMY_PATHS.test(raw)) {
+  const read = request.method === "GET" || request.method === "HEAD";
+  const to = (location) => new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: location, "Cache-Control": "no-store" } });
+  // Академия и подписка открываются только на поддомене: старые адреса основного сайта ведут туда.
+  if (read && (url.hostname === SHARED_DOMAIN || url.hostname === `www.${SHARED_DOMAIN}`) && /^\/(academy|obuna)(\/|$)/.test(raw)) {
+    const path = /^\/academy\/?$/.test(raw) ? "/" : raw;
+    return to(`https://academy.${SHARED_DOMAIN}${path}${url.search}`);
+  }
+  // на поддомене карта курса живёт на «/», без второго «academy» в адресе
+  if (read && academy && /^\/academy\/?$/.test(raw)) return to(`/${url.search}`);
+  // поиск в шапке читает эти страницы через fetch: переезд на другой домен CSP не пропустит
+  const searchFetch = request.headers.get("Sec-Fetch-Dest") === "empty" && (raw === "/cyphern" || raw === "/blog");
+  if (academy && raw !== "/" && !searchFetch && !ACADEMY_PATHS.test(raw)) {
     const main = `${url.protocol}//${url.host.slice("academy.".length)}${raw}${url.search}`;
     return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: main, "Cache-Control": "no-store" } });
   }

@@ -47,7 +47,7 @@ function db() {
   return { raw, prepare, batch: async (list) => Promise.all(list.map((x) => x.run())), as: (n) => { uid = n; } };
 }
 
-const headers = { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Host-sid=abc; cz_lang=ru" };
+const headers = { Origin: "https://cyberzen.uz", "Content-Type": "application/json", Cookie: "__Secure-sid=abc; cz_lang=ru" };
 const post = async (env, body) => (await api({ env, request: new Request("https://cyberzen.uz/api/exam", { method: "POST", headers, body: JSON.stringify({ track: "blue", lang: "ru", ...body }) }) })).json();
 const get = (path) => new Request(`https://cyberzen.uz${path}`, { headers });
 const solveCourse = (DB, uid) => DB.raw.prepare("INSERT INTO academy_solved VALUES (?, 'b1-intro', 0, 'a', 0)").run(uid);

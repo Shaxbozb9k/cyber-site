@@ -264,7 +264,8 @@ export async function mapPage(env, request) {
   const body = head(title, UI.lead[lang])
     + section(`      <p class="ac-total">${LESSONS.length} ${esc(UI.count[lang])} · ${TRACKS.length} ${esc(UI.dirs[lang])}</p>\n      <div class="ac-dirs" id="kurslar">${cards}</div>\n      <p class="tool-note">${esc(UI.pick[lang])}</p>${closed}`)
     + section(`      <div class="ac-grid">\n${tracks}\n      </div>`);
-  return respond(request, env, { title, body, canonical: "/academy", noindex: false });
+  const canonical = new URL(request.url).hostname.startsWith("academy.") ? "/" : "/academy";
+  return respond(request, env, { title, body, canonical, noindex: false });
 }
 
 // Перевод на карту: номера видит только вошедший пользователь.
