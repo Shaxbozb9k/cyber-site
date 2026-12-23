@@ -163,6 +163,16 @@ export const TRACKS = [
       L("React: компоненты и состояние", "React: komponentlar va holat", "React: components and state"), L("TypeScript: начало", "TypeScript: boşlaniş", "TypeScript basics"),
       L("Деплой сайта", "Saytni joylaş", "Deploying a site"), L("Защита фронтенда: XSS и CSRF", "Frontend himoyasi: XSS va CSRF", "Frontend security: XSS and CSRF"),
     ]) },
+    { title: T("Профессиональный уровень", "Professional daraja", "Professional level"), lessons: numbered("fe4", [
+      L("DNS, домен и хостинг", "DNS, domen va xosting", "DNS, domains and hosting"),
+      L("SEO: основы", "SEO asoslari", "SEO basics"),
+      L("Tailwind и Sass", "Tailwind va Sass", "Tailwind and Sass"),
+      L("ESLint и Prettier", "ESLint va Prettier", "ESLint and Prettier"),
+      L("Тесты: Vitest и Playwright", "Testlar: Vitest va Playwright", "Testing: Vitest and Playwright"),
+      L("Вход на сайте: сессии, JWT, OAuth", "Saytga kiriş: sessiya, JWT, OAuth", "Authentication: sessions, JWT, OAuth"),
+      L("Next.js и SSR", "Next.js va SSR", "Next.js and SSR"),
+      L("Скорость сайта и Lighthouse", "Sayt tezligi va Lighthouse", "Performance and Lighthouse"),
+    ]) },
   ] },
   { id: "backend", name: "Backend", about: T("Серверная часть на Python: API и базы данных", "Python’da server qismi: API va maʼlumotlar bazasi", "Server side in Python: APIs and databases"), levels: [
     { title: T("Python и HTTP", "Python va HTTP", "Python and HTTP"), lessons: numbered("be1", [
