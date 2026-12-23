@@ -47,8 +47,9 @@ const tactics = [
 ];
 
 export const TRACKS = [
-  { id: "blue", name: "Blue team", about: T("Защита: найти атаку и отреагировать", "Himoya: hujumni topiş va javob qaytariş", "Defence: detect attacks and respond"), levels: [
-    { title: T("Фундамент", "Poydevor", "Foundations"), lessons: [
+  // name у раздела строка (одинаковая на всех языках) или T(...)
+  { id: "base", name: T("Фундамент", "Poydevor", "Foundations"), about: T("С чего начать: Linux, Windows, сети и логи", "Nimadan boşlaş kerak: Linux, Windows, tarmoq va loglar", "Where to start: Linux, Windows, networks and logs"), levels: [
+    { title: T("Основы", "Asoslar", "Basics"), lessons: [
       at("b1-intro", L("Что такое Blue team и SOC", "Blue team va SOC nima", "What Blue team and SOC are")),
       ...linux, ...windows,
       at("network", L("Сеть: IP, порты, DNS", "Tarmoq: IP, portlar, DNS", "Networking: IP, ports, DNS")),
@@ -56,6 +57,8 @@ export const TRACKS = [
       at("b1-tcpdump", same("tcpdump")),
       at("b1-regex", L("Регулярные выражения", "Regulyar ifodalar", "Regular expressions")),
     ] },
+  ] },
+  { id: "blue", name: "Blue team", about: T("Защита: найти атаку и отреагировать", "Himoya: hujumni topiş va javob qaytariş", "Defence: detect attacks and respond"), levels: [
     { title: T("Инструменты SOC", "SOC vositalari", "SOC tools"), lessons: numbered("b2", [
       L("Event ID в Windows", "Windowsda Event ID", "Windows Event IDs"), L("Логи входа в Linux", "Linuxda kiriş loglari", "Linux auth logs"),
       L("Восстановление хронологии", "Xronologiyani tiklaş", "Timeline analysis"), L("Сетевые индикаторы", "Tarmoq indikatorlari", "Network indicators"),

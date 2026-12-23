@@ -248,9 +248,10 @@ export async function mapPage(env, request) {
   const count = (t) => t.levels.reduce((n, l) => n + l.lessons.length, 0);
   // по-русски число после слова: не нужно склонять «93 урока», «26 уроков»
   const lessons = (n) => (lang === "ru" ? `уроков: ${n}` : `${n} ${esc(UI.count[lang])}`);
-  const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${t.name}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
+  const trackName = (t) => esc(t.name[lang] || t.name);
+  const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${trackName(t)}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
-    const top = `      <div class="ac-track" id="${t.id}"><h2>${t.name}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
+    const top = `      <div class="ac-track" id="${t.id}"><h2>${trackName(t)}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
     // закрытые уроки не показываются: вместо них одно приглашение оформить подписку
     const shut = t.levels.filter((l) => l.lessons.some((x) => a.locked(x.id)));
     const lock = shut.length ? `\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><a class="btn primary" href="/obuna">${esc(UI.subscribe[lang])}</a></div>` : "";

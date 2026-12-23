@@ -117,7 +117,9 @@ export async function runExam(env, data, attempt, session, cwd, cmd, lang) {
 // Сколько заданий направления решено из всех опубликованных.
 export async function courseProgress(env, uid, track) {
   // коды берутся из карты: в Blue team есть уроки без приставки b (phishing, network и другие)
-  const ids = TRACKS.find((t) => t.id === track).levels.flatMap((l) => l.lessons).map((x) => x.id);
+  // допуск к экзамену Blue team по-прежнему включает раздел «Фундамент»
+  const need = track === "blue" ? ["base", "blue"] : [track];
+  const ids = TRACKS.filter((t) => need.includes(t.id)).flatMap((t) => t.levels).flatMap((l) => l.lessons).map((x) => x.id);
   const { results: rows } = await env.DB.prepare("SELECT slug, body FROM lessons WHERE published = 1 AND slug IN (SELECT value FROM json_each(?1)) GROUP BY slug").bind(JSON.stringify(ids)).all();
   const totals = new Map(rows.map((r) => [r.slug, splitLesson(r.body).tasks.length]));
   const { results: solved } = await env.DB.prepare("SELECT lesson, n FROM academy_solved WHERE user_id = ?1").bind(uid).all();
