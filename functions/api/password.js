@@ -1,11 +1,13 @@
-// POST /api/password { current, password, lang } — смена пароля залогиненным пользователем.
-// Нужен старый пароль (если кто-то оставил открытую вкладку, одной сессии мало). Для админа ещё и пройденный второй шаг.
+// POST /api/password { current, password, code?, lang } — смена пароля залогиненным пользователем.
+// Нужен старый пароль (если кто-то оставил открытую вкладку, одной сессии мало). Для админа ещё и пройденный второй шаг
+// плюс свежий код 2FA в самом запросе.
 // После смены закрываются все остальные сессии, текущая остаётся.
 import { langOf } from "../_lib/lang.js";
 import {
   allow, audit, checkPassword, checkPost, fail, getSession, json, passwordProblem, passwordRecord, readJson,
   sendPasswordChangedMail,
 } from "../_lib/core.js";
+import { codeGate } from "../_lib/mfaadmin.js";
 
 export async function onRequestPost({ request, env, waitUntil }) {
   const bad = checkPost(request);
@@ -31,6 +33,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const problem = passwordProblem(body.password, row.email);
   if (problem) return fail(problem);
   if (body.password === body.current) return fail("pw_same");
+  // Код спрашивается последним, чтобы не тратить его на отклонённый пароль.
+  if (s.user.admin) {
+    const denied = await codeGate(env, request, s.user, body);
+    if (denied) return denied;
+  }
 
   const rec = await passwordRecord(body.password);
   await env.DB.batch([

@@ -9,8 +9,8 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
-  <script src="/assets/js/i18n-dict.js?v=a0de050d79"></script>
-  <script src="/assets/js/i18n.js?v=a0de050d79"></script>
+  <script src="/assets/js/i18n-dict.js?v=702c32e5dc"></script>
+  <script src="/assets/js/i18n.js?v=702c32e5dc"></script>
   <meta name="robots" content="noindex">
   <title>Аккаунт — CyberZen</title>
   <meta name="description" content="Твой профиль на сайте.">
@@ -18,11 +18,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=a0de050d79">
-  <script src="/assets/js/main.js?v=a0de050d79" defer></script>
-  <script src="/assets/js/auth.js?v=a0de050d79" defer></script>
-  <script src="/assets/js/search.js?v=a0de050d79" defer></script>
-  <script src="/assets/js/account-sub.js?v=a0de050d79" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=702c32e5dc">
+  <script src="/assets/js/main.js?v=702c32e5dc" defer></script>
+  <script src="/assets/js/auth.js?v=702c32e5dc" defer></script>
+  <script src="/assets/js/search.js?v=702c32e5dc" defer></script>
+  <script src="/assets/js/account-sub.js?v=702c32e5dc" defer></script>
 </head>
 <body>
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -120,6 +120,10 @@
             <input id="c-cur" name="current" type="password" maxlength="128" autocomplete="current-password" required>
             <label for="c-new" data-i18n="au.reset.new">Новый пароль</label>
             <input id="c-new" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
+            <div id="pw-code-box" class="form" hidden>
+              <label for="pw-code" data-i18n="au.f.code">Код 2FA из приложения или резервный код</label>
+              <input id="pw-code" name="code" type="text" maxlength="32" autocomplete="one-time-code" spellcheck="false">
+            </div>
             <p class="tool-note" data-i18n="au.chg.note">После смены все остальные входы закроются, а на почту придёт уведомление.</p>
             <button class="btn primary" type="submit" data-i18n="au.chg.btn">Сменить пароль</button>
           </form>

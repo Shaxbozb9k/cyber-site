@@ -494,6 +494,10 @@ def build_reset():
           <label for="a-pw" data-i18n="au.reset.new">Новый пароль</label>
           <input id="a-pw" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required aria-describedby="a-hint">
           <p class="tool-note" id="a-hint" data-i18n="au.pw.hint">Не короче 12 символов. Лучше парольная фраза из нескольких слов.</p>
+          <div id="pw-code-box" class="form" hidden>
+            <label for="pw-code" data-i18n="au.f.code">Код 2FA из приложения или резервный код</label>
+            <input id="pw-code" name="code" type="text" maxlength="32" autocomplete="one-time-code" spellcheck="false">
+          </div>
           <button class="btn primary" type="submit" data-i18n="au.reset.btn">Сохранить пароль</button>
           <p class="result" id="a-status" role="status"></p>
         </form>
@@ -574,6 +578,10 @@ def build_account():
             <input id="c-cur" name="current" type="password" maxlength="128" autocomplete="current-password" required>
             <label for="c-new" data-i18n="au.reset.new">Новый пароль</label>
             <input id="c-new" name="password" type="password" maxlength="128" minlength="12" autocomplete="new-password" required>
+            <div id="pw-code-box" class="form" hidden>
+              <label for="pw-code" data-i18n="au.f.code">Код 2FA из приложения или резервный код</label>
+              <input id="pw-code" name="code" type="text" maxlength="32" autocomplete="one-time-code" spellcheck="false">
+            </div>
             <p class="tool-note" data-i18n="au.chg.note">После смены все остальные входы закроются, а на почту придёт уведомление.</p>
             <button class="btn primary" type="submit" data-i18n="au.chg.btn">Сменить пароль</button>
           </form>

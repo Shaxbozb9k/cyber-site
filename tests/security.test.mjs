@@ -10,6 +10,9 @@ import { onRequestPost as verify } from "../functions/api/verify.js";
 import { onRequestPost as resend } from "../functions/api/resend.js";
 import { onRequestPost as forgot } from "../functions/api/forgot.js";
 import { onRequestPost as reset } from "../functions/api/reset.js";
+import { onRequestPost as changePassword } from "../functions/api/password.js";
+import { onRequestPost as newCodes } from "../functions/api/mfa/recovery/new.js";
+import { recoveryHash, sealSecret } from "../functions/_lib/core.js";
 import { onRequestPost as contact } from "../functions/api/contact.js";
 import { onRequestGet as account } from "../functions/api/account.js";
 import { onRequestGet as profile } from "../functions/api/profile.js";
@@ -268,4 +271,71 @@ test("переводы: админ сохраняет, посетитель ви
   assert.match(await see(portfolioPage, "uz"), /Men haqimda matn/);
   assert.doesNotMatch(await see(portfolioPage, "ru"), /Men haqimda matn/);
   assert.equal((await api("PUT", "portfolio_de", { about: "", skills: [], projects: [] })).status, 404);
+});
+
+// ---------- пароль админа меняется только со свежим кодом 2FA ----------
+test("админ: ни открытой сессии, ни ссылки из письма мало без кода 2FA", async (t) => {
+  const s = setup(t);
+  const email = "owner@example.com";
+  await makeUser(s, email);
+  Object.assign(s.env, { ADMIN_EMAIL: email, TOTP_KEY: Buffer.alloc(32, 7).toString("base64") });
+  const secret = new Uint8Array(20).fill(3);
+  await s.env.DB.prepare("UPDATE users SET totp_enabled = 1, totp_secret = ?1").bind(await sealSecret(s.env, secret)).run();
+  for (const c of ["aaaaa-bbbbb", "ccccc-ddddd"]) {
+    await s.env.DB.prepare("INSERT INTO recovery_codes (code_hash, user_id) SELECT ?1, id FROM users").bind(await recoveryHash(s.env, c)).run();
+  }
+  const hashNow = () => s.env.DB.one("SELECT pw_hash AS h FROM users").h;
+  const before = hashNow();
+
+  // смена из открытой админской сессии
+  const signIn = await s.call(login, { email, password: OWNER_PW });
+  await s.env.DB.prepare("UPDATE sessions SET mfa_ok = 1").run();
+  const change = async (code) => {
+    const request = new Request(`${ORIGIN}/api/password`, {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", Cookie: signIn.cookie.split(";")[0], "X-CSRF": signIn.body.csrf },
+      body: JSON.stringify({ current: OWNER_PW, password: OTHER_PW, code }),
+    });
+    const res = await changePassword({ request, env: s.env, waitUntil: () => {} });
+    return { status: res.status, error: (await res.json()).error };
+  };
+  assert.deepEqual(await change(undefined), { status: 403, error: "code_required" });
+  assert.deepEqual(await change("zzzzz-zzzzz"), { status: 403, error: "code_invalid" });
+  assert.equal(hashNow(), before);
+  assert.equal((await change("aaaaa-bbbbb")).status, 200);
+  assert.notEqual(hashNow(), before);
+
+  // сброс по ссылке из письма
+  await s.call(forgot, { email });
+  const token = s.lastToken(email);
+  const after = hashNow();
+  const noCode = await s.call(reset, { token, password: OWNER_PW });
+  assert.equal(noCode.body.error, "code_required");
+  assert.equal(hashNow(), after);
+  assert.equal((await s.call(reset, { token, password: OWNER_PW, code: "aaaaa-bbbbb" })).body.error, "code_invalid", "код одноразовый");
+  assert.equal((await s.call(reset, { token, password: OWNER_PW, code: "ccccc-ddddd" })).status, 200, "ссылка не сгорела");
+});
+
+test("админ: новые резервные коды не выпускаются по одному паролю", async (t) => {
+  const s = setup(t);
+  const email = "owner@example.com";
+  await makeUser(s, email);
+  Object.assign(s.env, { ADMIN_EMAIL: email, TOTP_KEY: Buffer.alloc(32, 7).toString("base64") });
+  await s.env.DB.prepare("UPDATE users SET totp_enabled = 1, totp_secret = ?1").bind(await sealSecret(s.env, new Uint8Array(20).fill(3))).run();
+  await s.env.DB.prepare("INSERT INTO recovery_codes (code_hash, user_id) SELECT ?1, id FROM users").bind(await recoveryHash(s.env, "aaaaa-bbbbb")).run();
+  const signIn = await s.call(login, { email, password: OWNER_PW });
+  await s.env.DB.prepare("UPDATE sessions SET mfa_ok = 1").run();
+  const issue = async (code) => {
+    const request = new Request(`${ORIGIN}/api/mfa/recovery/new`, {
+      method: "POST",
+      headers: { Origin: ORIGIN, "Content-Type": "application/json", Cookie: signIn.cookie.split(";")[0], "X-CSRF": signIn.body.csrf },
+      body: JSON.stringify({ password: OWNER_PW, code }),
+    });
+    const res = await newCodes({ request, env: s.env });
+    return { status: res.status, body: await res.json() };
+  };
+  assert.equal((await issue(undefined)).body.error, "code_required");
+  assert.equal((await issue("zzzzz-zzzzz")).body.error, "code_invalid");
+  assert.equal(s.env.DB.one("SELECT count(*) AS n FROM recovery_codes").n, 1);
+  assert.equal((await issue("aaaaa-bbbbb")).body.recovery.length, 8);
 });

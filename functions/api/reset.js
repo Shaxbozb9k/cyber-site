@@ -1,4 +1,5 @@
-// POST /api/reset { token, password, lang } — задать новый пароль по одноразовой ссылке из письма.
+// POST /api/reset { token, password, code?, lang } — задать новый пароль по одноразовой ссылке из письма.
+// Админу кроме ссылки нужен код 2FA.
 // Токен «сгорает» атомарным DELETE: две одновременные попытки не пройдут обе. После смены закрываются все сессии,
 // ссылка из письма доказывает владение почтой, поэтому почта
 // становится подтверждённой; второй фактор (2FA) не затрагивается: админу всё равно нужен код из приложения.
@@ -7,6 +8,7 @@ import {
   allow, audit, checkPost, clientIp, fail, json, now, passwordProblem, passwordRecord, readJson,
   sendPasswordChangedMail, sha256hex,
 } from "../_lib/core.js";
+import { codeGate } from "../_lib/mfaadmin.js";
 
 export async function onRequestPost({ request, env, waitUntil }) {
   const bad = checkPost(request);
@@ -27,6 +29,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   const problem = passwordProblem(body.password, row.email);
   if (problem) return fail(problem);
+  // Ссылка из письма админу пароль не меняет без кода 2FA. Ссылка при отказе не сгорает.
+  if (row.email === (env.ADMIN_EMAIL || "").trim().toLowerCase()) {
+    const denied = await codeGate(env, request, { id: row.user_id, email: row.email }, body);
+    if (denied) return denied;
+  }
 
   const rec = await passwordRecord(body.password);
   // Только тот, кому удалось удалить токен, меняет пароль.

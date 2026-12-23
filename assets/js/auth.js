@@ -415,6 +415,15 @@
     });
   }
 
+  // Поле кода 2FA появляется только там, где сервер его требует (пароль админа).
+  function askCode(r) {
+    const error = r && r.data && r.data.error;
+    if (error !== "code_required" && error !== "code_invalid") return;
+    $("pw-code-box").hidden = false;
+    $("pw-code").value = "";
+    $("pw-code").focus();
+  }
+
   function initReset() {
     const form = $("reset-form");
     if (!form) return;
@@ -432,7 +441,7 @@
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true;
       setStatus("au.s.wait", "warn");
-      const r = await api("reset", { token, password, lang: lang() });
+      const r = await api("reset", { token, password, code: form.elements.code.value.trim(), lang: lang() });
       if (r.data && r.data.ok) {
         form.elements.password.value = "";
         form.hidden = true;
@@ -440,6 +449,7 @@
         return setStatus("au.reset.ok", "ok");
       }
       btn.disabled = false;
+      askCode(r);
       setStatus(r.data && r.data.error === "invalid_token" ? "au.reset.bad" : errKey(r), "bad");
     });
   }
@@ -447,6 +457,7 @@
   function initChange() {
     const form = $("change-form");
     if (!form) return;
+    if (me && me.admin) $("pw-code-box").hidden = false;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const current = form.elements.current.value;
@@ -457,12 +468,13 @@
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true;
       setStatus("au.s.wait", "warn");
-      const r = await api("password", { current, password, lang: lang() });
+      const r = await api("password", { current, password, code: form.elements.code.value.trim(), lang: lang() });
       btn.disabled = false;
       if (r.data && r.data.ok) {
         form.reset();
         return setStatus("au.chg.ok", "ok");
       }
+      askCode(r);
       setStatus(r.data && r.data.error === "invalid" ? "au.e.invalid_current" : errKey(r), "bad");
     });
   }

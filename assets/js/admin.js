@@ -372,7 +372,7 @@
 
   // ---------- вход и безопасность: способы второго шага (приложение и Telegram) ----------
   const MFA_ERR = {
-    invalid: "Неверный пароль или код.", rate: "Слишком много попыток. Подожди 15 минут.",
+    invalid: "Неверный пароль или код.", code_required: "Введи код 2FA.", code_invalid: "Код 2FA неверный или уже использован. Дождись следующего.",rate: "Слишком много попыток. Подожди 15 минут.",
     last_factor: "Это единственный способ подтверждения. Сначала включи другой.", not_enabled: "Этот способ сейчас не включён.",
     already_enabled: "Этот способ уже включён.", locked: "Вход админа временно закрыт: подожди 15 минут или напиши боту /unlock.",
     tg_unavailable: "Telegram сейчас недоступен.", mfa_unavailable: "На сервере нет ключа TOTP_KEY: резервные коды выпустить нельзя.", net: "Нет связи с сервером.",
@@ -382,6 +382,9 @@
     const msg = h("p", { class: "result", role: "status", "aria-live": "polite" });
     const say = (level, text) => { msg.dataset.level = level; msg.textContent = text; };
     const pw = h("input", { type: "password", id: "sec-pw", maxlength: "128", autocomplete: "current-password" });
+    const otp = h("input", { type: "text", id: "sec-otp", maxlength: "32", autocomplete: "one-time-code", spellcheck: "false" });
+    const creds = () => ({ password: pw.value, code: otp.value.trim() });
+    const wipe = () => { pw.value = ""; otp.value = ""; };
     const extra = h("div", { class: "sec-extra" });
     const need = () => { if (pw.value) return true; say("bad", "Введи пароль для подтверждения."); pw.focus(); return false; };
     const fail = (r) => say("bad", MFA_ERR[r.error] || `Не получилось (${r.error || r.status}).`);
@@ -391,9 +394,9 @@
 
     async function addApp() {
       if (!need()) return;
-      const r = await own("POST", "mfa/setup", { password: pw.value });
+      const r = await own("POST", "mfa/setup", creds());
       if (!r.ok) return fail(r);
-      pw.value = "";
+      wipe();
       const code = h("input", { type: "text", id: "sec-code", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" });
       extra.replaceChildren(h("p", {}, "Ключ для приложения (добавь вручную, тип «по времени»):"), h("p", {}, h("code", { id: "sec-secret" }, r.data.secret)),
         h("label", { for: "sec-code" }, "Код из приложения (6 цифр)"), code,
@@ -407,9 +410,9 @@
     let poll = null;
     async function addTg() {
       if (!need()) return;
-      const r = await own("POST", "mfa/tg/enable", { password: pw.value });
+      const r = await own("POST", "mfa/tg/enable", creds());
       if (!r.ok) return fail(r);
-      pw.value = "";
+      wipe();
       const num = h("output", { id: "sec-tgcode", class: "sec-num" }, String(r.data.code));
       extra.replaceChildren(h("p", {}, "Бот прислал шесть чисел. Нажми в Telegram это число (2 минуты):"), num);
       say("warn", "Жду подтверждения в Telegram…");
@@ -430,15 +433,15 @@
 
     const turnOff = (path, okText) => async () => {
       if (!need()) return;
-      const r = await own("POST", path, { password: pw.value });
-      pw.value = "";
+      const r = await own("POST", path, creds());
+      wipe();
       if (!r.ok) return fail(r);
       say("ok", okText); setTimeout(() => openTab("profile"), 900);
     };
     async function newCodes() {
       if (!need()) return;
-      const r = await own("POST", "mfa/recovery/new", { password: pw.value });
-      pw.value = "";
+      const r = await own("POST", "mfa/recovery/new", creds());
+      wipe();
       if (!r.ok) return fail(r);
       say("ok", "Новые коды выпущены, старые больше не работают."); showCodes(r.data.recovery);
     }
@@ -459,7 +462,8 @@
       row("sec-tg", "Telegram", !!f.tg, tgBtn, !me.tgBot && !f.tg ? "Бот на сервере не настроен." : f.tg && !f.app ? "Единственный способ: чтобы выключить, сначала подключи приложение." : null),
       row("sec-rec", "Резервные коды", null, button("Выпустить новые", newCodes, "btn small"),
         left === null ? null : left === 0 ? "Кодов не осталось. Выпусти новые и сохрани." : `Осталось: ${left}.${left <= 2 ? " Мало: выпусти новые." : ""}`),
-      h("label", { for: "sec-pw" }, "Пароль для подтверждения изменений"), pw, msg, extra);
+      h("label", { for: "sec-pw" }, "Пароль для подтверждения изменений"), pw,
+      h("label", { for: "sec-otp" }, "Код 2FA из приложения или резервный код"), otp, msg, extra);
   }
 
   async function profileView() {
