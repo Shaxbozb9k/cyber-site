@@ -13,6 +13,10 @@ export const payOn = (env) => !!(env.PAY_BOT_TOKEN && env.PAY_WEBHOOK_SECRET);
 // r2-1 — пробный урок с веб-лабораторией: бесплатный.
 export const paidLesson = (env, slug) => (slug !== "r2-1" && /^r\d/.test(slug)) || (payOn(env) && /^b[2-9]/.test(slug));
 
+// Временно: уроки Red и Blue открыты всем вошедшим без подписки. Экзамен остаётся по подписке.
+// Вернуть оплату: переменная TRACKS_PAID=1 в панели Cloudflare.
+export const tracksFree = (env) => env.TRACKS_PAID !== "1";
+
 // Номер аккаунта и тариф зашиты в счёт сервером: покупатель их изменить не может.
 export const invoicePayload = (uid, plan) => `sub:${uid}:${plan}`;
 export function parsePayload(text) {

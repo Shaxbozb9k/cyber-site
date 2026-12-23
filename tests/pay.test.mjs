@@ -57,9 +57,9 @@ test("бот оплаты: чужой секрет отклоняется, не�
 
 test("замок: без бота Blue бесплатный, с ботом платный кроме фундамента; Red платный всегда", async () => {
   const req = new Request("https://cyberzen.uz/academy", { headers: { Cookie: "cz_lang=ru" } });
-  const off = await access({ DB: d1(), ACADEMY_OPEN: "1" }, req);
+  const off = await access({ DB: d1(), ACADEMY_OPEN: "1", TRACKS_PAID: "1" }, req);
   assert.deepEqual(["b1-intro", "b2-1", "r0-1"].map(off.locked), [false, false, true]);
-  const env = { DB: d1(), ACADEMY_OPEN: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const env = { DB: d1(), ACADEMY_OPEN: "1", TRACKS_PAID: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
   const on = await access(env, req);
   assert.deepEqual(["b1-intro", "b2-1", "b5-1", "r0-1"].map(on.locked), [false, true, true, true]);
   const map = await (await mapPage(env, req)).text();
@@ -220,4 +220,11 @@ test("аккаунт: тариф и уведомления берутся из �
   const d = await (await get("__Secure-sid=abc")).json();
   assert.ok(d.until > now());
   assert.deepEqual(d.events.map((e) => [e.kind, e.how]), [["paid", "gift"], ["declined", undefined], ["signup", undefined]]);
+});
+
+test("временно бесплатно: уроки Red и Blue открыты без подписки, экзамен нет", async () => {
+  const env = { DB: d1(), ACADEMY_OPEN: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const a = await access(env, new Request("https://cyberzen.uz/academy"));
+  assert.deepEqual(["b2-1", "b5-1", "r0-1", "r2-2"].map(a.locked), [false, false, false, false]);
+  assert.equal(a.paid, false, "экзамен и статус подписки не меняются");
 });

@@ -49,7 +49,7 @@ test("r2-1 бесплатный, остальной Red team платный", ()
 });
 
 test("лаборатория: личный адрес и флаг, чужой флаг не засчитывается, старая закрывается", async () => {
-  const DB = db(), env = { DB, ACADEMY_OPEN: "1" };
+  const DB = db(), env = { DB, ACADEMY_OPEN: "1", TRACKS_PAID: "1" };
   assert.equal((await post(start, env, { slug: "r2-2", lang: "ru" })).status, 403);
   const first = await (await post(start, env, { slug: "r2-1", lang: "ru" })).json();
   assert.match(first.url, /^https:\/\/[0-9a-f]{32}\.cyberzen\.website\/$/);

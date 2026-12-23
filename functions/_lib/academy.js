@@ -3,7 +3,7 @@
 import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
 import { LESSONS, TRACKS } from "./academy-map.js";
-import { paidLesson, paidUntil, payOn, PLANS } from "./pay.js";
+import { paidLesson, paidUntil, payOn, PLANS, tracksFree } from "./pay.js";
 import { amountText, cardMethods, CURRENCIES, currencyOf, lastRequest, priceText, rates } from "./card.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
@@ -86,7 +86,7 @@ export async function access(env, request) {
   const uid = signed ? s.user.id : null;
   // paid: платные уроки открыты по действующей подписке, владельцу и на своём компьютере
   const paid = admin || local || (await paidUntil(env, uid)) > Date.now() / 1000;
-  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid, paid, locked: (slug) => !paid && paidLesson(env, slug) };
+  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid, paid, locked: (slug) => !paid && !tracksFree(env) && paidLesson(env, slug) };
 }
 
 // Верные ответы этого аккаунта на задания урока: номер задания -> ответ.

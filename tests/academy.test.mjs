@@ -249,7 +249,7 @@ test("карта: пройденный урок с галочкой, начат�
 test("платный раздел: Red team закрыт всем, кроме владельца", async () => {
   const session = { id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999 };
   const body = "<p>secret-red</p>\n[tasks]\n? a\n= 1\n[lab]\n{\"files\":{}}";
-  const env = { ACADEMY_OPEN: "1", DB: { prepare(sql) {
+  const env = { ACADEMY_OPEN: "1", TRACKS_PAID: "1", DB: { prepare(sql) {
     const q = { bind: () => q, run: async () => ({ meta: { changes: 1 } }),
       first: async () => (sql.includes("sessions") ? session : sql.includes("FROM lessons") ? { title: "t", body } : { count: 1 }),
       all: async () => ({ results: sql.startsWith("SELECT slug, lang") ? [{ slug: "r0-1", lang: "uz" }] : [] }) };
