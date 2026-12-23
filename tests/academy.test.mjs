@@ -36,7 +36,7 @@ test("академия закрыта: гость видит темы без с�
   const env = { DB: db(null) };
   const map = await (await mapPage(env, req("/academy"))).text();
   assert.doesNotMatch(map, /href="\/academy\/|<small>|<code>/);
-  for (const id of ["base", "blue", "red", "dfir", "web"]) assert.match(map, new RegExp(`href="#${id}"[\\s\\S]*id="${id}"`));
+  for (const id of ["base", "blue", "red", "dfir", "web", "frontend", "backend"]) assert.match(map, new RegExp(`href="#${id}"[\\s\\S]*id="${id}"`));
   assert.doesNotMatch(map, /name="robots"/); // описание курсов индексируется, уроки — нет
   const r = await lessonPage(env, req("/academy/network"), "network");
   assert.equal(r.status, 403);

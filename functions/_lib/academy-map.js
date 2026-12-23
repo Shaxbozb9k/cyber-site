@@ -148,6 +148,39 @@ export const TRACKS = [
       L("Уязвимые зависимости", "Zaif bog'liqliklar", "Vulnerable dependencies"),
     ]) },
   ] },
+  { id: "frontend", name: "Frontend", about: T("Интерфейс сайта: от HTML до React", "Sayt interfeysi: HTMLdan Reactgaça", "Website interfaces: from HTML to React"), levels: [
+    { title: T("Основы веба", "Veb asoslari", "Web basics"), lessons: numbered("fe1", [
+      L("Как работает веб", "Veb qanday işlaydi", "How the web works"), L("HTML: структура страницы", "HTML: sahifa tuzilişi", "HTML: page structure"),
+      L("Формы и доступность", "Formalar va qulaylik", "Forms and accessibility"), L("CSS: основы", "CSS asoslari", "CSS basics"),
+      L("Flexbox и Grid", "Flexbox va Grid", "Flexbox and Grid"), L("Адаптивная вёрстка", "Moslaşuvçan verstka", "Responsive layout"),
+    ]) },
+    { title: T("JavaScript", "JavaScript", "JavaScript"), lessons: numbered("fe2", [
+      L("Переменные, типы и функции", "Özgaruvçilar, turlar va funksiyalar", "Variables, types and functions"), L("Массивы и объекты", "Massivlar va obyektlar", "Arrays and objects"),
+      L("DOM и события", "DOM va hodisalar", "DOM and events"), L("fetch и асинхронность", "fetch va asinxronlik", "fetch and async code"),
+    ]) },
+    { title: T("Инструменты и React", "Vositalar va React", "Tools and React"), lessons: numbered("fe3", [
+      L("Git и GitHub", "Git va GitHub", "Git and GitHub"), L("npm и Vite", "npm va Vite", "npm and Vite"),
+      L("React: компоненты и состояние", "React: komponentlar va holat", "React: components and state"), L("TypeScript: начало", "TypeScript: boşlaniş", "TypeScript basics"),
+      L("Деплой сайта", "Saytni joylaş", "Deploying a site"), L("Защита фронтенда: XSS и CSRF", "Frontend himoyasi: XSS va CSRF", "Frontend security: XSS and CSRF"),
+    ]) },
+  ] },
+  { id: "backend", name: "Backend", about: T("Серверная часть на Python: API и базы данных", "Python’da server qismi: API va maʼlumotlar bazasi", "Server side in Python: APIs and databases"), levels: [
+    { title: T("Python и HTTP", "Python va HTTP", "Python and HTTP"), lessons: numbered("be1", [
+      L("Python: основы", "Python asoslari", "Python basics"), L("Функции, модули и pip", "Funksiyalar, modullar va pip", "Functions, modules and pip"),
+      L("Файлы и JSON", "Fayllar va JSON", "Files and JSON"), L("HTTP: методы и статусы", "HTTP: metodlar va statuslar", "HTTP methods and status codes"),
+      L("Первый сервер на FastAPI", "FastAPI’da birinçi server", "First FastAPI server"),
+    ]) },
+    { title: T("API и данные", "API va maʼlumotlar", "APIs and data"), lessons: numbered("be2", [
+      L("REST API", "REST API", "REST API"), L("Проверка входных данных", "Kiruvçi maʼlumotni tekşiriş", "Input validation"),
+      L("SQL: основы", "SQL asoslari", "SQL basics"), L("Проектирование базы", "Bazani loyihalaş", "Database design"),
+      L("Работа с базой из Python", "Python’dan baza bilan işlaş", "Using a database from Python"),
+    ]) },
+    { title: T("Надёжность и защита", "Işonçlilik va himoya", "Reliability and security"), lessons: numbered("be3", [
+      L("Регистрация и пароли", "Röyxatdan ötiş va parollar", "Sign-up and passwords"), L("Сессии и токены", "Sessiyalar va tokenlar", "Sessions and tokens"),
+      L("SQL-инъекции и права доступа", "SQL inyeksiya va kiriş huquqlari", "SQL injection and access control"), L("Тесты API", "API testlari", "API testing"),
+      L("Docker", "Docker", "Docker"), L("Деплой на сервер", "Serverga joylaş", "Deploying to a server"),
+    ]) },
+  ] },
 ];
 
 
