@@ -26,7 +26,7 @@ function d1() {
 const now = () => Math.floor(Date.now() / 1000);
 
 test("подписка: сроки складываются, повтор платежа не продлевает", async () => {
-  const env = { DB: d1() };
+  const env = { PAID_ON: "1", DB: d1() };
   const at = now();
   assert.equal(await paidUntil(env, 7), 0);
   assert.equal(await addPayment(env, { charge: "a", uid: 7, plan: "m1", stars: 500, tgUser: 1, at }), true);
@@ -40,7 +40,7 @@ test("подписка: сроки складываются, повтор пла
 
 test("бот оплаты: чужой секрет отклоняется, неверная сумма не проходит, оплата открывает доступ", async () => {
   const DB = d1(), sent = [];
-  const env = { DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const env = { PAID_ON: "1", DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init) => (sent.push([String(url).split("/").pop(), JSON.parse(init.body)]), new Response('{"ok":true}'));
   try {
@@ -57,9 +57,9 @@ test("бот оплаты: чужой секрет отклоняется, не�
 
 test("замок: без бота Blue бесплатный, с ботом платный кроме фундамента; Red платный всегда", async () => {
   const req = new Request("https://cyberzen.uz/academy", { headers: { Cookie: "cz_lang=ru" } });
-  const off = await access({ DB: d1(), ACADEMY_OPEN: "1", TRACKS_PAID: "1" }, req);
+  const off = await access({ PAID_ON: "1", DB: d1(), ACADEMY_OPEN: "1" }, req);
   assert.deepEqual(["b1-intro", "b2-1", "r0-1"].map(off.locked), [false, false, true]);
-  const env = { DB: d1(), ACADEMY_OPEN: "1", TRACKS_PAID: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const env = { PAID_ON: "1", DB: d1(), ACADEMY_OPEN: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
   const on = await access(env, req);
   assert.deepEqual(["b1-intro", "b2-1", "b5-1", "r0-1"].map(on.locked), [false, true, true, true]);
   const map = await (await mapPage(env, req)).text();
@@ -72,7 +72,7 @@ test("замок: без бота Blue бесплатный, с ботом пл�
 test("бот оплаты: меню кнопками под картинкой, язык запоминается", async () => {
   const DB = d1(), sent = [];
   DB.raw.exec(readFileSync("migrations/0015_paybot_lang.sql", "utf8"));
-  const env = { DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
+  const env = { PAID_ON: "1", DB, PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init) => (sent.push([String(url).split("/").pop(), JSON.parse(init.body)]), new Response('{"ok":true,"result":{"message_id":9}}'));
   const last = () => sent.at(-1)[1];
@@ -113,7 +113,7 @@ test("перевод на карту: заявка не открывает до�
   const DB = d1(), sent = [];
   DB.raw.exec("ALTER TABLE users ADD COLUMN email TEXT;");
   DB.raw.exec(readFileSync("migrations/0016_card_requests.sql", "utf8"));
-  const env = { DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "9860 0000 0000 0000" };
+  const env = { PAID_ON: "1", DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "9860 0000 0000 0000" };
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init) => (String(url).includes("cbu.uz") ? new Response('[{"Ccy":"USD","Rate":"12118.67","Nominal":"1","Date":"19.12.2026"},{"Ccy":"RUB","Rate":"145.74","Nominal":"1","Date":"19.12.2026"}]')
     : (sent.push(JSON.parse(init.body)), new Response('{"ok":true}')));
@@ -184,7 +184,7 @@ test("квитанция: принимается только JPEG, уходит
   DB.prepare = (sql) => (sql.includes("sessions")
     ? { bind() { return this; }, first: async () => ({ id: 7, email: "a@example.test", mfa_ok: 0, created_at: 9999999999, expires_at: 9999999999 }), run: async () => ({ meta: {} }) }
     : prepare(sql));
-  const env = { DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "0000 0000 0000 0000", ACADEMY_OPEN: "1" };
+  const env = { PAID_ON: "1", DB, TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", CARD_HUMO: "0000 0000 0000 0000", ACADEMY_OPEN: "1" };
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url).includes("cbu.uz")) return new Response("[]");
@@ -222,9 +222,12 @@ test("аккаунт: тариф и уведомления берутся из �
   assert.deepEqual(d.events.map((e) => [e.kind, e.how]), [["paid", "gift"], ["declined", undefined], ["signup", undefined]]);
 });
 
-test("временно бесплатно: уроки Red и Blue открыты без подписки, экзамен нет", async () => {
+test("временно бесплатно: всё открыто вошедшим, тарифы не продаются", async () => {
   const env = { DB: d1(), ACADEMY_OPEN: "1", PAY_BOT_TOKEN: "t", PAY_WEBHOOK_SECRET: "s" };
   const a = await access(env, new Request("https://cyberzen.uz/academy"));
   assert.deepEqual(["b2-1", "b5-1", "r0-1", "r2-2"].map(a.locked), [false, false, false, false]);
-  assert.equal(a.paid, false, "экзамен и статус подписки не меняются");
+  assert.equal(a.paid, false, "без входа экзамен не открывается");
+  const page = await (await subPage(env, new Request("https://cyberzen.uz/obuna", { headers: { Cookie: "cz_lang=ru" } }))).text();
+  assert.match(page, /Сейчас всё бесплатно/);
+  assert.doesNotMatch(page, /data-plan=|1400/);
 });

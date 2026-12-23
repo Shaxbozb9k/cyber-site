@@ -3,7 +3,7 @@
 import { getSession } from "./core.js";
 import { esc, htmlResponse, layout, sanitize } from "./render.js";
 import { LESSONS, TRACKS } from "./academy-map.js";
-import { paidLesson, paidUntil, payOn, PLANS, tracksFree } from "./pay.js";
+import { paidLesson, paidUntil, payOn, PLANS, allFree } from "./pay.js";
 import { amountText, cardMethods, CURRENCIES, currencyOf, lastRequest, priceText, rates } from "./card.js";
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
@@ -85,8 +85,9 @@ export async function access(env, request) {
   const signed = !!(s && (s.user.mfa === "ok" || s.user.mfa === "none"));
   const uid = signed ? s.user.id : null;
   // paid: платные уроки открыты по действующей подписке, владельцу и на своём компьютере
-  const paid = admin || local || (await paidUntil(env, uid)) > Date.now() / 1000;
-  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid, paid, locked: (slug) => !paid && !tracksFree(env) && paidLesson(env, slug) };
+  // allFree: временно всё бесплатно, поэтому вошедший считается оплатившим
+  const paid = admin || local || (allFree(env) && !!uid) || (await paidUntil(env, uid)) > Date.now() / 1000;
+  return { admin, visible: env.ACADEMY_OPEN === "1" || admin || local, reader: signed || local, uid, paid, locked: (slug) => !paid && !allFree(env) && paidLesson(env, slug) };
 }
 
 // Верные ответы этого аккаунта на задания урока: номер задания -> ответ.
@@ -294,7 +295,15 @@ async function cardForm(env, uid, lang, cur) {
       </form>\n`;
 }
 
+// Пока всё бесплатно, вместо тарифов и форм оплаты показывается одна строка.
+const FREE_PAGE = { ru: "Сейчас всё бесплатно: уроки и экзамен открыты без подписки.", uz: "Hozir hammasi bepul: darslar va imtihon obunasiz oçiq.", en: "Everything is free right now: lessons and the exam are open without a subscription." };
+
 export async function subPage(env, request) {
+  if (allFree(env)) {
+    const lang = langOf(request);
+    const body = head(UI.sub[lang], FREE_PAGE[lang]) + section(`      <p><a class="btn primary" href="/academy">${esc(UI.back[lang])}</a></p>`);
+    return respond(request, env, { title: `${UI.sub[lang]} — ${UI.title[lang]}`, body, canonical: "/obuna", active: "sub" });
+  }
   const lang = langOf(request);
   const a = await access(env, request);
   const t = (k) => esc(UI[k][lang]);

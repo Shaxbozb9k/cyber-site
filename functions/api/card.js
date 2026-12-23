@@ -2,6 +2,7 @@
 // Квитанция сразу уходит владельцу в Telegram и на сайте не сохраняется (в базе только номер файла в Telegram).
 import { allow, checkPost, fail, json, readJson, unb64 } from "../_lib/core.js";
 import { access, langOf } from "../_lib/academy.js";
+import { allFree } from "../_lib/pay.js";
 import { amountText, cardMethods, currencyOf, lastRequest, rates, requestText, sendReceipt, USD } from "../_lib/card.js";
 
 const MAX_BYTES = 1_500_000;
@@ -19,7 +20,7 @@ export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
   if (bad) return bad;
   const methods = cardMethods(env);
-  if (!methods.length) return fail("disabled", 503);
+  if (!methods.length || allFree(env)) return fail("disabled", 503);
   const a = await access(env, request);
   if (!a.uid) return fail("forbidden", 403);
   const b = await readJson(request, 2_100_000);

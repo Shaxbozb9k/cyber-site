@@ -1,13 +1,14 @@
 // POST /api/pay { plan } — счёт в Telegram Stars для вошедшего пользователя. Ответ: { ok: true, url }.
 import { allow, checkPost, fail, json, readJson } from "../_lib/core.js";
 import { access } from "../_lib/academy.js";
-import { invoicePayload, payOn, PLANS } from "../_lib/pay.js";
+import { invoicePayload, payOn, PLANS, allFree } from "../_lib/pay.js";
 import { tgApi } from "../_lib/telegram.js";
 
 export async function onRequestPost({ request, env }) {
   const bad = checkPost(request);
   if (bad) return bad;
-  if (!payOn(env)) return fail("disabled", 503);
+  // пока всё бесплатно, счета не выставляются
+  if (!payOn(env) || allFree(env)) return fail("disabled", 503);
   const a = await access(env, request);
   if (!a.uid) return fail("forbidden", 403);
   if (!(await allow(env, `pay:user:${a.uid}`, 10, 600))) return fail("rate", 429, { "Retry-After": "600" });

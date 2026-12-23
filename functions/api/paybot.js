@@ -1,14 +1,19 @@
 // POST /api/paybot — webhook платёжного бота. Управлять сайтом через него нельзя: он только принимает
 // оплату Stars, показывает меню под картинкой и передаёт владельцу вопросы по оплате.
 import { allow, fail, json, readJson, safeEqual } from "../_lib/core.js";
-import { addPayment, invoicePayload, parsePayload, payOn, PLANS } from "../_lib/pay.js";
+import { addPayment, invoicePayload, parsePayload, payOn, PLANS, allFree } from "../_lib/pay.js";
 import { ownerAlertsOn, tgApi, tgEscape } from "../_lib/telegram.js";
 
 const ok = () => json({ ok: true });
 const enc = new TextEncoder();
 const UPDATES = ["message", "pre_checkout_query", "callback_query"];
 
-const CHOOSE = "Выбери язык / Tilni tanlang / Choose a language";
+const FREE_TEXT = {
+  ru: "Сейчас всё на CyberZen бесплатно, платить не нужно.",
+  uz: "Hozir CyberZen-da hammasi bepul, töloviz kerak emas.",
+  en: "Everything on CyberZen is free right now, no payment needed.",
+};
+const CHOOSE ="Выбери язык / Tilni tanlang / Choose a language";
 const LANG_KEYS = [[
   { text: "🇷🇺 Русский", callback_data: "lang:ru" },
   { text: "🇺🇿 Oʻzbekcha", callback_data: "lang:uz" },
@@ -112,7 +117,9 @@ export async function onRequestPost({ request, env }) {
     const p = parsePayload(q.invoice_payload);
     const good = !!p && q.currency === "XTR" && q.total_amount === PLANS[p.plan].stars
       && !!(await env.DB.prepare("SELECT id FROM users WHERE id = ?1").bind(p.uid).first());
-    await tgApi(bot, "answerPreCheckoutQuery", { pre_checkout_query_id: q.id, ok: good, ...(good ? {} : { error_message: await t("bad", q.from) }) });
+    // пока всё бесплатно, деньги не списываются даже по старому счёту
+    const error = allFree(env) ? FREE_TEXT[await userLang(env, q.from)] : good ? null : await t("bad", q.from);
+    await tgApi(bot, "answerPreCheckoutQuery", { pre_checkout_query_id: q.id, ok: !error, ...(error ? { error_message: error } : {}) });
     return ok();
   }
 
@@ -131,6 +138,10 @@ export async function onRequestPost({ request, env }) {
       name = "home";
     }
     const l = chosen || (await userLang(env, cq.from));
+    if (allFree(env) && name !== "support") {
+      await say(msg.chat.id, FREE_TEXT[l]);
+      return ok();
+    }
     const buy = /^buy:(m1|m3|m6|y1)$/.exec(name)?.[1];
     if (buy) {
       await say(msg.chat.id, nickPrompt(l, buy), { reply_markup: { force_reply: true } });
@@ -176,6 +187,10 @@ export async function onRequestPost({ request, env }) {
     return ok();
   }
   const l = await userLang(env, m.from);
+  if (allFree(env)) {
+    await say(m.chat.id, FREE_TEXT[l]);
+    return ok();
+  }
   // ответ с никнеймом: находим аккаунт и присылаем счёт в Stars прямо сюда
   const plan = text && !text.startsWith("/") ? promptPlan(m.reply_to_message?.text) : null;
   if (plan) {
