@@ -190,6 +190,17 @@ export const TRACKS = [
       L("SQL-инъекции и права доступа", "SQL inyeksiya va kiriş huquqlari", "SQL injection and access control"), L("Тесты API", "API testlari", "API testing"),
       L("Docker", "Docker", "Docker"), L("Деплой на сервер", "Serverga joylaş", "Deploying to a server"),
     ]) },
+    { title: T("Базы данных глубже", "Bazalar chuqurroq", "Databases in depth"), lessons: numbered("be4", [
+      same("PostgreSQL"), L("ORM: SQLAlchemy", "ORM: SQLAlchemy", "ORM: SQLAlchemy"),
+      L("Транзакции и ACID", "Tranzaksiyalar va ACID", "Transactions and ACID"), L("Индексы и проблема N+1", "İndekslar va N+1 muammosi", "Indexes and the N+1 problem"),
+      L("Миграции: Alembic", "Migratsiyalar: Alembic", "Migrations: Alembic"),
+    ]) },
+    { title: T("Масштаб и архитектура", "Miqyos va arxitektura", "Scale and architecture"), lessons: numbered("be5", [
+      L("Redis и кэширование", "Redis va keşlaş", "Redis and caching"), same("CORS / CSP"),
+      same("WebSocket / SSE"), L("Очереди сообщений", "Xabarlar navbati", "Message queues"),
+      L("Устойчивость: таймауты и повторы", "Bardoşlilik: taymaut va takror", "Resilience: timeouts and retries"), L("NoSQL и MongoDB", "NoSQL va MongoDB", "NoSQL and MongoDB"),
+      L("Монолит и микросервисы", "Monolit va mikroxizmatlar", "Monolith and microservices"),
+    ]) },
   ] },
   { id: "devops", name: "DevOps", about: T("Серверы, контейнеры, автоматизация и наблюдение", "Serverlar, konteynerlar, avtomatlaştiriş va monitoring", "Servers, containers, automation and monitoring"), levels: [
     { title: T("Сервер и терминал", "Server va terminal", "Server and terminal"), lessons: numbered("do1", [
