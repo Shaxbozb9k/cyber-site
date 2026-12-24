@@ -191,6 +191,25 @@ export const TRACKS = [
       L("Docker", "Docker", "Docker"), L("Деплой на сервер", "Serverga joylaş", "Deploying to a server"),
     ]) },
   ] },
+  { id: "devops", name: "DevOps", about: T("Серверы, контейнеры, автоматизация и наблюдение", "Serverlar, konteynerlar, avtomatlaştiriş va monitoring", "Servers, containers, automation and monitoring"), levels: [
+    { title: T("Сервер и терминал", "Server va terminal", "Server and terminal"), lessons: numbered("do1", [
+      L("Linux на сервере", "Serverda Linux", "Linux on a server"), L("Скрипты Bash", "Bash skriptlari", "Bash scripts"),
+      L("Процессы и мониторинг", "Jarayonlar va monitoring", "Processes and monitoring"), L("Сетевые инструменты", "Tarmoq vositalari", "Networking tools"),
+    ]) },
+    { title: T("Веб-серверы и контейнеры", "Veb-serverlar va konteynerlar", "Web servers and containers"), lessons: numbered("do2", [
+      L("Nginx и Caddy", "Nginx va Caddy", "Nginx and Caddy"), L("Reverse proxy и балансировка", "Reverse proxy va balanslaş", "Reverse proxy and load balancing"),
+      L("Docker: сети и тома", "Docker: tarmoqlar va tomlar", "Docker: networks and volumes"), same("Docker Compose"),
+    ]) },
+    { title: T("Автоматизация", "Avtomatlaştiriş", "Automation"), lessons: numbered("do3", [
+      L("CI/CD с GitHub Actions", "GitHub Actions bilan CI/CD", "CI/CD with GitHub Actions"), L("Секреты", "Mahfiy qiymatlar", "Secrets"),
+      same("Ansible"), same("Terraform"),
+    ]) },
+    { title: T("Наблюдение и облака", "Monitoring va bulut", "Observability and cloud"), lessons: numbered("do4", [
+      L("Логи", "Loglar", "Logs"), L("Prometheus и Grafana", "Prometheus va Grafana", "Prometheus and Grafana"),
+      L("Резервные копии", "Zaxira nusxalar", "Backups"), L("Облачные провайдеры", "Bulut provayderlari", "Cloud providers"),
+      L("Kubernetes: основы", "Kubernetes asoslari", "Kubernetes basics"), L("Kubernetes: обновления и настройки", "Kubernetes: yangilaş va sozlamalar", "Kubernetes: updates and settings"),
+    ]) },
+  ] },
 ];
 
 
