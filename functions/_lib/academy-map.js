@@ -57,6 +57,17 @@ export const TRACKS = [
       at("b1-tcpdump", same("tcpdump")),
       at("b1-regex", L("Регулярные выражения", "Regulyar ifodalar", "Regular expressions")),
     ] },
+    { title: T("Сети", "Tarmoqlar", "Networking"), lessons: numbered("b1-net", [
+      L("Модели OSI и TCP/IP", "OSI va TCP/IP modellari", "OSI and TCP/IP models"), L("IP-адреса и подсети", "IP manzillar va ost tarmoqlar", "IP addresses and subnets"),
+      L("Службы сети: DHCP, DNS, NTP, ARP", "Tarmoq xizmatlari: DHCP, DNS, NTP, ARP", "Network services: DHCP, DNS, NTP, ARP"), L("VLAN, DMZ, VPN и топологии", "VLAN, DMZ, VPN va topologiyalar", "VLAN, DMZ, VPN and topologies"),
+    ]) },
+    { title: T("Сетевые атаки", "Tarmoq hujumlari", "Network attacks"), lessons: numbered("b1-atk", [
+      L("MITM, подмена и DoS", "MITM, soxtalaştiriş va DoS", "MITM, spoofing and DoS"), L("Безопасность Wi-Fi", "Wi-Fi xavfsizligi", "Wi-Fi security"),
+    ]) },
+    { title: T("Криптография", "Kriptografiya", "Cryptography"), lessons: numbered("b1-cry", [
+      L("Шифрование и обмен ключами", "Şifrlaş va kalit almaşiş", "Encryption and key exchange"), L("Хеши, пароли и подписи", "Xeş, parollar va imzo", "Hashes, passwords and signatures"),
+      L("Сертификаты, PKI и TLS", "Sertifikatlar, PKI va TLS", "Certificates, PKI and TLS"),
+    ]) },
   ] },
   { id: "blue", name: "Blue team", about: T("Защита: найти атаку и отреагировать", "Himoya: hujumni topiş va javob qaytariş", "Defence: detect attacks and respond"), levels: [
     { title: T("Инструменты SOC", "SOC vositalari", "SOC tools"), lessons: numbered("b2", [
