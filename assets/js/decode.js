@@ -1024,7 +1024,7 @@
   // help по группам; названия инструментов берутся из кнопок, свои подписи только у служебных команд.
   // base64, sha256 и sha256file повторяют enc/dec, hash и filehash: в списке их нет, но команды работают.
   const HELP = [
-    ["Сеть", ["ip", "subnet", "ports"]],
+    ["Сеть", ["ip", "ipconfig", "subnet", "ports"]],
     ["Кодирование", ["enc", "dec", "auto", "conv"]],
     ["Защита", ["url", "hash", "cipher", "jwt", "pwd", "gen 20"]],
     ["Экраны", ["photo", "filehash", "filetype", "mail", "headers", "diff", "json"]],
@@ -1034,6 +1034,7 @@
     "gen 20": "сгенерировать пароль", "key СЛОВО": "ключ для cipher и hash", "charset windows-1251": "кодировка символов",
     check: "проверить, раскодируется ли обратно", help: "этот список", clear: "очистить экран",
     whoami: "что сайт видит о тебе", "man ip": "что делает команда", history: "введённые команды", date: "дата и время",
+    ipconfig: "твой IP и провайдер",
   };
   // пример для man; нет в списке — пример это сама команда
   const EXAMPLE = {
@@ -1069,6 +1070,23 @@
       line("Часовой пояс", Intl.DateTimeFormat().resolvedOptions().timeZone || "—"),
     ]);
     note("Это видит любой сайт, который ты открываешь.");
+  }
+
+  // ip a / ipconfig: внешний адрес и чья это сеть. Локальный адрес и SIM-карту браузер сайту не отдаёт,
+  // тип связи сообщают только некоторые браузеры (в основном Chrome на Android).
+  const LINKS = { wifi: "Wi-Fi", ethernet: "Ethernet", cellular: "мобильная сеть (SIM)", bluetooth: "Bluetooth" };
+  async function myNet() {
+    const wait = print("считаю…", "cyt-wait");
+    const d = await fetch("/api/public/ip?q=me", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null);
+    wait.remove();
+    if (!d?.ok) return note(d?.error || "Сервер не ответил. Проверь интернет и попробуй ещё раз.");
+    await reveal([
+      line("IP-адрес", d.ip),
+      line("Провайдер или оператор", d.org || "источник не ответил"),
+      line("Номер AS", d.asn ? `AS${d.asn}` : "источник не ответил"),
+      line("Тип связи", LINKS[navigator.connection?.type] || "браузер не сообщает"),
+    ]);
+    note("Это внешний адрес: его видят сайты. Локальный адрес (192.168…) браузер не отдаёт. С VPN здесь будет сеть VPN.");
   }
 
   function date() {
@@ -1116,6 +1134,7 @@
     if (word === "history" && !rest) return showHistory();
     if (word === "date" && !rest) return date();
     if (word === "man") return man(rest);
+    if (/^(ipconfig|ifconfig)$/.test(word) || (word === "ip" && /^(a|addr|address|config)$/i.test(rest))) return myNet();
     if (word === "check" && !rest) return checkBack();
     if (word === "key") { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
     if (word === "charset") {

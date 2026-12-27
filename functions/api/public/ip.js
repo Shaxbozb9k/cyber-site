@@ -34,6 +34,11 @@ const fields = (rows) => (rows && rows.length ? rows[0].split("|").map((x) => x.
 
 export async function onRequestGet({ request, env }) {
   const q = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase();
+  // «ip a»: свой адрес и сеть. Всё это Cloudflare уже знает о запросе, наружу ничего не спрашиваем
+  if (q === "me") {
+    const cf = request.cf || {};
+    return json({ ok: true, ip: clientIp(request), org: cf.asOrganization || null, asn: cf.asn || null });
+  }
   if (!q || q.length > 253) return fail("Введи IPv4-адрес или домен.");
   let octets = parseV4(q), domain = null, all = null;
   if (!octets) {

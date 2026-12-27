@@ -44,6 +44,13 @@ test("ip: мусор отклоняется, домен разрешается",
   assert.equal(parseV4("1.2.3"), null);
   assert.equal(isSpecial([172, 32, 0, 1]), false);
 });
+test("ip: me отдаёт свой адрес и сеть, никого не спрашивая", async () => {
+  fakeDns(); asked.length = 0;
+  const request = new Request("https://x.test/api/public/ip?q=me", { headers: { "CF-Connecting-IP": "2001:db8::1" } });
+  Object.defineProperty(request, "cf", { value: { asn: 64500, asOrganization: "Test Telecom" } });
+  assert.deepEqual(await (await onRequestGet({ request, env: {} })).json(), { ok: true, ip: "2001:db8::1", org: "Test Telecom", asn: 64500 });
+  assert.equal(asked.length, 0);
+});
 test("ip: раздел открыт всем, а сверх лимита отказ и наружу ничего не уходит", async () => {
   const get = (env) => onRequestGet({ request: new Request("https://x.test/api/public/ip?q=8.8.8.8"), env });
   const db = (count) => ({ DB: { prepare: () => ({ bind: () => ({ first: async () => ({ count }) }) }) } });
