@@ -251,7 +251,7 @@ export async function mapPage(env, request) {
   const trackName = (t) => esc(t.name[lang] || t.name);
   const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${trackName(t)}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
-    const top = `      <div class="ac-track" id="${t.id}"><h2>${trackName(t)}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
+    const top = `      <div class="ac-track" id="${t.id}"><a class="ac-back" href="#kurslar">${esc(UI.back[lang])}</a><h2>${trackName(t)}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
     // закрытые уроки не показываются: вместо них одно приглашение оформить подписку
     const shut = t.levels.filter((l) => l.lessons.some((x) => a.locked(x.id)));
     const lock = shut.length ? `\n      <div class="ac-lock"><p><b>${esc(UI.paidText[lang])}</b></p><a class="btn primary" href="/obuna">${esc(UI.subscribe[lang])}</a></div>` : "";
@@ -263,9 +263,10 @@ export async function mapPage(env, request) {
     return `${top}\n${levels}${lock}${exam}\n      </div>`;
   }).join("\n");
   const closed = a.visible ? "" : `\n      <p class="tool-note">${esc(UI.closed[lang])}</p>\n      <p><a class="btn outline" href="/login">${esc(UI.login[lang])}</a></p>`;
-  const body = head(title, UI.lead[lang])
+  // выбран курс (есть якорь): обзор прячется стилями, остаются только его темы
+  const body = `    <div class="ac-home">\n` + head(title, UI.lead[lang])
     + section(`      <p class="ac-total">${LESSONS.length} ${esc(UI.count[lang])} · ${TRACKS.length} ${esc(UI.dirs[lang])}</p>\n      <div class="ac-dirs" id="kurslar">${cards}</div>\n      <p class="tool-note">${esc(UI.pick[lang])}</p>${closed}`)
-    + section(`      <div class="ac-grid">\n${tracks}\n      </div>`);
+    + `\n    </div>\n    <div class="ac-view">` + section(`      <div class="ac-grid">\n${tracks}\n      </div>`) + `\n    </div>`;
   const canonical = new URL(request.url).hostname.startsWith("academy.") ? "/" : "/academy";
   return respond(request, env, { title, body, canonical, noindex: false });
 }

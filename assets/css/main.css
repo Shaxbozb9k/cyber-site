@@ -935,12 +935,34 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }
 .ac-dirs { display: grid; gap: 1rem; margin: 1.5rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ac-num { margin-top: auto; font: 600 .8rem var(--mono); color: var(--red-text); }
-/* темы курса видны только после клика по его карточке */
+/* темы курса видны только после клика по его карточке, и тогда вместо обзора */
 .ac-grid .ac-track:not(:target) { display: none; }
-main:has(#blue:target) .ac-dirs a[href="#blue"] { border-color: var(--red); }
-main:has(#red:target) .ac-dirs a[href="#red"] { border-color: var(--red); }
-main:has(#dfir:target) .ac-dirs a[href="#dfir"] { border-color: var(--red); }
-main:has(#web:target) .ac-dirs a[href="#web"] { border-color: var(--red); }
+main:has(.ac-track:target) .ac-home, main:not(:has(.ac-track:target)) .ac-view { display: none; }
+.ac-grid { grid-template-columns: minmax(0, 1fr); }
+.ac-back { display: inline-block; margin: 0 0 1.25rem; color: var(--muted); text-decoration: none; }
+.ac-back:hover { color: var(--ink); }
+.ac-track h2 { font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.ac-track > p { margin-bottom: 2rem; }
+.ac-level { border: 0; margin: 0 0 2rem; }
+.ac-level summary { display: flex; align-items: center; gap: .75rem; padding: 0 0 .7rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); font: 700 1.15rem var(--sans); list-style: none; }
+.ac-level summary::-webkit-details-marker { display: none; }
+.ac-level summary span { float: none; margin-left: auto; font: 600 .85rem var(--mono); color: var(--muted); }
+.ac-level summary::after { content: "+"; width: 1rem; text-align: center; color: var(--muted); }
+.ac-level[open] summary::after { content: "−"; }
+.ac-level ol { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); padding: 0; list-style: none; counter-reset: ac; }
+.ac-level li { position: relative; display: flex; flex-direction: column; gap: .5rem; min-width: 0; margin: 0; padding: 1rem 1.1rem; background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; counter-increment: ac; }
+.ac-level li::before { content: counter(ac, decimal-leading-zero); font: 700 .8rem var(--mono); color: var(--red-text); }
+.ac-level li a { color: var(--ink); font: 600 1rem/1.45 var(--sans); text-decoration: none; }
+.ac-level li a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; } /* нажимается вся карточка */
+.ac-level li.ready:hover, .ac-level li.ready:focus-within { border-color: var(--red); }
+.ac-level li.soon { border-style: dashed; }
+.ac-level li.soon span { color: var(--muted); }
+.ac-level li code { position: absolute; top: .9rem; right: 1rem; font-size: .72rem; color: var(--muted); background: none; border: 0; padding: 0; }
+.ac-level li .tag { align-self: flex-start; }
+.ac-level li > a, .ac-level li > span { flex: 1; }
+.ac-level li > .tag + code { bottom: auto; }
+.ac-level small { display: block; color: var(--muted); }
+.ac-level .ac-row { display: flex; flex: 1; flex-direction: column; justify-content: space-between; align-items: stretch; gap: .75rem; }
 /* задания с полем ответа */
 .ac-tasks { max-width: 68ch; margin: 2.5rem 0; }
 .ac-tasks h2 { font: 800 1.35rem var(--display); margin: 0 0 .5rem; }
