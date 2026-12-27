@@ -234,9 +234,7 @@ def build_decode():
       </div>
     </section>
 
-    <div class="cy-zone">
-    <div class="cy-lock" id="cy-lock"><div><p class="cy-lock-t">Ведутся работы</p><p>Инструменты скоро заработают.</p></div></div>
-    <div class="tm cy-shell" id="cy-tool" inert>
+    <div class="tm cy-shell" id="cy-tool">
       <div class="wrap">
         <div class="tm-modes" hidden>
 {modes}
@@ -268,7 +266,7 @@ def build_decode():
       </div>
     </div>
 
-    <section class="ap" id="cy-app" hidden inert>
+    <section class="ap" id="cy-app" hidden>
       <div class="wrap">
         <p class="ap-back"><a href="/cyphern">← все инструменты</a></p>
 {heads}
@@ -317,15 +315,14 @@ def build_decode():
       </div>
     </section>
 
-    <section class="section" id="cy-cats" inert>
+    <section class="section" id="cy-cats">
       <div class="wrap">
         <h2 class="slash">Категории инструментов</h2>
         <div class="cy-grid">
 {cards}
         </div>
       </div>
-    </section>
-    </div>"""
+    </section>"""
     return page(title=f"CYPHERN: кодирование, шифры, хеши — {SITE_NAME}",
                 desc="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.",
                 body=body, active="decode", scripts=("hashlib.js", "analyze.js", "tools-text.js", "tools-net.js", "tools-check.js", "tools-files.js", "decode.js", "land.js", "countries.js", "globe.js"), canonical="cyphern", body_class="page-term")

@@ -664,15 +664,6 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .cy-card:hover, .cy-card:focus-within { transform: translateY(-6px); box-shadow: 0 10px 26px rgba(225, 29, 46, .28); }
 .cy-card:hover .cy-ico, .cy-card:focus-within .cy-ico { transform: scale(1.12) rotate(-6deg); border-color: var(--red); color: var(--red-text); background-color: rgba(225, 29, 46, .12); }
 .cy-card:hover .cy-go, .cy-card:focus-within .cy-go { transform: translateX(7px); }
-/* CYPHERN пока закрыт: табличка поверх терминала и карточек, под ней ничего не нажимается (inert) */
-.cy-zone { position: relative; }
-.cy-lock { position: absolute; inset: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-start; padding: 7rem 1rem 1rem; }
-.cy-lock[hidden] { display: none; }
-.cy-lock > div { position: sticky; top: 7rem; background: var(--red); color: #fff; text-align: center; padding: 1.5rem 2rem; box-shadow: 0 1rem 3rem #000c; }
-.cy-lock p { margin: .5rem 0 0; font: 500 1rem/1.5 var(--mono); }
-.cy-lock .cy-lock-t { margin: 0; font: 800 clamp(1.6rem, 5vw, 3rem)/1.15 var(--display); }
-#cy-tool[inert], #cy-cats[inert], #cy-app[inert] { opacity: .25; filter: grayscale(1) blur(2px); }
-
 /* экраны с полями: файлы, письма, сравнение, JSON (без оформления под терминал) */
 .ap { padding: 2rem 0 4rem; min-height: 60vh; color: var(--ink); }
 .ap [hidden] { display: none !important; }

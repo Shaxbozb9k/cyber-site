@@ -973,7 +973,6 @@
     status.textContent = saved[mode]?.note || "";
   };
   async function runApp() {
-    if (locked) return;
     const m = mode, file = FILE_TOOLS[m] ? lastFile : undefined;
     if (FILE_TOOLS[m] && !file) return;
     if (m === "diff") ST.text2 = $("ap-new").value;
@@ -1072,7 +1071,7 @@
       return exec(made);
     }
     // команда открывает отдельный экран; текст после неё переносится в поле
-    if (appModes.includes(word) && !locked) {
+    if (appModes.includes(word)) {
       open(word);
       if (rest && INPUT[word]) { $(INPUT[word]).value = rest; if (word !== "diff") await runApp(); }
       return;
@@ -1112,9 +1111,7 @@
     if (bad.length) print(`✗ ${bad.join(", ")}`, "cyt-note");
   }
 
-  let locked = true; // раздел ещё не запущен: работает только локально и для админа
   const submit = () => {
-    if (locked) return;
     const value = inp.value;
     inp.value = ""; inp.classList.remove("cyt-secret"); size();
     if (value && !/^\s*(pwd|key)\s/i.test(value)) { history_.push(value); at = history_.length; }
@@ -1175,7 +1172,7 @@
     view(groupOf(m) !== "shell"); setMode(m);
   };
   // Без якоря и с якорем команды (#ip) виден общий терминал с карточками, с якорем карточки — только её экран.
-  const view = (card) => { // пока закрыто, глобус и карточки всегда на месте
+  const view = (card) => {
     $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").hidden = card; app.hidden = !card; };
   const fromHash = () => {
     const h = location.hash.slice(1);
@@ -1183,7 +1180,6 @@
     if (!h) { view(false); setMode("enc"); return; }
     if (!btnOf(m)) return; // чужие якоря (например, #main) ничего не меняют
     const card = groupOf(m) !== "shell";
-    if (card && locked) return;
     view(card); setMode(m);
     if (card) window.scrollTo(0, 0);
     else { $("cy-tool").scrollIntoView(); inp.focus({ preventScroll: true }); }
@@ -1199,22 +1195,7 @@
   const handed = safe(() => sessionStorage.getItem("cz-text"));
   if (handed) safe(() => sessionStorage.removeItem("cz-text"));
   fromHash();
-
-  async function mayUse() {
-    if (["localhost", "127.0.0.1"].includes(location.hostname)) return true;
-    try {
-      const { user } = await (await fetch("/api/me", { credentials: "same-origin" })).json();
-      return !!(user && user.admin && user.mfa === "ok");
-    } catch (_) { return false; }
-  }
-  mayUse().then((yes) => {
-    if (!yes) return;
-    locked = false;
-    $("cy-lock").hidden = true;
-    $("cy-tool").inert = false; $("cy-cats").inert = false; app.inert = false;
-    fromHash();
-    if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
-  });
+  if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
 
   // Открыто для проверки схем из консоли браузера.
   window.CZDecode = { SCHEMES, toBytes, punyEncode, punyDecode, base32enc, base32dec, base45enc, base45dec, ascii85enc, ascii85dec, qpEnc, qpDec };

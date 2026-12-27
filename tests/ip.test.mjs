@@ -44,9 +44,12 @@ test("ip: мусор отклоняется, домен разрешается",
   assert.equal(parseV4("1.2.3"), null);
   assert.equal(isSpecial([172, 32, 0, 1]), false);
 });
-test("ip: пока раздел не запущен, посторонний получает отказ и ничего не спрашивается", async () => {
-  fakeDns(); asked.length = 0;
-  const res = await onRequestGet({ request: new Request("https://x.test/api/public/ip?q=8.8.8.8"), env: {} });
-  assert.equal(res.status, 403);
+test("ip: раздел открыт всем, а сверх лимита отказ и наружу ничего не уходит", async () => {
+  const get = (env) => onRequestGet({ request: new Request("https://x.test/api/public/ip?q=8.8.8.8"), env });
+  const db = (count) => ({ DB: { prepare: () => ({ bind: () => ({ first: async () => ({ count }) }) }) } });
+  fakeDns();
+  assert.equal((await get(db(40))).status, 200);
+  asked.length = 0;
+  assert.equal((await get(db(41))).status, 429);
   assert.equal(asked.length, 0);
 });
