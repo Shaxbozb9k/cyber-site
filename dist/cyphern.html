@@ -9,29 +9,29 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
-  <script src="/assets/js/i18n-dict.js?v=702c32e5dc"></script>
-  <script src="/assets/js/i18n.js?v=702c32e5dc"></script>
+  <script src="/assets/js/i18n-dict.js?v=1947fb7ea8"></script>
+  <script src="/assets/js/i18n.js?v=1947fb7ea8"></script>
   <title>CYPHERN: кодирование, шифры, хеши — CyberZen</title>
   <meta name="description" content="CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, поиск по IP, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты.">
   <link rel="canonical" href="https://cyberzen.uz/cyphern">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Onest:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=702c32e5dc">
-  <script src="/assets/js/main.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/auth.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/search.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/account-sub.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/hashlib.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/analyze.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/tools-text.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/tools-net.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/tools-check.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/tools-files.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/decode.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/land.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/countries.js?v=702c32e5dc" defer></script>
-  <script src="/assets/js/globe.js?v=702c32e5dc" defer></script>
+  <link rel="stylesheet" href="/assets/css/main.css?v=1947fb7ea8">
+  <script src="/assets/js/main.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/auth.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/search.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/account-sub.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/hashlib.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/analyze.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/tools-text.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/tools-net.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/tools-check.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/tools-files.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/decode.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/land.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/countries.js?v=1947fb7ea8" defer></script>
+  <script src="/assets/js/globe.js?v=1947fb7ea8" defer></script>
 </head>
 <body class="page-term">
   <div class="loader" id="loader" aria-hidden="true"><div class="ld-box"><p class="ld-line">cyberzen:~$ <span class="ld-cmd">loading</span><span class="ld-dots"></span><i class="ld-caret"></i></p><div class="ld-bar"><b></b></div></div></div>
@@ -74,50 +74,21 @@
     <div class="cy-lock" id="cy-lock"><div><p class="cy-lock-t">Ведутся работы</p><p>Инструменты скоро заработают.</p></div></div>
     <div class="tm cy-shell" id="cy-tool" inert>
       <div class="wrap">
-        <p class="tm-back"><a href="/cyphern">← общий терминал</a></p>
-        <div class="tm-sec" data-sec="shell">
-          <h2 class="tm-h1">Терминал</h2>
-          <p class="tm-lead">Все команды в одном окне.</p>
-        </div>
-        <div class="tm-sec" data-sec="files" hidden>
-          <h2 class="tm-h1">Файлы</h2>
-          <p class="tm-lead">Метаданные фото, хеш и настоящий тип файла.</p>
-        </div>
-        <div class="tm-sec" data-sec="mail" hidden>
-          <h2 class="tm-h1">Письма и сайты</h2>
-          <p class="tm-lead">Разбор заголовков письма и HTTP-заголовков сайта.</p>
-        </div>
-        <div class="tm-sec" data-sec="diff" hidden>
-          <h2 class="tm-h1">Сравнение</h2>
-          <p class="tm-lead">Что изменилось между двумя текстами.</p>
-        </div>
-        <div class="tm-sec" data-sec="json" hidden>
-          <h2 class="tm-h1">JSON</h2>
-          <p class="tm-lead">Форматирование и проверка JSON.</p>
-        </div>
-        <div class="tm-modes" role="group" aria-label="Инструмент">
-          <button class="mode" type="button" data-mode="ip" data-group="shell" aria-pressed="false">Поиск по IP</button>
-          <button class="mode" type="button" data-mode="subnet" data-group="shell" aria-pressed="false">Подсети</button>
-          <button class="mode" type="button" data-mode="ports" data-group="shell" aria-pressed="false">Порты</button>
-          <button class="mode" type="button" data-mode="enc" data-group="shell" aria-pressed="true">Кодирование</button>
-          <button class="mode" type="button" data-mode="dec" data-group="shell" aria-pressed="false">Декодирование</button>
-          <button class="mode" type="button" data-mode="auto" data-group="shell" aria-pressed="false">Авто-декодер</button>
-          <button class="mode" type="button" data-mode="conv" data-group="shell" aria-pressed="false">Числа, даты, цвета</button>
-          <button class="mode" type="button" data-mode="base64" data-group="shell" aria-pressed="false">Base64</button>
-          <button class="mode" type="button" data-mode="hash" data-group="shell" aria-pressed="false">Хеши и HMAC</button>
-          <button class="mode" type="button" data-mode="sha256" data-group="shell" aria-pressed="false">SHA-256</button>
-          <button class="mode" type="button" data-mode="cipher" data-group="shell" aria-pressed="false">Шифры</button>
-          <button class="mode" type="button" data-mode="phish" data-group="shell" aria-pressed="false">Фишинг</button>
-          <button class="mode" type="button" data-mode="jwt" data-group="shell" aria-pressed="false">JWT</button>
-          <button class="mode" type="button" data-mode="pwd" data-group="shell" aria-pressed="false">Пароль</button>
-          <button class="mode" type="button" data-mode="photo" data-group="files" aria-pressed="false" hidden>Метаданные фото</button>
-          <button class="mode" type="button" data-mode="filehash" data-group="files" aria-pressed="false" hidden>Хеш файла</button>
-          <button class="mode" type="button" data-mode="sha256file" data-group="files" aria-pressed="false" hidden>SHA-256 файла</button>
-          <button class="mode" type="button" data-mode="filetype" data-group="files" aria-pressed="false" hidden>Тип файла</button>
-          <button class="mode" type="button" data-mode="mail" data-group="mail" aria-pressed="false" hidden>Разбор письма</button>
-          <button class="mode" type="button" data-mode="headers" data-group="mail" aria-pressed="false" hidden>Заголовки сайта</button>
-          <button class="mode" type="button" data-mode="diff" data-group="diff" aria-pressed="false" hidden>Сравнение</button>
-          <button class="mode" type="button" data-mode="json" data-group="json" aria-pressed="false" hidden>JSON</button>
+        <div class="tm-modes" hidden>
+          <button type="button" data-mode="ip" data-group="shell">Поиск по IP</button>
+          <button type="button" data-mode="subnet" data-group="shell">Подсети</button>
+          <button type="button" data-mode="ports" data-group="shell">Порты</button>
+          <button type="button" data-mode="enc" data-group="shell">Кодирование</button>
+          <button type="button" data-mode="dec" data-group="shell">Декодирование</button>
+          <button type="button" data-mode="auto" data-group="shell">Авто-декодер</button>
+          <button type="button" data-mode="conv" data-group="shell">Числа, даты, цвета</button>
+          <button type="button" data-mode="base64" data-group="shell">Base64</button>
+          <button type="button" data-mode="hash" data-group="shell">Хеши и HMAC</button>
+          <button type="button" data-mode="sha256" data-group="shell">SHA-256</button>
+          <button type="button" data-mode="cipher" data-group="shell">Шифры</button>
+          <button type="button" data-mode="phish" data-group="shell">Фишинг</button>
+          <button type="button" data-mode="jwt" data-group="shell">JWT</button>
+          <button type="button" data-mode="pwd" data-group="shell">Пароль</button>
         </div>
         <div class="cyt">
           <div class="cyt-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="cyt-title" data-noi18n>cyberzen ~ code</span></div>
@@ -142,10 +113,80 @@
               <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
             </form>
           </div>
-          <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
       </div>
     </div>
+
+    <section class="ap" id="cy-app" hidden inert>
+      <div class="wrap">
+        <p class="ap-back"><a href="/cyphern">← все инструменты</a></p>
+        <header class="ap-head" data-sec="files" hidden>
+          <h2 class="ap-h1">Файлы</h2>
+          <p class="ap-lead">Метаданные фото, хеш и настоящий тип файла.</p>
+        </header>
+        <header class="ap-head" data-sec="mail" hidden>
+          <h2 class="ap-h1">Письма и сайты</h2>
+          <p class="ap-lead">Разбор заголовков письма и HTTP-заголовков сайта.</p>
+        </header>
+        <header class="ap-head" data-sec="diff" hidden>
+          <h2 class="ap-h1">Сравнение</h2>
+          <p class="ap-lead">Что изменилось между двумя текстами.</p>
+        </header>
+        <header class="ap-head" data-sec="json" hidden>
+          <h2 class="ap-h1">JSON</h2>
+          <p class="ap-lead">Форматирование и проверка JSON.</p>
+        </header>
+        <div class="ap-tabs" id="ap-tabs" role="group" aria-label="Инструмент">
+          <button class="ap-tab" type="button" data-mode="photo" data-group="files" aria-pressed="false" hidden>Метаданные фото</button>
+          <button class="ap-tab" type="button" data-mode="filehash" data-group="files" aria-pressed="false" hidden>Хеш файла</button>
+          <button class="ap-tab" type="button" data-mode="sha256file" data-group="files" aria-pressed="false" hidden>SHA-256 файла</button>
+          <button class="ap-tab" type="button" data-mode="filetype" data-group="files" aria-pressed="false" hidden>Тип файла</button>
+          <button class="ap-tab" type="button" data-mode="mail" data-group="mail" aria-pressed="false" hidden>Разбор письма</button>
+          <button class="ap-tab" type="button" data-mode="headers" data-group="mail" aria-pressed="false" hidden>Заголовки сайта</button>
+          <button class="ap-tab" type="button" data-mode="diff" data-group="diff" aria-pressed="false" hidden>Сравнение</button>
+          <button class="ap-tab" type="button" data-mode="json" data-group="json" aria-pressed="false" hidden>JSON</button>
+        </div>
+        <p class="ap-hint" id="ap-hint"></p>
+        <div data-pane="files" hidden>
+          <label class="ap-drop" id="ap-drop">
+            <input class="sr-only" id="d-file" type="file">
+            <b>Перетащи файл сюда</b>
+            <span>или нажми, чтобы выбрать</span>
+            <code id="ap-name" data-noi18n></code>
+          </label>
+          <label class="ap-field" id="ap-expect">Ожидаемый хеш (необязательно)
+            <input id="ap-hash" type="text" spellcheck="false" autocomplete="off" maxlength="200">
+          </label>
+        </div>
+        <div data-pane="mail" hidden>
+          <label class="ap-field" data-for="mail">Заголовки письма
+            <textarea id="ap-mail" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+          <label class="ap-field" data-for="headers">HTTP-заголовки сайта
+            <textarea id="ap-headers" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div class="ap-two" data-pane="diff" hidden>
+          <label class="ap-field">Старый текст
+            <textarea id="ap-old" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+          <label class="ap-field">Новый текст
+            <textarea id="ap-new" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div data-pane="json" hidden>
+          <label class="ap-field">JSON
+            <textarea id="ap-json" rows="14" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div class="ap-actions">
+          <button class="btn primary" type="button" id="ap-go">Проверить</button>
+          <button class="btn" type="button" id="ap-clear">Очистить</button>
+        </div>
+        <p class="ap-status" id="ap-status" role="status"></p>
+        <div class="ap-out" id="ap-out"></div>
+      </div>
+    </section>
 
     <section class="section" id="cy-cats" inert>
       <div class="wrap">

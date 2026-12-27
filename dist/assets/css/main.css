@@ -478,12 +478,12 @@ body.page-term { color: var(--phos); }
 .tm .mode:hover { background: #1a1a20; }
 .tm .mode[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
 .tm .mode:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.tm .diff { font: 500 .82rem/1.5 var(--mono); border: 1px solid #22222a; padding: .3rem 0; max-height: 32rem; overflow: auto; }
-.tm .diff > div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 .6rem; }
-.tm .diff-add { background: #0b3d12; color: #CFFFD6; }
-.tm .diff-del { background: #4a0d0a; color: #FFD5D2; }
-.tm .diff-same { color: #c9c9cf; }
-.tm .diff-skip { color: var(--phos-dim); }
+:is(.tm, .ap) .diff { font: 500 .82rem/1.5 var(--mono); border: 1px solid #22222a; padding: .3rem 0; max-height: 32rem; overflow: auto; }
+:is(.tm, .ap) .diff > div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 .6rem; }
+:is(.tm, .ap) .diff-add { background: #0b3d12; color: #CFFFD6; }
+:is(.tm, .ap) .diff-del { background: #4a0d0a; color: #FFD5D2; }
+:is(.tm, .ap) .diff-same { color: #c9c9cf; }
+:is(.tm, .ap) .diff-skip { color: var(--phos-dim); }
 .tm [hidden] { display: none !important; }
 .tm #d-key { width: 18rem; max-width: 100%; }
 .tm .dc-line { display: grid; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) auto; gap: 0 .75rem; align-items: start; padding: .1rem 0; border-top: 1px solid #22222a; }
@@ -671,7 +671,46 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .cy-lock > div { position: sticky; top: 7rem; background: var(--red); color: #fff; text-align: center; padding: 1.5rem 2rem; box-shadow: 0 1rem 3rem #000c; }
 .cy-lock p { margin: .5rem 0 0; font: 500 1rem/1.5 var(--mono); }
 .cy-lock .cy-lock-t { margin: 0; font: 800 clamp(1.6rem, 5vw, 3rem)/1.15 var(--display); }
-#cy-tool[inert], #cy-cats[inert] { opacity: .25; filter: grayscale(1) blur(2px); }
+#cy-tool[inert], #cy-cats[inert], #cy-app[inert] { opacity: .25; filter: grayscale(1) blur(2px); }
+
+/* экраны с полями: файлы, письма, сравнение, JSON (без оформления под терминал) */
+.ap { padding: 2rem 0 4rem; min-height: 60vh; color: var(--ink); }
+.ap [hidden] { display: none !important; }
+.ap-back { margin: 0 0 1.25rem; font: 500 .9rem var(--sans); }
+.ap-back a { color: var(--muted); text-decoration: none; }
+.ap-back a:hover { color: var(--ink); }
+.ap-h1 { margin: 0 0 .4rem; font: 400 clamp(1.8rem, 5vw, 2.8rem)/1.1 var(--display); }
+.ap-lead { margin: 0 0 1.5rem; color: var(--muted); font: 400 1rem/1.5 var(--sans); }
+.ap-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid var(--line); }
+.ap-tab { padding: .7rem 1rem; font: 600 .95rem var(--sans); color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.ap-tab:hover { color: var(--ink); }
+.ap-tab[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--red); }
+.ap-hint { max-width: 75ch; margin: 0 0 1.25rem; font: 400 .92rem/1.6 var(--sans); color: #c9c9cf; }
+.ap-field { display: block; margin: 0 0 1rem; min-width: 0; font: 600 .85rem var(--sans); color: var(--muted); }
+.ap-field :is(textarea, input) { display: block; width: 100%; margin-top: .4rem; padding: .8rem .9rem; font: 500 .85rem/1.55 var(--mono); color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; }
+.ap-field textarea { resize: vertical; }
+.ap-field :is(textarea, input):focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.ap-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.ap-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 13rem; margin: 0 0 1rem; padding: 1.5rem; text-align: center; background: var(--paper-2); border: 2px dashed #44444d; border-radius: 12px; cursor: pointer; }
+.ap-drop:hover, .ap-drop:focus-within, .ap-drop.over { border-color: var(--red); }
+.ap-drop b { font: 700 1.15rem var(--sans); }
+.ap-drop span { color: var(--muted); font: 400 .9rem var(--sans); }
+.ap-drop code { margin-top: .5rem; font: 500 .85rem var(--mono); overflow-wrap: anywhere; }
+.ap-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.ap-status { margin: 1.25rem 0 .75rem; min-height: 1.5em; font: 600 .95rem/1.5 var(--sans); }
+.ap-out { display: grid; gap: .6rem; }
+.ap .dc-line { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: start; padding: .8rem 1rem; background: var(--paper-2); border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; }
+.ap .dc-line[data-status="ok"] { border-left-color: var(--ok); }
+.ap .dc-line[data-status="warn"] { border-left-color: var(--warn); }
+.ap .dc-line[data-status="bad"] { border-left-color: var(--red); }
+.ap .dc-name { min-width: 0; overflow-wrap: anywhere; font: 600 .88rem/1.5 var(--sans); color: var(--muted); }
+.ap .dc-line .dc-val { background: none; border: 0; padding: 0; max-height: 18rem; }
+.ap-out > .btn { justify-self: start; }
+.ap .diff { background: var(--paper-2); border-radius: 8px; }
+@media (max-width: 700px) {
+  .ap-two, .ap .dc-line { grid-template-columns: minmax(0, 1fr); }
+  .ap .dc-line .btn { justify-self: start; }
+}
 
 /* окно терминала CYPHERN */
 .tm .cyt { border: 1px solid var(--line); background: #000; margin-top: .5rem; }

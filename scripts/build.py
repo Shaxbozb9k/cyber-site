@@ -217,13 +217,14 @@ def build_decode():
             <span class="cy-go" aria-hidden="true">→</span>
           </article>""" for _, name, desc, svg, tools in DC_SECTIONS[1:])
     heads = "\n".join(
-        f"""        <div class="tm-sec" data-sec="{key}"{"" if i == 0 else " hidden"}>
-          <h2 class="tm-h1">{name}</h2>
-          <p class="tm-lead">{desc}</p>
-        </div>""" for i, (key, name, desc, _, _) in enumerate(DC_SECTIONS))
-    modes = "\n".join(
-        f'          <button class="mode" type="button" data-mode="{m}" data-group="{key}" aria-pressed="{"true" if m == "enc" else "false"}"{"" if i == 0 else " hidden"}>{label}</button>'
-        for i, (key, _, _, _, tools) in enumerate(DC_SECTIONS) for m, label in tools)
+        f"""        <header class="ap-head" data-sec="{key}" hidden>
+          <h2 class="ap-h1">{name}</h2>
+          <p class="ap-lead">{desc}</p>
+        </header>""" for key, name, desc, _, _ in DC_SECTIONS[1:])
+    # кнопки терминала скрыты: там инструмент выбирают командой
+    modes = "\n".join(f'          <button type="button" data-mode="{m}" data-group="shell">{label}</button>' for m, label in DC_SECTIONS[0][4])
+    tabs = "\n".join(f'          <button class="ap-tab" type="button" data-mode="{m}" data-group="{key}" aria-pressed="false" hidden>{label}</button>'
+                     for key, _, _, _, tools in DC_SECTIONS[1:] for m, label in tools)
     body = f"""    <section class="cy-head" id="cy-head">
       <div class="wrap">
         <p class="kicker">ИНСТРУМЕНТЫ CYBERZEN</p>
@@ -237,9 +238,7 @@ def build_decode():
     <div class="cy-lock" id="cy-lock"><div><p class="cy-lock-t">Ведутся работы</p><p>Инструменты скоро заработают.</p></div></div>
     <div class="tm cy-shell" id="cy-tool" inert>
       <div class="wrap">
-        <p class="tm-back"><a href="/cyphern">← общий терминал</a></p>
-{heads}
-        <div class="tm-modes" role="group" aria-label="Инструмент">
+        <div class="tm-modes" hidden>
 {modes}
         </div>
         <div class="cyt">
@@ -265,10 +264,58 @@ def build_decode():
               <button class="btn small" type="submit" aria-label="Выполнить">⏎</button>
             </form>
           </div>
-          <div class="cyt-file" id="d-filerow" hidden><label class="tm-k" for="d-file">файл</label><input id="d-file" type="file"></div>
         </div>
       </div>
     </div>
+
+    <section class="ap" id="cy-app" hidden inert>
+      <div class="wrap">
+        <p class="ap-back"><a href="/cyphern">← все инструменты</a></p>
+{heads}
+        <div class="ap-tabs" id="ap-tabs" role="group" aria-label="Инструмент">
+{tabs}
+        </div>
+        <p class="ap-hint" id="ap-hint"></p>
+        <div data-pane="files" hidden>
+          <label class="ap-drop" id="ap-drop">
+            <input class="sr-only" id="d-file" type="file">
+            <b>Перетащи файл сюда</b>
+            <span>или нажми, чтобы выбрать</span>
+            <code id="ap-name" data-noi18n></code>
+          </label>
+          <label class="ap-field" id="ap-expect">Ожидаемый хеш (необязательно)
+            <input id="ap-hash" type="text" spellcheck="false" autocomplete="off" maxlength="200">
+          </label>
+        </div>
+        <div data-pane="mail" hidden>
+          <label class="ap-field" data-for="mail">Заголовки письма
+            <textarea id="ap-mail" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+          <label class="ap-field" data-for="headers">HTTP-заголовки сайта
+            <textarea id="ap-headers" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div class="ap-two" data-pane="diff" hidden>
+          <label class="ap-field">Старый текст
+            <textarea id="ap-old" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+          <label class="ap-field">Новый текст
+            <textarea id="ap-new" rows="12" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div data-pane="json" hidden>
+          <label class="ap-field">JSON
+            <textarea id="ap-json" rows="14" maxlength="100000" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div class="ap-actions">
+          <button class="btn primary" type="button" id="ap-go">Проверить</button>
+          <button class="btn" type="button" id="ap-clear">Очистить</button>
+        </div>
+        <p class="ap-status" id="ap-status" role="status"></p>
+        <div class="ap-out" id="ap-out"></div>
+      </div>
+    </section>
 
     <section class="section" id="cy-cats" inert>
       <div class="wrap">

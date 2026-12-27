@@ -701,7 +701,7 @@
   }
 
   /* ---------- Интерфейс: один ввод, инструменты по категориям ---------- */
-  const ST = { cs: "utf-8", key: "", expect: "", old: null };
+  const ST = { cs: "utf-8", key: "", expect: "" };
   const copyBtn = (value) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn small"; b.textContent = "Копировать";
@@ -726,9 +726,9 @@
     pwd: "Введи пароль, и сайт оценит его стойкость. Или набери gen 20. Всё считается у тебя в браузере.",
     phish: "Вставь ссылку, и сайт проверит её адрес на признаки фишинга. Саму страницу он не открывает.",
     jwt: "Вставь токен JWT (три части через точку), и сайт разберёт его на части.",
-    diff: "Вставь два текста: старый сверху, новый снизу. Покажу, какие строки добавились и пропали.",
+    diff: "Вставь старый и новый текст и нажми «Сравнить». Покажу, какие строки добавились и пропали.",
     json: "Вставь JSON, и сайт проверит его, разложит по отступам и сожмёт.",
-    photo: "Набери file и выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
+    photo: "Выбери фото JPEG, PNG или WebP. Покажу камеру, дату и координаты и дам скачать копию без них. Файл никуда не отправляется.",
     filehash: "Выбери файл (до 200 МБ), и сайт посчитает SHA-256, SHA-1 и SHA-512. Файл никуда не отправляется.",
     filetype: "Выбери файл, и сайт посмотрит по первым байтам, что это на самом деле. Файл никуда не отправляется.",
     base64: "Введи текст, чтобы закодировать в Base64, или вставь Base64, чтобы раскодировать.",
@@ -756,7 +756,7 @@
   /* ---------- инструменты без кодировок: сравнение, JSON, подсети, порты ---------- */
   const T = window.CZText, N = window.CZNet, C = window.CZCheck;
   const MARK = { ok: "✓ ", warn: "! ", bad: "✗ ", info: "" };
-  const checkLine = (r) => line(MARK[r.status] + r.name, r.text);
+  const checkLine = (r) => { const e = line(MARK[r.status] + r.name, r.text); e.dataset.status = r.status; return e; };
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const TOOLS = {
     diff(a) {
@@ -843,7 +843,7 @@
       save.type = "button";
       save.addEventListener("click", () => {
         const clean = F.stripPhoto(data);
-        if (clean.error) { note(clean.error); return; }
+        if (clean.error) { $("ap-status").textContent = clean.error; return; }
         download(clean.bytes, `image/${clean.ext === "jpg" ? "jpeg" : clean.ext}`, `${file.name.replace(/\.[^.]*$/, "")}-clean.${clean.ext}`);
       });
       nodes.push(save);
@@ -855,7 +855,7 @@
       if (!hashes.has(file)) hashes.set(file, bytesOf(file).then(F.hashAll));
       const list = await hashes.get(file);
       const m = F.matchHash(ST.expect, list);
-      const note = !m ? "Чтобы сравнить, набери expect и ожидаемый хеш." : m.error ? m.error
+      const note = !m ? "Чтобы сравнить, вставь ожидаемый хеш в поле выше." : m.error ? m.error
         : m.match ? `✓ Совпал (${m.algo}).` : "✗ Не совпал: это не тот файл или он изменён.";
       return { nodes: list.map(([n, v]) => line(n, v)), note };
     },
@@ -962,6 +962,38 @@
   const namesIn = (g) => modeBtns.filter((b) => b.dataset.group === g).map((b) => b.dataset.mode);
   let queue = Promise.resolve(), history_ = [], at = 0, lastFile = null;
 
+  /* ---------- экраны с полями: файлы, письма, сравнение, JSON ---------- */
+  const app = $("cy-app"), out = $("ap-out"), status = $("ap-status");
+  const INPUT = { mail: "ap-mail", headers: "ap-headers", diff: "ap-old", json: "ap-json" };
+  const GO = { mail: "Разобрать письмо", headers: "Проверить заголовки", diff: "Сравнить", json: "Проверить и форматировать" };
+  const appModes = modeBtns.filter((b) => b.dataset.group !== "shell").map((b) => b.dataset.mode);
+  const saved = {}; // результат каждого инструмента, чтобы не пропадал при переходах
+  const paint = () => {
+    out.replaceChildren(...(saved[mode]?.nodes || []));
+    status.textContent = saved[mode]?.note || "";
+  };
+  async function runApp() {
+    if (locked) return;
+    const m = mode, file = FILE_TOOLS[m] ? lastFile : undefined;
+    if (FILE_TOOLS[m] && !file) return;
+    if (m === "diff") ST.text2 = $("ap-new").value;
+    status.textContent = "считаю…";
+    let res;
+    try { res = await compute(INPUT[m] ? $(INPUT[m]).value : "", file); } catch (_) { res = { note: "Не получилось выполнить команду." }; }
+    if (file && file !== lastFile) return; // пока считали, выбрали другой файл
+    saved[m] = res;
+    if (mode === m) paint();
+  }
+  const dropFileResults = () => { for (const m of Object.keys(FILE_TOOLS)) delete saved[m]; };
+  const takeFile = (file) => {
+    if (!file) return;
+    lastFile = file;
+    dropFileResults();
+    $("ap-name").textContent = file.name;
+    paint();
+    runApp();
+  };
+
   const scroll = () => { screen.scrollTop = screen.scrollHeight; };
   // щелчок по любому месту окна ставит курсор в строку, выделение мышью не сбивается
   screen.addEventListener("click", (e) => { if (!e.target.closest("button, a") && !String(getSelection())) inp.focus({ preventScroll: true }); });
@@ -980,11 +1012,11 @@
       if (i < 25) await sleep(35);
     }
   }
-  async function exec(raw, file) {
+  async function exec(raw) {
     if (mode === "enc" && raw) lastText = raw.slice(0, MAX);
-    const wait = file || mode === "ip" ? print("считаю…", "cyt-wait") : null;
+    const wait = mode === "ip" ? print("считаю…", "cyt-wait") : null;
     let out;
-    try { out = await compute(raw, file); } catch (_) { out = { note: "Не получилось выполнить команду." }; }
+    try { out = await compute(raw); } catch (_) { out = { note: "Не получилось выполнить команду." }; }
     wait?.remove();
     await reveal(out.nodes || []);
     if (out.note) note(out.note);
@@ -993,14 +1025,12 @@
   // подсказки в help; сами инструменты берутся из кнопок категории
   const EXTRA = {
     shell: [["check", "проверить, раскодируется ли обратно"], ["charset windows-1251", "кодировка символов"], ["key СЛОВО", "ключ для cipher и hash"], ["gen 20", "сгенерировать пароль"]],
-    files: [["file", "выбрать файл"], ["expect ХЕШ", "сравнить с ожидаемым хешем"]],
   };
   const ALIAS = { url: "phish" }; // команда url, инструмент внутри называется phish
   const cmdOf = (m) => Object.keys(ALIAS).find((k) => ALIAS[k] === m) || m;
   function help() {
-    const g = groupOf(mode);
-    const rows = [...namesIn(g).map((m) => [cmdOf(m), btnOf(m).textContent]), ...(EXTRA[g] || []), ["help", "этот список"], ["clear", "очистить экран"]];
-    if (g !== "shell") rows.push(["exit", "назад к общему терминалу"]);
+    const rows = [...namesIn("shell"), ...appModes].map((m) => [cmdOf(m), btnOf(m).textContent]);
+    rows.push(...EXTRA.shell, ["help", "этот список"], ["clear", "очистить экран"]);
     for (const [cmd, what] of rows) {
       const p = print("", "cyt-help");
       const c = el("b", "", cmd); c.setAttribute("data-noi18n", "");
@@ -1023,48 +1053,42 @@
     const text = value.replace(/\s+$/, "");
     const m = /^(\S+)(?:[ \t]+|\n|$)([\s\S]*)$/.exec(text);
     const word = m ? m[1].toLowerCase() : "", rest = m ? m[2] : "";
-    const g = groupOf(mode), shell = g === "shell";
     const shown = word === "pwd" && rest ? "pwd ••••••••" : word === "key" && rest ? "key ••••" : text;
     print(`${ps1.textContent} ${shown.length > 400 ? shown.slice(0, 400) + "…" : shown}`, "cyt-cmd", true);
-    const waiting = ST.old !== null; // diff ждёт второй текст: тут всё — данные, кроме clear
-    if (word === "clear" && !rest) { box.replaceChildren(); ST.old = null; return prompt(); }
-    if (waiting) { const old_ = ST.old; ST.old = null; ST.text2 = text; prompt(); return exec(old_); }
+    if (word === "clear" && !rest) return box.replaceChildren();
     if (word === "help" && !rest) return help();
-    if (word === "exit" && !rest && !shell) { history.pushState(null, "", location.pathname); return fromHash(); }
-    if (word === "file" && !rest && g === "files") return fileIn.click();
-    if (word === "check" && !rest && shell) return checkBack();
-    if (word === "key" && shell) { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
-    if (word === "charset" && shell) {
+    if (word === "check" && !rest) return checkBack();
+    if (word === "key") { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
+    if (word === "charset") {
       if (!CHARSETS.includes(rest.toLowerCase())) return note(CHARSETS.join(", "));
       ST.cs = rest.toLowerCase(); return note(`charset: ${ST.cs}`);
     }
-    if (word === "gen" && shell) {
+    if (word === "gen") {
       mode = "pwd";
       const len = Math.min(64, Math.max(8, Number.parseInt(rest, 10) || 16));
       const made = A.generate(len, ["lower", "upper", "digits", "symbols"]);
       await reveal([line("Пароль", made)]);
       return exec(made);
     }
-    if (word === "expect" && g === "files") {
-      ST.expect = rest.trim();
-      return lastFile ? exec("", lastFile) : note("Хеш запомнен. Теперь набери file.");
+    // команда открывает отдельный экран; текст после неё переносится в поле
+    if (appModes.includes(word) && !locked) {
+      open(word);
+      if (rest && INPUT[word]) { $(INPUT[word]).value = rest; if (word !== "diff") await runApp(); }
+      return;
     }
     // команда выбирает инструмент; всё после неё — данные
     const named = ALIAS[word] || word;
     let data = text;
-    if (namesIn(g).includes(named) && (shell || g !== "diff")) {
-      if (shell) mode = named; else if (named !== mode) open(named);
+    if (namesIn("shell").includes(named)) {
+      mode = named;
       data = rest;
       if (!data) return note(HINTS[mode]);
-    } else if (shell) {
+    } else {
       if (!text) return;
       const found = guess(text.trim());
       if (!found) return note("Команда не найдена. Набери help.");
       mode = found; data = text.trim();
     }
-    if (!data) return FILE_TOOLS[mode] ? fileIn.click() : note(HINTS[mode]);
-    if (mode === "diff") { ST.old = data; ps1.textContent = "new>"; return note("Старый текст принят. Теперь вставь новый и нажми Enter."); }
-    if (FILE_TOOLS[mode]) return note(HINTS[mode]);
     return exec(data);
   }
 
@@ -1087,7 +1111,6 @@
     if (bad.length) print(`✗ ${bad.join(", ")}`, "cyt-note");
   }
 
-  const prompt = () => { ps1.textContent = "$"; };
   let locked = true; // раздел ещё не запущен: работает только локально и для админа
   const submit = () => {
     if (locked) return;
@@ -1108,70 +1131,69 @@
     }
   });
   // пример: набирается в строку и выполняется по-настоящему, так видно, как писать самому
-  document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => { mode = "enc"; ST.old = null; prompt(); inp.value = b.dataset.try; submit(); }));
+  document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => { mode = "enc"; inp.value = b.dataset.try; submit(); }));
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
-  fileIn.addEventListener("change", () => {
-    const file = fileIn.files[0];
-    if (!file) return;
-    lastFile = file;
-    const name = file.name;
-    fileIn.value = "";
-    queue = queue.then(() => { print(`$ ${mode} ${name}`, "cyt-cmd", true); return exec("", file); });
+  fileIn.addEventListener("change", () => { takeFile(fileIn.files[0]); fileIn.value = ""; });
+  const drop = $("ap-drop");
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); takeFile(e.dataTransfer.files[0]); });
+  $("ap-hash").addEventListener("input", (e) => { ST.expect = e.target.value.trim(); runApp(); });
+  $("ap-go").addEventListener("click", runApp);
+  app.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runApp(); } });
+  $("ap-clear").addEventListener("click", () => {
+    app.querySelectorAll(`[data-pane="${groupOf(mode)}"] :is(textarea, input[type="text"])`).forEach((f) => { f.value = ""; });
+    if (FILE_TOOLS[mode]) { lastFile = null; ST.expect = ""; $("ap-name").textContent = ""; dropFileResults(); }
+    delete saved[mode];
+    paint();
   });
 
-  let shownGroup = "";
-  const logs = {}; // что напечатано в каждом окне, чтобы не пропадало при переходах
   const setMode = (m) => {
     mode = m;
-    const group = groupOf(m), shell = group === "shell";
-    heads.forEach((h) => { h.hidden = shell || h.dataset.sec !== group; });
-    // в общем терминале инструменты выбирают командой; в разделе с одним инструментом переключать нечего
-    document.querySelector(".tm-modes").hidden = shell || namesIn(group).length < 2;
-    document.querySelector(".tm-back").hidden = shell;
-    modeBtns.forEach((b) => {
+    const group = groupOf(m);
+    if (group === "shell") return;
+    heads.forEach((h) => { h.hidden = h.dataset.sec !== group; });
+    modeBtns.filter((b) => b.dataset.group !== "shell").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.mode === m));
       b.hidden = b.dataset.group !== group;
     });
-    $("d-filerow").hidden = !FILE_TOOLS[m];
-    $("cyt-try").hidden = !shell;
-    inp.maxLength = shell || ["diff", "json", "mail", "headers"].includes(m) ? 100000 : MAX;
-    title.textContent = `cyberzen ~ ${group}`;
-    ST.old = null; prompt();
-    if (group !== shownGroup) {
-      if (shownGroup) logs[shownGroup] = [...box.childNodes];
-      shownGroup = group;
-      last = []; lastFile = null; ST.expect = "";
-      box.replaceChildren(...(logs[group] || []));
-      if (!logs[group]) {
-        note("Набери help, чтобы увидеть команды. Enter — выполнить, Shift+Enter — новая строка.");
-        note(shell ? "IP, домен, ссылку и JWT можно вводить без команды." : HINTS[m]);
-      }
-      scroll();
-    }
+    $("ap-tabs").hidden = namesIn(group).length < 2;
+    app.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== group; });
+    app.querySelectorAll("[data-for]").forEach((p) => { p.hidden = p.dataset.for !== m; });
+    $("ap-expect").hidden = !["filehash", "sha256file"].includes(m);
+    $("ap-hint").textContent = HINTS[m];
+    $("ap-go").hidden = !GO[m];
+    $("ap-go").textContent = GO[m] || "";
+    paint();
+    if (FILE_TOOLS[m] && lastFile) runApp();
   };
   // У карточки свой адрес (/cyphern#json): ссылкой можно поделиться, «Назад» работает.
   // В адрес попадает только название инструмента, введённый текст — никогда.
   const open = (m) => {
     if (m !== mode) history.pushState(null, "", "#" + m);
-    setMode(m);
+    view(groupOf(m) !== "shell"); setMode(m);
   };
-  // Без якоря и с якорем команды (#ip) виден общий терминал с карточками, с якорем карточки — только её окно.
-  const view = (wanted_) => { const card = wanted_ && !locked; // пока закрыто, глобус и карточки всегда на месте
-    $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").classList.toggle("cy-shell", !card); };
+  // Без якоря и с якорем команды (#ip) виден общий терминал с карточками, с якорем карточки — только её экран.
+  const view = (card) => { // пока закрыто, глобус и карточки всегда на месте
+    $("cy-head").hidden = card; $("cy-cats").hidden = card; $("cy-tool").hidden = card; app.hidden = !card; };
   const fromHash = () => {
     const h = location.hash.slice(1);
     const m = ALIAS[h] || h;
     if (!h) { view(false); setMode("enc"); return; }
     if (!btnOf(m)) return; // чужие якоря (например, #main) ничего не меняют
     const card = groupOf(m) !== "shell";
+    if (card && locked) return;
     view(card); setMode(m);
-    if (card) window.scrollTo(0, 0); else $("cy-tool").scrollIntoView();
-    inp.focus({ preventScroll: true });
+    if (card) window.scrollTo(0, 0);
+    else { $("cy-tool").scrollIntoView(); inp.focus({ preventScroll: true }); }
   };
-  modeBtns.forEach((b) => b.addEventListener("click", () => { open(b.dataset.mode); note(HINTS[mode]); inp.focus(); }));
+  modeBtns.forEach((b) => b.addEventListener("click", () => open(b.dataset.mode)));
   // popstate приходит и при «Назад»/«Вперёд», и при ручной правке якоря в адресе
   window.addEventListener("popstate", fromHash);
-  setMode("enc");
+  title.textContent = "cyberzen ~ shell";
+  inp.maxLength = 100000;
+  note("Набери help, чтобы увидеть команды. Enter — выполнить, Shift+Enter — новая строка.");
+  note("IP, домен, ссылку и JWT можно вводить без команды.");
   // текст из строки «Запустить» на главной
   const handed = safe(() => sessionStorage.getItem("cz-text"));
   if (handed) safe(() => sessionStorage.removeItem("cz-text"));
@@ -1188,7 +1210,7 @@
     if (!yes) return;
     locked = false;
     $("cy-lock").hidden = true;
-    $("cy-tool").inert = false; $("cy-cats").inert = false;
+    $("cy-tool").inert = false; $("cy-cats").inert = false; app.inert = false;
     fromHash();
     if (handed) { inp.value = guess(handed.trim()) ? handed : `enc ${handed}`; submit(); }
   });
