@@ -1021,21 +1021,76 @@
     if (out.note) note(out.note);
   }
 
-  // подсказки в help; сами инструменты берутся из кнопок категории
-  const EXTRA = {
-    shell: [["check", "проверить, раскодируется ли обратно"], ["charset windows-1251", "кодировка символов"], ["key СЛОВО", "ключ для cipher и hash"], ["gen 20", "сгенерировать пароль"]],
+  // help по группам; названия инструментов берутся из кнопок, свои подписи только у служебных команд.
+  // base64, sha256 и sha256file повторяют enc/dec, hash и filehash: в списке их нет, но команды работают.
+  const HELP = [
+    ["Сеть", ["ip", "subnet", "ports"]],
+    ["Кодирование", ["enc", "dec", "auto", "conv"]],
+    ["Защита", ["url", "hash", "cipher", "jwt", "pwd", "gen 20"]],
+    ["Экраны", ["photo", "filehash", "filetype", "mail", "headers", "diff", "json"]],
+    ["Служебные", ["whoami", "man ip", "history", "date", "key СЛОВО", "charset windows-1251", "check", "help", "clear"]],
+  ];
+  const WHAT = {
+    "gen 20": "сгенерировать пароль", "key СЛОВО": "ключ для cipher и hash", "charset windows-1251": "кодировка символов",
+    check: "проверить, раскодируется ли обратно", help: "этот список", clear: "очистить экран",
+    whoami: "что сайт видит о тебе", "man ip": "что делает команда", history: "введённые команды", date: "дата и время",
   };
+  // пример для man; нет в списке — пример это сама команда
+  const EXAMPLE = {
+    ip: "ip 8.8.8.8", subnet: "subnet 192.168.1.10/24", ports: "ports 22", enc: "enc Salom", dec: "dec U2Fsb20=", auto: "auto VTJGc2IyMD0=",
+    conv: "conv #ff8800", url: "url http://paypa1.example.tk/login", hash: "hash Salom", cipher: "cipher Salom",
+    jwt: "jwt eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.", pwd: "pwd qwerty123", gen: "gen 20", key: "key secret", charset: "charset koi8-r", man: "man ip",
+  };
+  function man(name) {
+    const cmd = name.trim().toLowerCase();
+    const own = Object.keys(WHAT).find((k) => k.split(" ")[0] === cmd);
+    const what = own ? WHAT[own] : btnOf(ALIAS[cmd] || cmd)?.textContent;
+    if (!what) return note(cmd ? "Такой команды нет. Набери help." : "Напиши, о какой команде рассказать: man ip");
+    return reveal([line("Что делает", what), line("Пример", EXAMPLE[cmd] || cmd)]);
+  }
+
+  // whoami: только то, что браузер и так отдаёт любому сайту; IP и страну называет сам Cloudflare
+  async function whoami() {
+    const wait = print("считаю…", "cyt-wait");
+    const trace = await fetch("/cdn-cgi/trace").then((r) => (r.ok ? r.text() : "")).catch(() => "");
+    wait.remove();
+    const get = (k) => new RegExp(`^${k}=(.*)$`, "m").exec(trace)?.[1];
+    const ua = navigator.userAgent;
+    const first = (list) => (list.find(([re]) => new RegExp(re).test(ua)) || [])[1] || "—";
+    const loc = get("loc");
+    const country = loc ? safe(() => new Intl.DisplayNames([window.CZLang || "ru"], { type: "region" }).of(loc)) || loc : null;
+    await reveal([
+      line("IP-адрес", get("ip") || "источник не ответил"),
+      line("Страна", country || "источник не ответил"),
+      line("Браузер", first([["Edg", "Edge"], ["OPR", "Opera"], ["YaBrowser", "Yandex"], ["SamsungBrowser", "Samsung Internet"], ["Firefox|FxiOS", "Firefox"], ["Chrome|CriOS", "Chrome"], ["Safari", "Safari"]])),
+      line("Система", first([["Windows", "Windows"], ["Android", "Android"], ["iPhone|iPad|iPod", "iOS"], ["Mac OS X", "macOS"], ["Linux", "Linux"]])),
+      line("Экран", `${window.screen.width}×${window.screen.height}`),
+      line("Язык браузера", navigator.language),
+      line("Часовой пояс", Intl.DateTimeFormat().resolvedOptions().timeZone || "—"),
+    ]);
+    note("Это видит любой сайт, который ты открываешь.");
+  }
+
+  function date() {
+    const now = new Date();
+    return reveal([line("Дата и время", now.toLocaleString(window.CZLang || "ru")), line("UTC", now.toISOString()), line("UNIX-время", String(Math.floor(now / 1000)))]);
+  }
+  const showHistory = () => history_.forEach((c, i) => print(`${i + 1}  ${c}`, "", true));
   const ALIAS = { url: "phish" }; // команда url, инструмент внутри называется phish
   const cmdOf = (m) => Object.keys(ALIAS).find((k) => ALIAS[k] === m) || m;
   function help() {
-    const rows = [...namesIn("shell"), ...appModes].map((m) => [cmdOf(m), btnOf(m).textContent]);
-    rows.push(...EXTRA.shell, ["help", "этот список"], ["clear", "очистить экран"]);
-    for (const [cmd, what] of rows) {
-      const p = print("", "cyt-help");
-      // команды не переводятся, но «СЛОВО» в key — это подсказка человеку, а не часть команды
-      const c = el("b", "", window.CZtr ? window.CZtr(cmd) : cmd); c.setAttribute("data-noi18n", "");
-      p.append(c, el("span", "", what));
+    for (const [group, cmds] of HELP) {
+      print(group, "cyt-help-h");
+      const grid = print("", "cyt-help");
+      for (const cmd of cmds) {
+        // команды не переводятся, но «СЛОВО» в key — это подсказка человеку, а не часть команды
+        const c = el("b", "", window.CZtr ? window.CZtr(cmd) : cmd); c.setAttribute("data-noi18n", "");
+        const item = el("span", "", "");
+        item.append(c, el("small", "", WHAT[cmd] || btnOf(ALIAS[cmd] || cmd).textContent));
+        grid.appendChild(item);
+      }
     }
+    scroll();
   }
 
   // что это, если команду не написали: узнаём только то, что нельзя перепутать
@@ -1056,7 +1111,11 @@
     const shown = word === "pwd" && rest ? "pwd ••••••••" : word === "key" && rest ? "key ••••" : text;
     print(`${ps1.textContent} ${shown.length > 400 ? shown.slice(0, 400) + "…" : shown}`, "cyt-cmd", true);
     if (word === "clear" && !rest) return box.replaceChildren();
-    if (word === "help" && !rest) return help();
+    if ((word === "help" || word === "ls") && !rest) return help();
+    if (word === "whoami" && !rest) return whoami();
+    if (word === "history" && !rest) return showHistory();
+    if (word === "date" && !rest) return date();
+    if (word === "man") return man(rest);
     if (word === "check" && !rest) return checkBack();
     if (word === "key") { ST.key = rest; return note(rest ? "Ключ запомнен." : "Ключ убран."); }
     if (word === "charset") {
