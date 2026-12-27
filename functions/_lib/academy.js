@@ -23,7 +23,7 @@ const icon = (id) => `<span class="ac-ico"><svg viewBox="0 0 24 24" width="24" h
 
 const UI = {
   title: { ru: "CyberZen Академия", uz: "CyberZen Akademiyasi", en: "CyberZen Academy" },
-  lead: { ru: "Blue team, Red team, DFIR и Web security: уроки для самостоятельной учёбы.", uz: "Blue team, Red team, DFIR va Web security: mustaqil örganiş uçun darslar.", en: "Blue team, Red team, DFIR and Web security: self-paced lessons." },
+  lead: { ru: "Кибербезопасность и разработка: уроки для самостоятельной учёбы.", uz: "Kiberxavfsizlik va dasturlaş: mustaqil örganiş uçun darslar.", en: "Cybersecurity and development: self-paced lessons." },
   pick: { ru: "Нажми на курс, чтобы увидеть темы.", uz: "Mavzularni köriş uçun kursni bosing.", en: "Pick a course to see its topics." },
   dirs: { ru: "направления", uz: "yönaliş", en: "directions" },
   soon: { ru: "скоро", uz: "tez kunda", en: "soon" },
