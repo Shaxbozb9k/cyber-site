@@ -827,14 +827,14 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-level li { margin-bottom: .55rem; }
 .ac-level li.soon > span { color: var(--muted); }
 .ac-level small { display: block; color: var(--muted); }
-/* прогресс урока: скошенная ячейка на каждое задание, тянется до правого края; названия держат общую колонку */
+/* прогресс урока: полоса из отрезков, по одному на задание */
 .ac-row { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); align-items: center; gap: .3rem 1rem; }
-.ac-prog { display: flex; align-items: center; gap: 6px; padding-left: 3px; }
-.ac-prog i { flex: 1; height: 11px; border: 1px solid #55555f; transform: skewX(-18deg); }
-.ac-prog i.on { background: var(--red); border-color: var(--red); }
-.ac-prog b { min-width: 2.8rem; text-align: right; font: 600 .8rem var(--mono); color: var(--muted); }
-.ac-prog.ac-done i.on { background: #2e9e5b; border-color: #2e9e5b; }
-.ac-prog.ac-done b { color: #2e9e5b; }
+.ac-prog { display: flex; align-items: center; gap: 3px; }
+.ac-prog i { flex: 1; height: 5px; border-radius: 3px; background: #2a2a32; }
+.ac-prog i.on { background: var(--red); }
+.ac-prog b { min-width: 2.6rem; text-align: right; font: 600 .78rem var(--sans); color: var(--muted); }
+.ac-prog.ac-done i.on { background: var(--ok); }
+.ac-prog.ac-done b { color: var(--ok); }
 @media (max-width: 640px) { .ac-row { grid-template-columns: minmax(0, 1fr); } }
 .logo .ac-word { color: var(--red-text); white-space: pre; }
 @media (max-width: 420px) { .logo .ac-word { font-size: .8em; } }
@@ -935,6 +935,18 @@ body:has(.auth-modal[open]) { overflow: hidden; }
 .ac-total { font: 600 1.05rem var(--mono); margin: 0 0 1rem; }
 .ac-dirs { display: grid; gap: 1rem; margin: 1.5rem 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .ac-num { margin-top: auto; font: 600 .8rem var(--mono); color: var(--red-text); }
+/* карточки курсов на карте */
+.ac-dirs .h-card { position: relative; gap: .6rem; min-height: 13rem; padding: 1.4rem; border-radius: 14px; transition: border-color .2s, transform .2s, box-shadow .2s; }
+.ac-dirs .h-card:hover, .ac-dirs .h-card:focus-visible { border-color: var(--red); transform: translateY(-4px); box-shadow: 0 12px 28px rgba(229, 9, 20, .18); }
+.ac-ico { display: inline-flex; align-self: flex-start; margin-bottom: .5rem; padding: .65rem; color: var(--red-text); background: rgba(229, 9, 20, .1); border-radius: 10px; }
+.ac-dirs .h-card-t { font: 700 1.2rem/1.3 var(--sans); }
+.ac-dirs .h-card-d { font: 400 .9rem/1.55 var(--sans); }
+.ac-dirs .ac-num { display: flex; justify-content: space-between; align-items: center; padding-top: .9rem; border-top: 1px solid var(--line); font: 600 .85rem var(--sans); color: var(--muted); }
+.ac-dirs .ac-num::after { content: "→"; font-size: 1.15rem; color: var(--ink); transition: transform .2s, color .2s; }
+.ac-dirs .h-card:hover .ac-num::after { transform: translateX(5px); color: var(--red-text); }
+.ac-total { font-family: var(--sans); color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .ac-dirs .h-card, .ac-dirs .ac-num::after { transition: none; } }
+
 /* темы курса видны только после клика по его карточке, и тогда вместо обзора */
 .ac-grid .ac-track:not(:target) { display: none; }
 main:has(.ac-track:target) .ac-home, main:not(:has(.ac-track:target)) .ac-view { display: none; }

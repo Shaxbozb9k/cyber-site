@@ -8,6 +8,19 @@ import { amountText, cardMethods, CURRENCIES, currencyOf, lastRequest, priceText
 
 const LOCAL = ["localhost", "127.0.0.1", "academy.localhost"];
 
+// значки курсов на карте (контур 24×24)
+const ICONS = {
+  base: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  blue: '<path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6zM9 12l2 2 4-4"/>',
+  red: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  dfir: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M8.5 11h5M11 8.5v5"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  frontend: '<path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
+  backend: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  devops: '<path d="M12 12c-2-3-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1 5.5-4s3.5-4 5.5-4a4 4 0 0 1 0 8c-2 0-3.5-1-5.5-4z"/>',
+};
+const icon = (id) => `<span class="ac-ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[id] || ICONS.base}</svg></span>`;
+
 const UI = {
   title: { ru: "CyberZen Академия", uz: "CyberZen Akademiyasi", en: "CyberZen Academy" },
   lead: { ru: "Blue team, Red team, DFIR и Web security: уроки для самостоятельной учёбы.", uz: "Blue team, Red team, DFIR va Web security: mustaqil örganiş uçun darslar.", en: "Blue team, Red team, DFIR and Web security: self-paced lessons." },
@@ -249,7 +262,7 @@ export async function mapPage(env, request) {
   // по-русски число после слова: не нужно склонять «93 урока», «26 уроков»
   const lessons = (n) => (lang === "ru" ? `уроков: ${n}` : `${n} ${esc(UI.count[lang])}`);
   const trackName = (t) => esc(t.name[lang] || t.name);
-  const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}"><span class="h-card-t">${trackName(t)}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
+  const cards = TRACKS.map((t) => `<a class="h-card" href="#${t.id}">${icon(t.id)}<span class="h-card-t">${trackName(t)}</span><span class="h-card-d">${esc(t.about[lang])}</span><span class="ac-num">${lessons(count(t))}</span></a>`).join("");
   const tracks = TRACKS.map((t) => {
     const top = `      <div class="ac-track" id="${t.id}"><a class="ac-back" href="#kurslar">${esc(UI.back[lang])}</a><h2>${trackName(t)}</h2><p>${esc(t.about[lang])} · ${lessons(count(t))}</p>`;
     // закрытые уроки не показываются: вместо них одно приглашение оформить подписку
