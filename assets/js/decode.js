@@ -1033,7 +1033,8 @@
     rows.push(...EXTRA.shell, ["help", "этот список"], ["clear", "очистить экран"]);
     for (const [cmd, what] of rows) {
       const p = print("", "cyt-help");
-      const c = el("b", "", cmd); c.setAttribute("data-noi18n", "");
+      // команды не переводятся, но «СЛОВО» в key — это подсказка человеку, а не часть команды
+      const c = el("b", "", window.CZtr ? window.CZtr(cmd) : cmd); c.setAttribute("data-noi18n", "");
       p.append(c, el("span", "", what));
     }
   }
