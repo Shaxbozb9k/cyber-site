@@ -3,6 +3,7 @@
 // Верное число ставит sessions.mfa_ok = 1 (так же, как код из приложения). Неверное число или «Это не я»
 // закрывает вход админа на 15 минут, сбрасывает его сессии и поднимает тревогу.
 import { allow, audit, isAdmin, now, safeEqual } from "./core.js";
+import { browserParts } from "./device.js";
 import { sign } from "./tgactions.js";
 import { fmtTime, maskIp, ownerAlertsOn, tgApi, tgEscape } from "./telegram.js";
 
@@ -50,11 +51,7 @@ export async function unlockAdmin(env) {
 
 // ---------- описание того, кто входит (для сообщения в Telegram) ----------
 function browserOf(ua) {
-  const s = String(ua || "");
-  const b = /Edg\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /Firefox\//.test(s) ? "Firefox"
-    : /Chrome\/|CriOS\//.test(s) ? "Chrome" : /Safari\//.test(s) ? "Safari" : null;
-  const o = /Windows NT/.test(s) ? "Windows" : /Android/.test(s) ? "Android" : /iPhone|iPad|iPod/.test(s) ? "iOS"
-    : /Mac OS X/.test(s) ? "macOS" : /Linux/.test(s) ? "Linux" : null;
+  const [b, o] = browserParts(ua);
   if (!b && !o) return "неизвестный браузер";
   return [b || "браузер", o && `на ${o}`].filter(Boolean).join(" ");
 }

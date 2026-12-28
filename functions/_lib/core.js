@@ -1,6 +1,7 @@
 // Общие функции для API входа: криптография, ответы, сессии, лимиты, письма.
 // Файлы в папках с подчёркиванием Cloudflare Pages не превращает в адреса API.
 
+import { deviceOf, placeOf } from "./device.js";
 import { fmtTime, maskEmail, maskIp, ownerAlertsOn, sendOwner, tgEscape } from "./telegram.js";
 
 const enc = new TextEncoder();
@@ -152,10 +153,23 @@ export async function createSession(env, request, userId, admin = false) {
   const token = randomToken(32);
   const csrf = randomToken(24);
   const t = now();
-  await env.DB.prepare(
-    "INSERT INTO sessions (token_hash, user_id, csrf, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)"
-  ).bind(await sha256hex(token), userId, csrf, t, t + ttl).run();
+  const row = [await sha256hex(token), userId, csrf, t, t + ttl];
+  const { country, city } = placeOf(request);
+  await withDeviceColumns((has) => has
+    ? env.DB.prepare("INSERT INTO sessions (token_hash, user_id, csrf, created_at, expires_at, device, country, city) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+      .bind(...row, deviceOf(request), country, city).run()
+    : env.DB.prepare("INSERT INTO sessions (token_hash, user_id, csrf, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(...row).run());
   return { csrf, cookie: sessionCookie(request, token, ttl) };
+}
+
+// Колонки device, country и city появляются с миграцией 0023. Пока её нет, входы работают как раньше, просто без названия и места.
+export async function withDeviceColumns(run) {
+  try {
+    return await run(true);
+  } catch (e) {
+    if (/\b(device|country|city)\b/.test(String(e && e.message))) return run(false);
+    throw e;
+  }
 }
 
 // Колонка users.blocked_at появляется с миграцией 0006. Пока миграция не применена, запрос выполняется без неё:

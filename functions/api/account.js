@@ -1,8 +1,8 @@
-// GET  /api/account — сводка по своему аккаунту: дата регистрации, предыдущий вход, активные входы (сессии).
+// GET  /api/account — сводка по своему аккаунту: дата регистрации, предыдущий вход, активные входы (сессии): когда, с какого устройства и примерно откуда.
 // POST /api/account { action: "logout_others" } — закрыть все входы, кроме текущего.
 // Каждый видит только своё: идентификатор пользователя берётся из сессии, а не из запроса. Токены и их хэши наружу не отдаются.
 // Админу и для чтения, и для действий нужен пройденный второй шаг.
-import { allow, audit, checkPost, fail, getSession, json, now, readJson } from "../_lib/core.js";
+import { allow, audit, checkPost, fail, getSession, json, now, readJson, withDeviceColumns } from "../_lib/core.js";
 
 export async function onRequestGet({ request, env }) {
   const s = await getSession(env, request);
@@ -14,14 +14,17 @@ export async function onRequestGet({ request, env }) {
   const { results: logins } = await env.DB.prepare(
     "SELECT ts FROM audit_log WHERE actor = ?1 AND event IN ('login.ok', 'login.ok.admin') ORDER BY ts DESC LIMIT 2"
   ).bind(s.user.email).all();
-  const { results: sess } = await env.DB.prepare(
-    "SELECT token_hash, created_at, expires_at FROM sessions WHERE user_id = ?1 AND expires_at > ?2 ORDER BY created_at DESC LIMIT 20"
-  ).bind(s.user.id, t).all();
+  const { results: sess } = await withDeviceColumns((has) => env.DB.prepare(
+    `SELECT token_hash, created_at, expires_at${has ? ", device, country, city" : ""} FROM sessions WHERE user_id = ?1 AND expires_at > ?2 ORDER BY created_at DESC LIMIT 20`
+  ).bind(s.user.id, t).all());
   return json({
     ok: true,
     created_at: u ? u.created_at : null,
     previous_login: logins.length > 1 ? logins[1].ts : null,
-    sessions: sess.map((x) => ({ started: x.created_at, expires: x.expires_at, current: x.token_hash === s.tokenHash })),
+    sessions: sess.map((x) => ({
+      started: x.created_at, expires: x.expires_at, current: x.token_hash === s.tokenHash,
+      device: x.device || null, country: x.country || null, city: x.city || null,
+    })),
   });
 }
 
