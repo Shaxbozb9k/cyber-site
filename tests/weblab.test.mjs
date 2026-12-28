@@ -128,7 +128,8 @@ test("каждая лаборатория решается своим приём
 
 test("в уроках показываются только свои картинки", () => {
   assert.equal(sanitize('<img src="/assets/lessons/a-1.svg" alt="x" onerror="alert(1)">'), '<img src="/assets/lessons/a-1.svg" alt="x" loading="lazy">');
-  for (const bad of ['<img src="https://evil.example/a.svg">', '<img src="/assets/lessons/../../a.svg">', '<img src=x onerror=alert(1)>']) assert.equal(sanitize(bad), "");
+  for (const ext of ["png", "jpg", "webp"]) assert.equal(sanitize(`<img src="/assets/lessons/a-1.${ext}" alt="x">`), `<img src="/assets/lessons/a-1.${ext}" alt="x" loading="lazy">`);
+  for (const bad of ['<img src="/assets/lessons/a.html">', '<img src="https://evil.example/a.svg">', '<img src="/assets/lessons/../../a.svg">', '<img src=x onerror=alert(1)>']) assert.equal(sanitize(bad), "");
 });
 
 test("веб-цель экзамена: путь из пяти шагов, без каждого шага дальше не пройти", async () => {

@@ -73,3 +73,9 @@ test("новая строка правил есть на обеих страни
   const line = readFileSync("assets/js/i18n-dict.js", "utf8").split(/\r?\n/).find((l) => l.includes(text));
   assert.equal(JSON.parse(line.replace(/,$/, "")).length, 3);
 });
+
+test("страница аккаунта: место для подсказки есть в разметке, подсказка переведена", () => {
+  const hint = /id="acc-sess-place" hidden>([^<]+)</.exec(readFileSync("dist/account.html", "utf8"))[1];
+  assert.ok(readFileSync("dist/assets/js/i18n-dict.js", "utf8").includes(`["${hint}",`));
+  assert.ok(readFileSync("dist/assets/js/auth.js", "utf8").includes('$("acc-sess-place")'));
+});

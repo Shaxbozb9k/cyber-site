@@ -589,6 +589,9 @@ body.page-term { color: var(--phos); }
 .acc-sess { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .5rem; }
 .acc-sess li { border: 1px solid var(--line); background: var(--paper); padding: .5rem .75rem; font-size: .92rem; overflow-wrap: anywhere; }
 .acc-sess li.cur { border-color: var(--red); font-weight: 600; }
+.acc-sess li > * { display: block; }
+.acc-sess span, .acc-sess small { font-weight: 400; }
+.acc-sess small { color: var(--muted); font-size: .85rem; margin-top: .15rem; }
 #acc-others { margin: .4rem 0 .2rem; }
 @media (max-width: 480px) { .acc-tiles { grid-template-columns: minmax(0, 1fr); } }
 

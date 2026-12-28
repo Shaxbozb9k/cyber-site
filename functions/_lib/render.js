@@ -92,8 +92,8 @@ export function sanitize(input) {
     if (slash) { out += VOID.has(name) ? "" : `</${name}>`; out += rest; continue; }
     let tag = `<${name}`;
     if (name === "img") {
-      // только свои схемы к урокам: чужой адрес или обработчик сюда не пройдёт
-      const src = /\bsrc\s*=\s*"(\/assets\/lessons\/[a-z0-9-]+\.svg)"/.exec(attrs)?.[1];
+      // только свои схемы и картинки к урокам: чужой адрес или обработчик сюда не пройдёт
+      const src = /\bsrc\s*=\s*"(\/assets\/lessons\/[a-z0-9-]+\.(?:svg|png|jpg|webp))"/.exec(attrs)?.[1];
       if (!src) { out += rest; continue; }
       tag += ` src="${src}" alt="${esc(/\balt\s*=\s*"([^"<>&]*)"/.exec(attrs)?.[1] || "")}" loading="lazy"`;
     }

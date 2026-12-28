@@ -227,6 +227,9 @@
     if (!r.ok) throw new Error(url);
     return r.json();
   }
+  // узбекские названия браузер отдаёт старым алфавитом
+  const newUz = (x) => x.replace(/([OoGg])[ʻʼ‘’']/g, (m, c) => ({ O: "Ö", o: "ö", G: "Ğ", g: "ğ" })[c])
+    .replace(/S[Hh]/g, "Ş").replace(/sh/g, "ş").replace(/C[Hh]/g, "Ç").replace(/ch/g, "ç");
   async function initGeo(form) {
     const cSel = form.elements.country, ySel = form.elements.city, other = form.elements.city_other;
     const lang = window.CZLang || "ru";
@@ -239,9 +242,6 @@
       // Показываем название на выбранном языке, а в базу пишем русское (option.dataset.ru).
       let local = null;
       try { local = lang === "ru" || !Intl.DisplayNames.supportedLocalesOf([lang]).length ? null : new Intl.DisplayNames([lang], { type: "region", fallback: "none" }); } catch (_) { local = null; }
-      // узбекские названия браузер отдаёт старым алфавитом
-      const newUz = (x) => x.replace(/([OoGg])[ʻʼ‘’']/g, (m, c) => ({ O: "Ö", o: "ö", G: "Ğ", g: "ğ" })[c])
-        .replace(/S[Hh]/g, "Ş").replace(/sh/g, "ş").replace(/C[Hh]/g, "Ç").replace(/ch/g, "ç");
       const nameOf = (src, code) => { try { const n = src && src.of(code); return n && n !== code ? n : null; } catch (_) { return null; } };
       const items = list.map(([code, en]) => {
         const ru = nameOf(names, code) || en;
@@ -771,6 +771,15 @@
   const uz = window.CZLang === "uz", loc = window.CZLang === "en" ? "en-GB" : "ru-RU";
   const fmt = (ts) => new Date(ts * 1000).toLocaleString(loc, uz ? { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: DT.timeZone } : DT);
   const fmtDay = (ts) => new Date(ts * 1000).toLocaleDateString(loc, { dateStyle: uz ? "short" : "long", timeZone: "Asia/Tashkent" });
+  // «Tashkent, Узбекистан»: город приходит от Cloudflare по-английски, страна пишется на языке страницы
+  function placeName(s) {
+    const lang = window.CZLang || "en";
+    const named = (l) => { try { return new Intl.DisplayNames([l], { type: "region" }).of(s.country); } catch { return s.country; } };
+    let country = s.country && named(lang);
+    // Chrome заявляет узбекский, но отдаёт кириллицу системного языка: тогда берём английское (так же в анкете)
+    if (country && lang !== "ru") country = /[\u0400-\u04FF]/.test(country) ? named("en") : lang === "uz" ? newUz(country) : country;
+    return [...new Set([s.city, country].filter(Boolean))].join(", ");
+  }
   async function initSummary() {
     const name = $("acc-name");
     if (!name) return;
@@ -787,10 +796,17 @@
     const list = $("acc-sess");
     list.replaceChildren(...d.sessions.map((s) => {
       const li = document.createElement("li");
-      li.textContent = `${s.current ? "Этот вход" : "Другой вход"}: с ${fmt(s.started)}, действует до ${fmt(s.expires)}`;
+      // имя устройства прислал браузер: только текстом и без перевода; у старых входов его нет
+      const line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; e.dataset.noi18n = ""; li.append(e); };
+      if (s.device) line("b", s.device);
+      if (placeName(s)) line("span", placeName(s));
+      const when = document.createElement("small");
+      when.textContent = `${s.current ? "Этот вход" : "Другой вход"}: с ${fmt(s.started)}, действует до ${fmt(s.expires)}`;
+      li.append(when);
       if (s.current) li.className = "cur";
       return li;
     }));
+    $("acc-sess-place").hidden = !d.sessions.some((s) => s.country);
     const others = d.sessions.filter((s) => !s.current).length;
     $("acc-sess-note").textContent = others ? `Других входов: ${others}. Если какой-то из них не ваш, закройте их и смените пароль.` : "Других входов нет.";
     const btn = $("acc-others");

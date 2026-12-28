@@ -615,6 +615,7 @@ def build_account():
           <h2 id="s-title">Безопасность</h2>
           <h3 class="acc-h3">Активные входы</h3>
           <ul class="acc-sess" id="acc-sess" aria-live="polite"></ul>
+          <p class="tool-note" id="acc-sess-place" hidden>Место определяется по IP-адресу примерно, с VPN оно будет другим.</p>
           <p class="tool-note" id="acc-sess-note"></p>
           <button class="btn" type="button" id="acc-others" hidden>Выйти на других устройствах</button>
           <p class="result" id="acc-others-state" role="status" aria-live="polite"></p>

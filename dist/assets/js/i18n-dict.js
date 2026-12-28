@@ -397,6 +397,7 @@ window.CZ_DICT = [
 ["Профиль администратора","Administrator profile","Administrator profili"],
 ["Аккаунт создан ${}","Account created ${}","Akkaunt yaratilgan: ${}"],
 ["${}: с ${}, действует до ${}","${}: from ${}, valid until ${}","${}: ${} dan, ${} gaça amal qiladi"],
+["Место определяется по IP-адресу примерно, с VPN оно будет другим.","The place is approximate, based on the IP address. With a VPN it will differ.","Joy IP manzil böyiça taxminiy aniqlanadi, VPN bilan boşqaça bölişi mumkin."],
 ["Этот вход","This session","Şu kiriş"],
 ["Другой вход","Another session","Boşqa kiriş"],
 ["Других входов: ${}. Если какой-то из них не ваш, закройте их и смените пароль.","Other sessions: ${}. If any of them is not yours, close them and change the password.","Boşqa kirişlar: ${}. Ulardan biri sizniki bölmasa, ularni yopib, parolni almaştiring."],
