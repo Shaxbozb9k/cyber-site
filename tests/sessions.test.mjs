@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createSession } from "../functions/_lib/core.js";
 import { deviceOf, placeOf } from "../functions/_lib/device.js";
+import { startChallenge } from "../functions/_lib/tglogin.js";
 import { onRequestGet } from "../functions/api/account.js";
 
 const DIR = new URL("../migrations/", import.meta.url);
@@ -78,4 +79,24 @@ test("страница аккаунта: место для подсказки е
   const hint = /id="acc-sess-place" hidden>([^<]+)</.exec(readFileSync("dist/account.html", "utf8"))[1];
   assert.ok(readFileSync("dist/assets/js/i18n-dict.js", "utf8").includes(`["${hint}",`));
   assert.ok(readFileSync("dist/assets/js/auth.js", "utf8").includes('$("acc-sess-place")'));
+});
+
+test("бот называет телефон с приложением, браузер как раньше, подделку не пропускает", async () => {
+  const env = base();
+  Object.assign(env, { TELEGRAM_BOT_TOKEN: "t", OWNER_CHAT_ID: "1", TELEGRAM_WEBHOOK_SECRET: "s" });
+  env.DB.batch = async (list) => { const out = []; for (const q of list) out.push(await q.run()); return out; };
+  const real = globalThis.fetch, sent = [];
+  globalThis.fetch = async (_, init) => { sent.push(JSON.parse(init.body)); return Response.json({ ok: true, result: { message_id: 5 } }); };
+  const ask = async (ua, n) => {
+    const r = await startChallenge(env, from(ua), { tokenHash: `h${n}`, user: { id: 1, email: "a@b.uz" } });
+    assert.equal(r.status, "ok");
+    const m = sent.at(-1);
+    assert.ok(m.reply_markup.inline_keyboard.flat().some((b) => b.text === String(r.code)));
+    return m.text.split("\n").find((l) => l.startsWith("💻"));
+  };
+  try {
+    assert.equal(await ask("CyberZen/0.6 (Android 14; Samsung SM-A515F)", 1), "💻 приложение CyberZen: Samsung SM-A515F, Android 14");
+    assert.equal(await ask(CHROME, 2), "💻 Chrome на Windows");
+    assert.equal(await ask("CyberZen/0.6 (Android 14; <b>x</b>)", 3), "💻 браузер на Android");
+  } finally { globalThis.fetch = real; }
 });

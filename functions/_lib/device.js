@@ -15,11 +15,15 @@ export function browserParts(ua) {
 // Приложение представляется так: CyberZen/0.4 (Android 14; Samsung SM-A515F)
 const APP_UA = /^CyberZen\/[\d.]{1,12} \(Android ([\d.]{1,8}); ([\w .+-]{1,60})\)$/;
 
+// Телефон с нашим приложением: «Samsung SM-A515F, Android 14»; null, если это не приложение.
+export function appPhone(ua) {
+  const app = APP_UA.exec(String(ua || "").slice(0, 400));
+  return app ? `${app[2].trim()}, Android ${app[1]}` : null;
+}
+
 export function deviceOf(request) {
   const ua = String(request.headers.get("User-Agent") || "").slice(0, 400);
-  const app = APP_UA.exec(ua);
-  if (app) return `${app[2].trim()}, Android ${app[1]}`;
-  return browserParts(ua).filter(Boolean).join(", ") || null;
+  return appPhone(ua) || browserParts(ua).filter(Boolean).join(", ") || null;
 }
 
 // XX: страна неизвестна, T1: сеть Tor.

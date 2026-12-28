@@ -3,7 +3,7 @@
 // Верное число ставит sessions.mfa_ok = 1 (так же, как код из приложения). Неверное число или «Это не я»
 // закрывает вход админа на 15 минут, сбрасывает его сессии и поднимает тревогу.
 import { allow, audit, isAdmin, now, safeEqual } from "./core.js";
-import { browserParts } from "./device.js";
+import { appPhone, browserParts } from "./device.js";
 import { sign } from "./tgactions.js";
 import { fmtTime, maskIp, ownerAlertsOn, tgApi, tgEscape } from "./telegram.js";
 
@@ -51,6 +51,8 @@ export async function unlockAdmin(env) {
 
 // ---------- описание того, кто входит (для сообщения в Telegram) ----------
 function browserOf(ua) {
+  const phone = appPhone(ua);
+  if (phone) return `приложение CyberZen: ${phone}`;
   const [b, o] = browserParts(ua);
   if (!b && !o) return "неизвестный браузер";
   return [b || "браузер", o && `на ${o}`].filter(Boolean).join(" ");
@@ -114,7 +116,7 @@ export async function startChallenge(env, request, session) {
     `🌍 ${e(countryOf(request))} · ${e(maskIp(request.headers.get("CF-Connecting-IP") || "local"))}`,
     `💻 ${e(browserOf(request.headers.get("User-Agent")))}`,
     "",
-    "Нажми число, которое видишь на экране сайта:",
+    "Нажми число, которое видишь на экране входа:",
   ].join("\n");
 
   const sent = await tgApi(env, "sendMessage", {
@@ -220,6 +222,6 @@ export async function onLoginButton(ctx, cq) {
   if (!res[1].meta || res[1].meta.changes !== 1) { await edit("Сессия входа уже закрыта. Начни вход на сайте заново."); return true; }
   const enabled = res[2].meta && res[2].meta.changes === 1;
   await audit(env, request, enabled ? "mfa.tg.enabled" : "mfa.tg.ok", row.email);
-  await edit(enabled ? "✅ <b>Telegram включён как второй шаг входа</b>\nМожно возвращаться на сайт." : "✅ <b>Вход подтверждён</b>\nМожно возвращаться на сайт.");
+  await edit(enabled ? "✅ <b>Telegram включён как второй шаг входа</b>\nМожно возвращаться на сайт." : "✅ <b>Вход подтверждён</b>\nМожно возвращаться.");
   return true;
 }
