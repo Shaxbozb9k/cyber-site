@@ -466,6 +466,13 @@
       h("label", { for: "sec-otp" }, "Код 2FA из приложения или резервный код"), otp, msg, extra);
   }
 
+  // «Tashkent, Узбекистан»: город приходит от Cloudflare по-английски
+  function place(s) {
+    let country = s.country;
+    try { country = country && new Intl.DisplayNames(["ru"], { type: "region" }).of(country); } catch { /* останется код страны */ }
+    return [...new Set([s.city, country].filter(Boolean))].join(", ");
+  }
+
   async function profileView() {
     const [acc, prof, meR] = await Promise.all([own("GET", "account"), own("GET", "profile"), own("GET", "me")]);
     clear(root);
@@ -475,7 +482,8 @@
     const others = d.sessions.filter((s) => !s.current).length;
     const state = h("p", { class: "result", role: "status", "aria-live": "polite" });
     const list = h("ul", { class: "acc-sess" }, d.sessions.map((s) => h("li", { class: s.current ? "cur" : "" },
-      `${s.current ? "Этот вход" : "Другой вход"}: с ${fmtLong(s.started)}, действует до ${fmtLong(s.expires)}`)));
+      s.device ? h("b", {}, s.device) : null, place(s) ? h("span", {}, place(s)) : null, // у входов до 28.12.2026 их нет
+      h("small", {}, `${s.current ? "Этот вход" : "Другой вход"}: с ${fmtLong(s.started)}, действует до ${fmtLong(s.expires)}`))));
     const outBtn = others ? button("Выйти на других устройствах", async () => {
       outBtn.disabled = true;
       const r = await own("POST", "account", { action: "logout_others" });
@@ -511,6 +519,7 @@
         h("div", { class: "acc-tile" }, h("div", { class: "acc-v" }, String(d.sessions.length)), h("div", { class: "acc-l" }, "Активных входов")),
         h("div", { class: "acc-tile" }, h("div", { class: "acc-v" }, d.previous_login ? fmtLong(d.previous_login) : "—"), h("div", { class: "acc-l" }, "Предыдущий вход"))),
       h("section", { class: "acc-card" }, h("h2", {}, "Активные входы"), list,
+        d.sessions.some((s) => s.country) ? h("p", { class: "tool-note" }, "Место определяется по IP-адресу примерно, с VPN оно будет другим.") : null,
         h("p", { class: "tool-note" }, others ? `Других входов: ${others}. Если какой-то из них не твой, закрой их и смени пароль.` : "Других входов нет."), outBtn, state),
       meR.ok && meR.data.user ? securityCard(meR.data.user) : null,
       h("section", { class: "acc-card" }, h("h2", {}, "Смена пароля"), pwForm, pwState),
