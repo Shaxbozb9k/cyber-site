@@ -1,12 +1,12 @@
 {
-  "versionCode": 10,
-  "versionName": "0.8.1",
-  "file": "/android/cyberzen-0.8.1.apk",
+  "versionCode": 11,
+  "versionName": "0.8.2",
+  "file": "/android/cyberzen-0.8.2.apk",
   "size": 12583873,
-  "sha256": "26374dcd7c6d2da57d82dc977d4a43f75266b1980959439affa03d93dadb3135",
+  "sha256": "5875ad8333af06a9eaa5452d580aa0c3ddfd67384130f4825cb9854bfa6ac03b",
   "notes": {
-    "uz": "Ilova içidan yangilaşni tekşiriş uçun kiçik versiya.",
-    "ru": "Небольшой выпуск для проверки обновления из приложения.",
-    "en": "A small release to test updating from inside the app."
+    "uz": "PIN töğri kiritilganda galoçka ekran markaziga tuşadi.",
+    "ru": "После верного PIN галочка опускается в центр экрана.",
+    "en": "After the right PIN, the tick moves to the center of the screen."
   }
 }
