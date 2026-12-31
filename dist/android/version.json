@@ -1,12 +1,12 @@
 {
-  "versionCode": 9,
-  "versionName": "0.8",
-  "file": "/android/cyberzen-0.8.apk",
+  "versionCode": 10,
+  "versionName": "0.8.1",
+  "file": "/android/cyberzen-0.8.1.apk",
   "size": 12583873,
-  "sha256": "22f869757922a1af1d6e9bb242e3b7d991a110d138bf429de19e13f404600dad",
+  "sha256": "26374dcd7c6d2da57d82dc977d4a43f75266b1980959439affa03d93dadb3135",
   "notes": {
-    "uz": "Ilova endi yangilanişlarni özi tekşiradi, kirişda galoçka çiqadi, «orqaga» işorasi tuzatildi.",
-    "ru": "Приложение само проверяет обновления, при входе появляется галочка, исправлен жест «назад».",
-    "en": "The app now checks for updates itself, shows a tick when you unlock, and the back gesture is fixed."
+    "uz": "Ilova içidan yangilaşni tekşiriş uçun kiçik versiya.",
+    "ru": "Небольшой выпуск для проверки обновления из приложения.",
+    "en": "A small release to test updating from inside the app."
   }
 }
