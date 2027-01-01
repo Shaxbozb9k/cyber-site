@@ -1013,3 +1013,30 @@ main:has(.ac-track:target) .ac-home, main:not(:has(.ac-track:target)) .ac-view {
   body:has(.cert), body:has(.cert) .section, body:has(.cert) .wrap { background: #0a0a0d; margin: 0; padding: 0; max-width: none; width: auto; border: 0; }
   .cert { width: 297mm; height: 209.5mm; max-width: none; border: 0; break-inside: avoid; }
 }
+
+/* ---------- страница приложения (/android) ---------- */
+.app-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: center; }
+.app-head .btn { margin-top: 1.5rem; font-size: 1.05rem; }
+.page-head .app-meta { margin-top: .8rem; font: 400 .85rem/1.5 var(--mono); }
+.app-qr { width: 190px; padding: 1rem; background: var(--paper-2); border: 1px solid var(--line); }
+.app-qr svg { display: block; width: 100%; }
+.page-head .app-qr p { margin-top: .7rem; font: 400 .74rem/1.45 var(--mono); }
+.app-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 280px)); gap: 1.5rem; justify-content: center; }
+.app-shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 22px; }
+.h-cards.app-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.app-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+.app-cols ol, .app-cols ul { margin: 0; padding-left: 1.2rem; }
+.app-cols li + li { margin-top: .7rem; }
+.app-sum { margin: 1.2rem 0 0; font-size: .85rem; color: var(--muted); }
+.app-sum code { display: block; margin-top: .3rem; font: 400 .78rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.app-strip .cy-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
+.section.app-strip .cy-panel .cat-desc { margin: 0; }
+@media (max-width: 900px) {
+  .app-head, .app-cols { grid-template-columns: minmax(0, 1fr); }
+  .h-cards.app-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .app-qr { display: none; } /* человек уже с телефоном */
+  .app-shots { display: flex; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: var(--pad); }
+  .app-shots img { flex: 0 0 66%; scroll-snap-align: start; }
+}

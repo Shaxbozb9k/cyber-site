@@ -3,6 +3,7 @@
 import { esc, fmtDate, htmlResponse, layout, safeUrl, sanitize, VISIBLE_POST } from "./render.js";
 import { countPostView, postViews } from "./visits.js";
 import { langOf, pick } from "./lang.js";
+import { appStrip } from "./androidpage.js";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
@@ -101,6 +102,8 @@ ${cards}
         </div>
       </div>
     </section>
+
+${appStrip(langOf(request))}
 
     <section class="section">
       <div class="wrap home-cols">

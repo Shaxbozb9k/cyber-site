@@ -30,6 +30,7 @@ window.CZ_DICT = [
 ["Тестирую только с разрешения.","I test only with permission.","Faqat ruxsat bilan sinayman."],
 ["Советы","Tips","Maslahatlar"],
 ["Контакты","Contacts","Aloqa"],
+["Приложение","App","Ilova"],
 ["Правила","Terms","Qoidalar"],
 ["CYPHERN: кодирование и декодирование, авто-декодер цепочек, шифры, хеши и HMAC, проверка пароля, ссылки на фишинг, разбор письма и заголовков сайта, метаданные фото, хеш и тип файла, JWT, сравнение, JSON, подсети и порты. Всё в браузере.","CYPHERN: encoding and decoding, chain auto-decoder, ciphers, hashes and HMAC, password check, phishing links, email and site header analysis, photo metadata, file hash and type, JWT, diff, JSON, subnets and ports. All in your browser.","CYPHERN: kodlaş va dekodlaş, zanjirli avto-dekoder, şifrlar, xeş va HMAC, parolni tekşiriş, fişing havolalari, xat va sayt sarlavhalari tahlili, foto metamaʼlumotlari, fayl xeşi va turi, JWT, taqqoslaş, JSON, ichki tarmoqlar va portlar. Hammasi brauzerda."],
 ["Категория","Category","Toifa"],

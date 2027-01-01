@@ -126,7 +126,7 @@ def page(*, title, desc, body, active, scripts=(), canonical, noindex=False, she
     <div class="wrap">
       <p>© <span id="year">2026</span> CyberZen.</p>
       <p data-i18n="footer.note">Тестирую только с разрешения.</p>
-      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/contact">Контакты</a> <a href="/terms">Правила</a> <a href="/privacy">Cookies</a></p>
+      <p class="foot-nav"><a href="/blog#tips">Советы</a> <a href="/contact">Контакты</a> <a href="/android">Приложение</a> <a href="/terms">Правила</a> <a href="/privacy">Cookies</a></p>
     </div>
   </footer>
 </body>
