@@ -480,6 +480,11 @@
   }
 
   // ---------- профиль в «Аккаунте» ----------
+  // Администратор задаёт никнейм один раз: пока его нет, поле открыто.
+  function lockNick(name) {
+    $("p-user").readOnly = !!name;
+    $("p-user-hint").textContent = name ? "Никнейм администратора закреплён." : "Никнейма пока нет. Задать его можно один раз, потом он закрепится.";
+  }
   async function initProfile() {
     const form = $("profile-form");
     if (!form) return;
@@ -493,8 +498,7 @@
       form.elements.email.value = p.email || me.email;
       form.elements.username.value = p.username || "";
       if (p.admin) {
-        form.elements.username.readOnly = true;
-        $("p-user-hint").textContent = "Никнейм администратора закреплён.";
+        lockNick(p.username);
         $("p-title").textContent = "Профиль администратора";
         $("p-admin-note").hidden = false;
         for (const n of ["last_name", "first_name"]) form.elements[n].required = false;
@@ -522,7 +526,10 @@
       setStatus("au.s.wait", "warn");
       const res = await api("profile", { username: v("username"), first_name: v("first_name"), last_name: v("last_name"), middle_name: v("middle_name"), birth_date: v("birth_date"), country, city });
       btn.disabled = false;
-      if (res.data && res.data.ok) return setStatus("au.p.ok", "ok");
+      if (res.data && res.data.ok) {
+        if (isAdmin) lockNick(v("username"));
+        return setStatus("au.p.ok", "ok");
+      }
       setStatus(errKey(res), "bad");
     });
   }

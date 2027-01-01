@@ -587,7 +587,7 @@ def build_account():
           <div class="term sub-term" id="sub-term" data-noi18n hidden><div class="term-bar">cyberzen: ~/account</div><div class="term-body sub-out" aria-live="polite"></div></div>
           <section class="acc-card" aria-labelledby="p-title">
           <h2 id="p-title">Профиль</h2>
-          <p class="tool-note" id="p-admin-note" hidden>Вы администратор. Никнейм закреплён, личные данные необязательны. <a href="/admin">Открыть админ-панель</a></p>
+          <p class="tool-note" id="p-admin-note" hidden>Вы администратор. Личные данные необязательны. <a href="/admin">Открыть админ-панель</a></p>
           <form id="profile-form" class="form" novalidate>
             <label for="p-email">Почта</label>
             <input id="p-email" name="email" type="email" disabled aria-describedby="p-email-hint">

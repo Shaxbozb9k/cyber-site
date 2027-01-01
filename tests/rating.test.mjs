@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createSession, now } from "../functions/_lib/core.js";
 import { onRequestGet, onRequestPost } from "../functions/api/app/rating.js";
 import { onRequestPost as solve } from "../functions/api/academy.js";
+import { onRequestPost as saveProfile } from "../functions/api/profile.js";
 
 const DIR = new URL("../migrations/", import.meta.url);
 const URL_ = "https://cyberzen.uz/api/app/rating";
@@ -86,6 +87,29 @@ test("рейтинг: админ, заблокированный и челове
   assert.equal((await post(env, boss, { on: true })).body.error, "admin");
   const none = await post(env, await enter(env, 3), { on: true });
   assert.deepEqual([none.status, none.body.error], [409, "no_username"]);
+});
+
+test("никнейм админа: задаётся один раз после второго шага и в рейтинг его не пускает", async () => {
+  const { env, raw } = base(["ali", null, null, null, null, null, null, null, null]);
+  raw.exec("UPDATE users SET totp_enabled = 1 WHERE id = 9");
+  const boss = await enter(env, 9, true);
+  const save = async (username) => {
+    const r = await saveProfile({ env, request: new Request("https://cyberzen.uz/api/profile", { method: "POST", body: JSON.stringify({ username }), headers: { Origin: "https://cyberzen.uz", "Content-Type": "application/json", ...boss } }) });
+    return [r.status, (await r.json()).error];
+  };
+  const nick = () => raw.prepare("SELECT username FROM users WHERE id = 9").get().username;
+  assert.deepEqual(await save("boss"), [403, "mfa"]);
+  raw.exec("UPDATE sessions SET mfa_ok = 1");
+  assert.deepEqual(await save(""), [200, undefined]); // анкету можно сохранить и без никнейма
+  assert.deepEqual(await save("admin"), [400, "bad_username"]);
+  assert.deepEqual(await save("ali"), [409, "username_taken"]);
+  assert.equal(nick(), null);
+  assert.deepEqual(await save("Boss"), [200, undefined]);
+  assert.equal(nick(), "boss");
+  assert.deepEqual(await save("other"), [403, "admin_username"]);
+  assert.deepEqual(await save(""), [403, "admin_username"]);
+  assert.equal(nick(), "boss");
+  assert.equal((await post(env, boss, { on: true })).body.error, "admin");
 });
 
 test("рейтинг: чужой сайт, нет токена, гость, мусор и лимит", async () => {
