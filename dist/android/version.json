@@ -1,12 +1,13 @@
 {
-  "versionCode": 11,
-  "versionName": "0.8.2",
-  "file": "/android/cyberzen-0.8.2.apk",
-  "size": 12583873,
-  "sha256": "5875ad8333af06a9eaa5452d580aa0c3ddfd67384130f4825cb9854bfa6ac03b",
+  "versionCode": 13,
+  "versionName": "0.9.1",
+  "minCode": 13,
+  "file": "/android/cyberzen-0.9.1.apk",
+  "size": 12683121,
+  "sha256": "1e23367c3bf739cbb9f40a7a1e3098c05dd4101c3ad269dee3912eae2154bf97",
   "notes": {
-    "uz": "PIN töğri kiritilganda galoçka ekran markaziga tuşadi.",
-    "ru": "После верного PIN галочка опускается в центр экрана.",
-    "en": "After the right PIN, the tick moves to the center of the screen."
+    "uz": "Döstlar va bellaşuvlar: döstni nik orqali toping va 3 yoki 7 kunga çaqiring. Himoya yangilanişini tekşiriş tuzatildi.",
+    "ru": "Друзья и вызовы: найдите друга по нику и соревнуйтесь 3 или 7 дней. Исправлена проверка обновления защиты.",
+    "en": "Friends and duels: find a friend by nickname and compete for 3 or 7 days. Fixed the security update check."
   }
 }
