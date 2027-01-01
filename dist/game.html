@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#x27;self&#x27;; script-src &#x27;self&#x27;; style-src &#x27;self&#x27; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src &#x27;self&#x27; data:; connect-src &#x27;self&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;self&#x27;; form-action &#x27;self&#x27;">
+  <title>Hiyla bozori</title>
+  <meta name="description" content="Tört bepul öyin: fişingni top, kodni oç, şifrni öqi, xavfli faylni töxtat.">
+  <link rel="canonical" href="https://game.cyberzen.uz/">
+  <meta property="og:title" content="Hiyla bozori">
+  <meta property="og:description" content="Tört bepul öyin: fişingni top, kodni oç, şifrni öqi, xavfli faylni töxtat.">
+  <meta name="theme-color" content="#12b3c7">
+  <link rel="icon" href="/assets/games.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&amp;family=Geologica:wght@400;600;800&amp;display=swap">
+  <link rel="stylesheet" href="/assets/css/games.css?v=f6c29e88b8">
+</head>
+<body>
+<div id="home">
+  <svg id="view" viewBox="0 0 1240 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <header class="top">
+    <div><h1>Hiyla bozori</h1><p>Tört dökon, tört hiyla. Aldanmasang, tanga seniki.</p></div>
+    <div class="purse"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="27" r="22" fill="#b86a08"/><circle cx="25" cy="24" r="22" fill="#ffc53d"/><circle cx="25" cy="24" r="16" fill="none" stroke="#e88a1a" stroke-width="3"/><path d="M25 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#e88a1a"/></svg><div><b id="coins">0</b><span id="rank"></span></div></div>
+  </header>
+  <nav class="stalls" id="stalls" aria-label="Öyinlar"></nav>
+  <section class="ground"><ul class="ranks" id="ranks"></ul><p class="note">Xabarlar, bank va dökon nomlari öylab topilgan. Tangalar faqat şu brauzerda saqlanadi. Öyinlarni <a href="https://cyberzen.uz/">CyberZen</a> tayyorladi.</p></section>
+</div>
+<div id="play" hidden>
+  <div class="bar"><button id="back">Bozorga</button><h2 id="title"></h2><button id="mute" aria-pressed="true">Ovoz bor</button></div>
+  <div class="hud" id="hud"><div class="lives" id="lives"></div><div id="mid" aria-live="polite"></div><div class="big" id="score">0</div></div>
+  <main id="area"></main>
+  <svg id="deco" viewBox="0 0 1200 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+</div>
+  <script src="/assets/js/games.js?v=f6c29e88b8" defer></script>
+</body>
+</html>

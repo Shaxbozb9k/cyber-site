@@ -729,6 +729,33 @@ def build_404():
     return page(title=f"404 — {SITE_NAME}", desc="Страница не найдена.", body=body, active="", canonical="404")
 
 
+def build_games():
+    """Мини-игры на game.cyberzen.uz. Свой вид: ни шапки, ни стилей основного сайта."""
+    body = (ROOT / "content" / "games.html").read_text(encoding="utf-8")
+    desc = "Tört bepul öyin: fişingni top, kodni oç, şifrni öqi, xavfli faylni töxtat."
+    return f"""<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="{esc(CSP)}">
+  <title>Hiyla bozori</title>
+  <meta name="description" content="{desc}">
+  <link rel="canonical" href="https://game.cyberzen.uz/">
+  <meta property="og:title" content="Hiyla bozori">
+  <meta property="og:description" content="{desc}">
+  <meta name="theme-color" content="#12b3c7">
+  <link rel="icon" href="/assets/games.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&amp;family=Geologica:wght@400;600;800&amp;display=swap">
+  <link rel="stylesheet" href="/assets/css/games.css?v={ASSET_V}">
+</head>
+<body>
+{body}  <script src="/assets/js/games.js?v={ASSET_V}" defer></script>
+</body>
+</html>
+"""
+
+
 def main():
     out = {
         "cyphern.html": build_decode(),
@@ -744,6 +771,7 @@ def main():
         "forgot.html": build_forgot(),
         "reset.html": build_reset(),
         "admin.html": build_admin(),
+        "game.html": build_games(),
         "functions/_lib/shell.js": build_shell(),
     }
     DIST.mkdir(exist_ok=True)
