@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { onRequest as middleware } from "../functions/_middleware.js";
+import { gamesStrip } from "../functions/_lib/pages.js";
+import { SHELL } from "../functions/_lib/shell.js";
 
 const file = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const run = async (url, init) => {
@@ -46,4 +48,19 @@ test("игры: в собранной странице нет встроенны
   assert.ok(!/<script(?![^>]*\ssrc=)/.test(html));
   assert.match(html, /games\.css\?v=\w+/);
   assert.match(html, /games\.js\?v=\w+/);
+});
+
+test("игры: на них ведут меню и полоса на главной на трёх языках", () => {
+  assert.match(file("dist/terms.html"), /<li><a href="\/game">Игры<\/a><\/li>/);
+  assert.match(SHELL, /href="\/game"\{\{CUR_game\}\}>Игры</);
+  assert.match(file("dist/assets/js/i18n-dict.js"), /\["Игры","Games","Öyinlar"\]/);
+  for (const [lang, word] of [["ru", "Играть"], ["uz", "Öynaş"], ["en", "Play"]]) {
+    const html = gamesStrip(lang);
+    assert.ok(html.includes('href="/game"') && html.includes(word), lang);
+    assert.doesNotMatch(html, /undefined|style="/);
+  }
+});
+
+test("игры: пункт меню работает и с поддомена академии", async () => {
+  assert.equal((await run("https://academy.cyberzen.uz/game")).to, "https://cyberzen.uz/game");
 });

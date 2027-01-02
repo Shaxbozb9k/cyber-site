@@ -5,6 +5,21 @@ import { countPostView, postViews } from "./visits.js";
 import { langOf, pick } from "./lang.js";
 import { appStrip } from "./androidpage.js";
 
+// Полоса на главной: ведёт на мини-игры. Сами игры пока только на узбекском, об этом сказано в описании.
+const GAMES = {
+  ru: ["Мини-игры", "«Hiyla bozori», четыре короткие игры: распознай фишинг, открой замок, прочитай шифр и останови опасный файл. Бесплатно и без входа, на узбекском языке.", "Играть →"],
+  uz: ["Mini-öyinlar", "“Hiyla bozori”, tört qisqa öyin: fişingni top, qulfni oç, şifrni öqi va xavfli faylni töxtat. Bepul, akkauntga kirmasdan.", "Öynaş →"],
+  en: ["Mini games", "“Hiyla bozori”, four short games: spot phishing, open the lock, read the cipher and stop the dangerous file. Free, no sign-in, in Uzbek.", "Play →"],
+};
+export function gamesStrip(lang) {
+  const [title, lead, play] = GAMES[lang].map(esc);
+  return `    <section class="section app-strip" data-noi18n>
+      <div class="wrap">
+        <div class="cy-panel"><div><h2 class="slash">${title}</h2><p class="cat-desc">${lead}</p></div><a class="btn primary" href="/game">${play}</a></div>
+      </div>
+    </section>`;
+}
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const tagLabel = (t) => (t === "writeup" ? "разбор" : "статья");
 
@@ -104,6 +119,8 @@ ${cards}
     </section>
 
 ${appStrip(langOf(request))}
+
+${gamesStrip(langOf(request))}
 
     <section class="section">
       <div class="wrap home-cols">

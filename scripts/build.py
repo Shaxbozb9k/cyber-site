@@ -39,6 +39,7 @@ NAV = [
     ("/", "home", "Главная"),
     ("/cyphern", "decode", "CYPHERN"),
     ("/academy", "academy", "Academy"),
+    ("/game", "game", "Игры"),
     ("/obuna", "sub", "Подписка"),
     ("/contact", "contact", "Контакты"),
 ]
